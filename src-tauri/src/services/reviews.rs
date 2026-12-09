@@ -325,64 +325,21 @@ fn review_in(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::semester::StartTerm;
     use crate::domain::semester::test_terms::{august, january};
     use crate::services::database_file;
     use crate::services::students::{self, StudentInput};
-    use crate::services::test_support::{self, FailingWrites};
+    use crate::services::test_support::{
+        self, App, FailingWrites, TODAY, app_with_new_file, date, entry,
+    };
     use crate::test_log;
 
-    const TODAY: NaiveDate = NaiveDate::from_ymd_opt(2026, 12, 9).unwrap();
-
-    fn date(year: i32, month: u32, day: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(year, month, day).unwrap()
-    }
-
-    struct App {
-        dir: tempfile::TempDir,
-        state: AppState,
-    }
-
-    fn app_with_new_file() -> App {
-        let (dir, state) = test_support::app_with_new_file();
-        App { dir, state }
-    }
-
-    fn entry(colour: Option<Colour>, summary: &str, action_points: &[&str]) -> Entry {
-        Entry {
-            colour,
-            summary: summary.into(),
-            action_points: action_points.iter().map(|&point| point.into()).collect(),
-        }
-    }
-
     impl App {
-        /// Adds a student. IDs count from 1 in the order students are added.
-        fn add_student(&self, name: &str, start: StartTerm) {
-            let input = StudentInput {
-                name: name.into(),
-                start,
-            };
-            students::add(&self.state, &input, true, TODAY).unwrap();
-        }
-
         fn page(&self) -> ReviewPage {
             page(&self.state, TODAY).unwrap()
         }
 
-        fn start(&self, date: NaiveDate) -> ReviewPage {
-            match start(&self.state, date, TODAY).unwrap() {
-                StartOutcome::Started { page } => page,
-                other => panic!("expected the review to start, got {other:?}"),
-            }
-        }
-
         fn latest(&self) -> LatestReview {
             self.page().latest.expect("a review has started")
-        }
-
-        fn save(&self, review: i64, student: i64, typed: Entry) -> Review {
-            save_entry(&self.state, review, student, typed).unwrap()
         }
 
         /// The entries in the latest review, by student ID.
