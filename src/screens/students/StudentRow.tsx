@@ -19,8 +19,7 @@ interface StudentRowProps {
  * described by the name, so a screen reader says whose row they act on. */
 export function StudentRow({ student, onEdit, onMove }: StudentRowProps) {
   const nameId = useId();
-  const action: MoveAction =
-    student.archivedOn === null ? 'archive' : 'restore';
+  const action: MoveAction = student.current ? 'archive' : 'restore';
   return (
     <li className={styles.row} data-student={student.id}>
       <span id={nameId} className={styles.name}>
