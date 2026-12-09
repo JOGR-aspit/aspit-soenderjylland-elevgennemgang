@@ -64,9 +64,9 @@ export function MainShell({
     setScreen(next);
   }
 
-  function showReviewAt(chosen: StudentInReview) {
+  function showReviewAt(reviewId: number, studentId: number) {
     showScreen('review');
-    setReviewAt(chosen);
+    setReviewAt({ reviewId, studentId });
   }
 
   function showHistory(studentId: number) {
