@@ -1,0 +1,19 @@
+/* The view fills the window below the header: the student and the strip
+   stay at the top, and the entries scroll on their own below them, so the
+   strip is always there to choose from (DESIGN.md History). */
+.screen {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--stack-lg);
+  height: calc(100vh - var(--header-height) - 2 * var(--stack-xl));
+}
+
+.failed {
+  display: grid;
+  gap: var(--stack-md);
+}
+
+.title {
+  font: var(--headline-md);
+}

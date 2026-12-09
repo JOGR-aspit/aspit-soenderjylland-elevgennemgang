@@ -6,6 +6,7 @@ interface Shortcuts {
   onColour: (colour: Colour) => void;
   onNext: () => void;
   onPrevious: () => void;
+  onHistory: () => void;
 }
 
 const COLOUR_KEYS: Record<string, Colour> = {
@@ -19,7 +20,8 @@ const COLOUR_KEYS: Record<string, Colour> = {
 
 /** The review screen's shortcuts, from anywhere on the screen, including
  * while typing (features/review.md Keyboard): Alt+1, Alt+2 and Alt+3 choose
- * a colour, Alt+↓ and Alt+↑ change student. Only Alt without Ctrl counts,
+ * a colour, Alt+↓ and Alt+↑ change student, and Alt+H opens the student's
+ * history (features/overview-and-history.md). Only Alt without Ctrl counts,
  * because Windows reports AltGr as Ctrl+Alt, and AltGr+2 types "@" on a
  * Danish keyboard. Nothing happens while a dialog is open. */
 export function useReviewShortcuts(shortcuts: Shortcuts) {
@@ -43,6 +45,8 @@ export function useReviewShortcuts(shortcuts: Shortcuts) {
         latest.current.onNext();
       } else if (event.key === 'ArrowUp') {
         latest.current.onPrevious();
+      } else if (event.code === 'KeyH') {
+        latest.current.onHistory();
       } else {
         return;
       }

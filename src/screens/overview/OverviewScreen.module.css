@@ -1,0 +1,13 @@
+/* The view fills the window below the header, and the table scrolls on its
+   own under its sticky dates (DESIGN.md Overview). */
+.screen {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--stack-md);
+  height: calc(100vh - var(--header-height) - 2 * var(--stack-xl));
+}
+
+.title {
+  font: var(--headline-md);
+}

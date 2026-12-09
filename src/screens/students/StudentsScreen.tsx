@@ -12,12 +12,17 @@ const CANNOT_READ =
 
 interface StudentsScreenProps {
   save: Save;
+  /** The student whose history was just closed; their row gets focus. */
+  returnTo: number | null;
+  onShowHistory: (studentId: number) => void;
   onUseAnotherFile: () => void;
 }
 
 /** "Elever": keeping the list of students up to date (features/students.md). */
 export function StudentsScreen({
   save,
+  returnTo,
+  onShowHistory,
   onUseAnotherFile,
 }: StudentsScreenProps) {
   const students = useLoaded(listStudents);
@@ -40,6 +45,8 @@ export function StudentsScreen({
           onListChange={students.set}
           save={save}
           headingRef={headingRef}
+          returnTo={returnTo}
+          onShowHistory={onShowHistory}
         />
       )}
     </div>

@@ -17,6 +17,7 @@ import type {
   Review,
   ReviewPage,
   ReviewStudent,
+  Strip,
 } from '../../api';
 import { SAVE_DELAY_MS } from '../../components/useSaver';
 import { MainShell } from '../MainShell';
@@ -29,6 +30,9 @@ vi.mock('../../api', async (importOriginal) => {
     startReview: vi.fn(),
     changeReviewDate: vi.fn(),
     saveEntry: vi.fn(),
+    overview: vi.fn(() =>
+      Promise.resolve({ dates: [], students: [], anyFormer: false }),
+    ),
     onWindowClose: vi.fn(() => Promise.resolve(() => undefined)),
     closeWindow: vi.fn(() => Promise.resolve()),
     listStudents: vi.fn(() =>
@@ -78,6 +82,7 @@ function reviewOf(
 interface Entries {
   entry?: Entry;
   previous?: PreviousEntry;
+  strip?: Strip;
 }
 
 function pageWith(
@@ -96,6 +101,7 @@ function pageWith(
         studentId: id,
         entry: entries[id]?.entry ?? null,
         previous: entries[id]?.previous ?? null,
+        strip: entries[id]?.strip ?? [],
       })),
     },
   };
@@ -783,6 +789,72 @@ describe('changing the date', () => {
       }),
     ).toBeVisible();
     expect(screen.getByRole('region', { name: '2. semester' })).toBeVisible();
+  });
+});
+
+describe('the colour history strip', () => {
+  const strip = () =>
+    screen.getByRole('list', { name: 'Farver i de seneste gennemgange' });
+  const swatches = () =>
+    within(strip())
+      .getAllByRole('img')
+      .map((swatch) => swatch.getAttribute('aria-label'));
+
+  it("shows the student's recent colours and follows the colour as it is chosen", async () => {
+    const user = await showReview(
+      pageWith(reviewOf([mads]), {
+        1: {
+          strip: [
+            null,
+            { heldOn: '2026-03-10', colour: 'green' },
+            { heldOn: '2026-08-12', colour: null },
+          ],
+        },
+      }),
+    );
+
+    expect(swatches()).toEqual([
+      'Grøn, 10. marts 2026',
+      'Ingen farve, 12. august 2026',
+      'Ingen farve, 9. december 2026',
+    ]);
+    expect(
+      within(strip()).getAllByRole('listitem', { hidden: true }),
+    ).toHaveLength(4);
+
+    // The save has not answered yet; the swatch changes all the same.
+    vi.mocked(api.saveEntry).mockImplementationOnce(
+      () => new Promise<Review>(() => undefined),
+    );
+    await user.keyboard(alt('2'));
+
+    expect(swatches()).toEqual([
+      'Grøn, 10. marts 2026',
+      'Ingen farve, 12. august 2026',
+      'Gul, 9. december 2026',
+    ]);
+  });
+
+  it('lets the overview count a colour only once it is saved', async () => {
+    const user = await showReview(pageWith(reviewOf([mads])));
+    let finishSave: (() => void) | undefined;
+    vi.mocked(api.saveEntry).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishSave = () => {
+            resolve(reviewOf([{ ...mads, colour: 'red' }]));
+          };
+        }),
+    );
+
+    await user.keyboard(alt('3'));
+    await user.click(screen.getByRole('button', { name: 'Overblik' }));
+    expect(api.overview).not.toHaveBeenCalled();
+
+    finishSave?.();
+    await waitFor(() => {
+      expect(api.overview).toHaveBeenCalled();
+    });
   });
 });
 

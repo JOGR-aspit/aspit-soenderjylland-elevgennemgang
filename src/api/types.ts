@@ -148,11 +148,26 @@ export interface Review {
   progress: Progress;
 }
 
+/** A student's place in one review of a colour history strip. */
+export interface Swatch {
+  /** YYYY-MM-DD. */
+  heldOn: string;
+  /** null when the student took part without a colour. */
+  colour: Colour | null;
+}
+
+/** One place per review, oldest first: null where the student was not in
+ * the review, so strips line up across students. */
+export type Strip = (Swatch | null)[];
+
 export interface StudentEntries {
   studentId: number;
   /** This review's entry, if one has been made. */
   entry: Entry | null;
   previous: PreviousEntry | null;
+  /** The student's colours in the most recent reviews before this one;
+   * this review's colour is the one being typed. */
+  strip: Strip;
 }
 
 export interface LatestReview {
@@ -199,3 +214,47 @@ export type StartReviewResult =
  * the file. */
 export type ChangeDateResult =
   { outcome: 'changed'; review: Review } | InvalidDate;
+
+/** A student's colour got worse, decided by the core (FR-022). */
+export interface ColourDrop {
+  from: Colour;
+  to: Colour;
+}
+
+/** A current student as the overview shows them. */
+export interface OverviewStudent {
+  id: number;
+  name: string;
+  /** The semester today; null before the student starts. */
+  semester: number | null;
+  /** Over the overview's `dates`. */
+  strip: Strip;
+  dropped: ColourDrop | null;
+}
+
+export interface Overview {
+  /** The dates of the most recent reviews, oldest first (YYYY-MM-DD): one
+   * column each. */
+  dates: string[];
+  /** The current students, unsorted; the interface sorts names for
+   * display. */
+  students: OverviewStudent[];
+  /** There are former students, whose histories open from Elever. */
+  anyFormer: boolean;
+}
+
+/** A review the student took part in. */
+export interface HistoryReview {
+  reviewId: number;
+  /** YYYY-MM-DD. */
+  heldOn: string;
+  /** null when the student had no entry in the review. */
+  entry: Entry | null;
+}
+
+export interface History {
+  /** With their semester today; current or former. */
+  student: Student;
+  /** Oldest first. */
+  reviews: HistoryReview[];
+}

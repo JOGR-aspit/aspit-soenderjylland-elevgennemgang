@@ -1,0 +1,30 @@
+.marker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--stack-xs);
+  padding: var(--stack-xs) var(--stack-md) var(--stack-xs) var(--stack-sm);
+  /* on-surface-variant rather than outline: outline reaches only 2.96:1 on
+     a hovered row in the dark theme. */
+  border: 1px solid var(--on-surface-variant);
+  border-radius: var(--rounded-full);
+  font: var(--label-md);
+  color: var(--on-surface);
+  white-space: nowrap;
+}
+
+.icon {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+
+/* Read by screen readers instead of the visible "Faldet". */
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

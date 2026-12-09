@@ -14,6 +14,7 @@ import {
   onWindowClose,
   openDatabase,
   openRememberedDatabase,
+  overview,
   pickExistingDatabasePath,
   pickNewDatabasePath,
   listStudents,
@@ -22,6 +23,7 @@ import {
   saveEntry,
   setTheme,
   startReview,
+  studentHistory,
   updateStudent,
 } from '.';
 
@@ -131,6 +133,14 @@ describe('commands', () => {
       reviewId: 2,
       studentId: 5,
       entry,
+    });
+
+    await overview();
+    expect(invoke).toHaveBeenLastCalledWith('overview', {});
+
+    await studentHistory(5);
+    expect(invoke).toHaveBeenLastCalledWith('student_history', {
+      studentId: 5,
     });
   });
 

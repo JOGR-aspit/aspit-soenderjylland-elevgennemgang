@@ -1,0 +1,38 @@
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--stack-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.place {
+  display: flex;
+}
+
+/* Holds the place of a review the student was not in. */
+.blank {
+  width: var(--status-swatch);
+  height: var(--status-swatch);
+}
+
+/* A target larger than the swatch, without chrome of its own: the swatch
+   is the thing to choose. */
+.choice {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--rounded-sm);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color var(--transition);
+}
+
+.choice:hover {
+  background: var(--surface-container-high);
+}

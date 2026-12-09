@@ -1,0 +1,387 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import * as api from '../../api';
+import type {
+  History,
+  HistoryReview,
+  ReviewPage,
+  Student,
+  StudentList,
+} from '../../api';
+import { MainShell } from '../MainShell';
+
+vi.mock('../../api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api')>();
+  return {
+    ...actual,
+    reviewPage: vi.fn(),
+    saveEntry: vi.fn(),
+    onWindowClose: vi.fn(() => Promise.resolve(() => undefined)),
+    listStudents: vi.fn(),
+    overview: vi.fn(),
+    studentHistory: vi.fn(),
+  };
+});
+
+const TODAY = '2026-12-09';
+
+function student(
+  id: number,
+  name: string,
+  semester: number | null,
+  archivedOn: string | null = null,
+): Student {
+  return {
+    id,
+    name,
+    start: { term: 'august', year: 2025 },
+    semester,
+    archivedOn,
+    current: archivedOn === null,
+  };
+}
+
+const mads = student(1, 'Mads Hansen', 3);
+const peter = student(2, 'Peter Jensen', 3, '2026-11-02');
+const bo = student(3, 'Bo Berg', 3);
+const everyone = [mads, peter, bo];
+
+const reviews: HistoryReview[] = [
+  {
+    reviewId: 1,
+    heldOn: '2026-03-10',
+    entry: {
+      colour: 'green',
+      summary: 'Trives.\nGod uge.',
+      actionPoints: ['Ring til mor'],
+    },
+  },
+  { reviewId: 2, heldOn: '2026-08-12', entry: null },
+  {
+    reviewId: 3,
+    heldOn: TODAY,
+    entry: { colour: 'yellow', summary: 'Sover dårligt.', actionPoints: [] },
+  },
+];
+
+function historyOf(shown: Student, of: HistoryReview[] = reviews): History {
+  return { student: shown, reviews: of };
+}
+
+const noReview: ReviewPage = {
+  today: TODAY,
+  latest: null,
+  earliestStartDate: null,
+  canStart: true,
+  limits: { summaryMaxChars: 2000, actionPointMaxChars: 300 },
+};
+
+const reviewWithMads: ReviewPage = {
+  ...noReview,
+  earliestStartDate: TODAY,
+  latest: {
+    review: {
+      id: 3,
+      heldOn: TODAY,
+      earliestDate: '2026-08-12',
+      students: [
+        {
+          id: 1,
+          name: 'Mads Hansen',
+          semester: 3,
+          colour: null,
+          lacksColour: false,
+        },
+        {
+          id: 3,
+          name: 'Bo Berg',
+          semester: 3,
+          colour: null,
+          lacksColour: false,
+        },
+      ],
+      progress: { coloured: 0, total: 2, complete: false },
+    },
+    entries: [1, 3].map((studentId) => ({
+      studentId,
+      entry: null,
+      previous: null,
+      strip: [
+        { heldOn: '2026-03-10', colour: 'green' },
+        { heldOn: '2026-08-12', colour: null },
+      ],
+    })),
+  },
+};
+
+function studentList(current: Student[], former: Student[]): StudentList {
+  return {
+    current,
+    former,
+    startTerms: {
+      suggested: { term: 'august', year: 2026 },
+      firstYear: 2000,
+      lastYear: 2027,
+    },
+  };
+}
+
+async function showApp(page: ReviewPage = noReview) {
+  vi.mocked(api.reviewPage).mockResolvedValue(page);
+  const user = userEvent.setup();
+  render(
+    <MainShell
+      database={{ path: 'C:\\elevgennemgang.sqlite', fileName: 'x.sqlite' }}
+      theme="light"
+      onThemeChange={vi.fn()}
+      onUseAnotherFile={vi.fn()}
+    />,
+  );
+  await screen.findByRole('heading', { level: 1 });
+  return user;
+}
+
+const historyHeading = (name: string) =>
+  screen.findByRole('heading', { level: 1, name });
+
+const summary = () => screen.getByRole('textbox', { name: 'Opsummering' });
+
+beforeEach(() => {
+  vi.mocked(api.studentHistory).mockReset();
+  vi.mocked(api.studentHistory).mockImplementation((id) => {
+    const shown = everyone.find((each) => each.id === id);
+    return shown
+      ? Promise.resolve(historyOf(shown))
+      : Promise.reject(new api.ApiError('studentNotFound'));
+  });
+  vi.mocked(api.overview).mockResolvedValue({
+    dates: ['2026-03-10', '2026-08-12', TODAY],
+    students: [
+      {
+        id: 1,
+        name: 'Mads Hansen',
+        semester: 3,
+        strip: [
+          { heldOn: '2026-03-10', colour: 'green' },
+          null,
+          { heldOn: TODAY, colour: 'yellow' },
+        ],
+        dropped: { from: 'green', to: 'yellow' },
+      },
+    ],
+    anyFormer: true,
+  });
+  vi.mocked(api.listStudents).mockResolvedValue(studentList([mads], [peter]));
+});
+
+describe("a student's history", () => {
+  it('shows who the student is, the strip oldest first and the entries newest first', async () => {
+    const user = await showApp();
+    await user.click(screen.getByRole('button', { name: 'Overblik' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Mads Hansen' }),
+    );
+
+    await historyHeading('Mads Hansen');
+    expect(api.studentHistory).toHaveBeenCalledWith(1);
+    expect(
+      screen.getByText('3. semester · Startede august 2025'),
+    ).toBeVisible();
+    const strip = screen.getByRole('list', { name: 'Farver i gennemgangene' });
+    expect(
+      within(strip)
+        .getAllByRole('button')
+        .map((swatch) => swatch.getAttribute('aria-label')),
+    ).toEqual([
+      'Grøn, 10. marts 2026',
+      'Ingen farve, 12. august 2026',
+      'Gul, 9. december 2026',
+    ]);
+    const entries = screen.getAllByRole('article');
+    expect(
+      entries.map(
+        (entry) => within(entry).getByRole('heading', { level: 2 }).textContent,
+      ),
+    ).toEqual([
+      '9. december 2026 · Gul',
+      '12. august 2026',
+      '10. marts 2026 · Grøn',
+    ]);
+    expect(entries[0]).toHaveTextContent('Sover dårligt.');
+    expect(entries[0]).toHaveTextContent('Ingen handlinger');
+    expect(entries[1]).toHaveTextContent('Ingen vurdering i denne gennemgang');
+    expect(
+      within(entries[2] as HTMLElement).getByRole('listitem'),
+    ).toHaveTextContent('Ring til mor');
+  });
+
+  it('moves to the entry of the swatch chosen in the strip', async () => {
+    const user = await showApp();
+    await user.click(screen.getByRole('button', { name: 'Overblik' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Mads Hansen' }),
+    );
+    await historyHeading('Mads Hansen');
+
+    await user.click(
+      screen.getByRole('button', { name: 'Ingen farve, 12. august 2026' }),
+    );
+
+    const [, august] = screen.getAllByRole('article');
+    expect(august).toHaveFocus();
+  });
+
+  it('says so when the student has not taken part in a review', async () => {
+    vi.mocked(api.studentHistory).mockResolvedValue(historyOf(mads, []));
+    const user = await showApp();
+    await user.click(screen.getByRole('button', { name: 'Overblik' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Mads Hansen' }),
+    );
+
+    await historyHeading('Mads Hansen');
+    expect(screen.getByText('Ingen gennemgange endnu')).toBeVisible();
+    expect(
+      screen.queryByRole('list', { name: 'Farver i gennemgangene' }),
+    ).toBeNull();
+  });
+
+  it('says so when the history cannot be read, and tries again', async () => {
+    vi.mocked(api.studentHistory).mockRejectedValueOnce(
+      new api.ApiError('cannotOpen'),
+    );
+    const user = await showApp();
+    await user.click(screen.getByRole('button', { name: 'Overblik' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Mads Hansen' }),
+    );
+
+    expect(
+      await screen.findByText(/kan ikke læse elevens historik/),
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Prøv igen' }));
+    await historyHeading('Mads Hansen');
+  });
+});
+
+describe('opening a history from the overview', () => {
+  it('opens from anywhere on the row and goes back to the same row', async () => {
+    const user = await showApp();
+    await user.click(screen.getByRole('button', { name: 'Overblik' }));
+    const swatch = await screen.findByRole('img', {
+      name: 'Gul, 9. december 2026',
+    });
+
+    await user.click(swatch);
+    await historyHeading('Mads Hansen');
+    await user.click(screen.getByRole('button', { name: 'Tilbage' }));
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Overblik' }),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Mads Hansen' })).toHaveFocus();
+  });
+
+  it('goes back with Escape', async () => {
+    const user = await showApp();
+    await user.click(screen.getByRole('button', { name: 'Overblik' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Mads Hansen' }),
+    );
+    await historyHeading('Mads Hansen');
+
+    await user.keyboard('{Escape}');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Overblik' }),
+    ).toBeVisible();
+  });
+
+  it('keeps the overview as the current place in the navigation', async () => {
+    const user = await showApp();
+    await user.click(screen.getByRole('button', { name: 'Overblik' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Mads Hansen' }),
+    );
+    await historyHeading('Mads Hansen');
+
+    const nav = screen.getByRole('navigation', { name: 'Hovedmenu' });
+    expect(
+      within(nav).getByRole('button', { name: 'Overblik' }),
+    ).toHaveAttribute('aria-current', 'page');
+    await user.click(within(nav).getByRole('button', { name: 'Elever' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Elever' }),
+    ).toBeVisible();
+  });
+});
+
+describe('opening a history from Elever', () => {
+  it('opens a former student and goes back to them, with the former students shown', async () => {
+    const user = await showApp();
+    await user.click(screen.getByRole('button', { name: 'Elever' }));
+    await user.click(
+      await screen.findByRole('checkbox', { name: 'Vis tidligere elever' }),
+    );
+    const former = screen.getByRole('region', { name: 'Tidligere elever' });
+    await user.click(
+      within(former).getByRole('button', { name: 'Se historik' }),
+    );
+
+    await historyHeading('Peter Jensen');
+    expect(
+      screen.getByText(
+        'Startede august 2025 · Tidligere elev siden 02-11-2026',
+      ),
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Tilbage' }));
+
+    const back = await screen.findByRole('region', {
+      name: 'Tidligere elever',
+    });
+    expect(
+      within(back).getByRole('button', { name: 'Se historik' }),
+    ).toHaveFocus();
+  });
+});
+
+describe('opening a history from the review screen', () => {
+  it('opens the current student with Se historik and goes back to their summary', async () => {
+    const user = await showApp(reviewWithMads);
+    await user.click(screen.getByRole('button', { name: /^Mads Hansen/ }));
+
+    await user.click(screen.getByRole('button', { name: /Se historik/ }));
+    await historyHeading('Mads Hansen');
+    expect(api.studentHistory).toHaveBeenCalledWith(1);
+    await user.click(screen.getByRole('button', { name: 'Tilbage' }));
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Mads Hansen' }),
+    ).toBeVisible();
+    expect(summary()).toHaveFocus();
+  });
+
+  it('opens with Alt+H while typing, and keeps what was typed', async () => {
+    const user = await showApp(reviewWithMads);
+    if (reviewWithMads.latest) {
+      vi.mocked(api.saveEntry).mockResolvedValue(reviewWithMads.latest.review);
+    }
+    await user.type(summary(), 'Trives');
+
+    await user.keyboard('{Alt>}h{/Alt}');
+    await historyHeading('Bo Berg');
+    await user.keyboard('{Escape}');
+
+    expect(
+      await screen.findByRole('textbox', { name: 'Opsummering' }),
+    ).toHaveValue('Trives');
+    expect(summary()).toHaveFocus();
+    expect(api.saveEntry).toHaveBeenCalledWith(3, 3, {
+      colour: null,
+      summary: 'Trives',
+      actionPoints: [],
+    });
+  });
+});
