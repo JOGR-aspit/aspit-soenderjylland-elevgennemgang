@@ -59,10 +59,14 @@ export function ReviewStudentList({
                       onSelect(student.id);
                     }}
                   >
-                    <span className={styles.name}>{student.name}</span>
-                    {student.lacksColour && (
-                      <span className={styles.lacksColour}>{LACKS_COLOUR}</span>
-                    )}
+                    <span className={styles.text}>
+                      <span className={styles.name}>{student.name}</span>
+                      {student.lacksColour && (
+                        <span className={styles.lacksColour}>
+                          {LACKS_COLOUR}
+                        </span>
+                      )}
+                    </span>
                     <StatusSwatch
                       colour={student.colour}
                       label={swatchLabel(student.colour, review.heldOn)}
