@@ -715,6 +715,25 @@ describe('leaving and coming back', () => {
     expect(summary()).toHaveFocus();
   });
 
+  it('keeps text that could not be saved while the user visits another screen', async () => {
+    const user = await showReview(pageWith(reviewOf([mads])));
+    const answer = vi.mocked(api.saveEntry).getMockImplementation();
+    vi.mocked(api.saveEntry).mockRejectedValue(new api.ApiError('cannotWrite'));
+    await user.type(summary(), 'Trives.');
+
+    await user.click(screen.getByRole('button', { name: 'Elever' }));
+    await screen.findByRole('heading', { level: 1, name: 'Elever' });
+    await user.click(screen.getByRole('button', { name: 'Gennemgang' }));
+    await screen.findByRole('heading', { level: 1, name: /Gennemgang 9/ });
+
+    expect(summary()).toHaveValue('Trives.');
+    if (answer) vi.mocked(api.saveEntry).mockImplementation(answer);
+    await user.type(summary(), ' Godt.');
+    await waitFor(() => {
+      expect(savedFor(1).at(-1)?.summary).toBe('Trives. Godt.');
+    });
+  });
+
   it('saves a waiting change before the window closes', async () => {
     let beforeClose: () => Promise<boolean> = () => Promise.resolve(false);
     vi.mocked(api.onWindowClose).mockImplementation((check) => {

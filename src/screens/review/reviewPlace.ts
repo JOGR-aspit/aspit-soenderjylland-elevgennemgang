@@ -1,11 +1,19 @@
 import type { ReviewStudent } from '../../api';
+import type { Draft } from './drafts';
 
-/** The student open on the review screen, kept while the user visits other
- * screens. `index` is their place in the list, for when they are gone. */
+/** The student open on the review screen. `index` is their place in the
+ * list, for when they are gone. */
 export interface ReviewPlace {
   reviewId: number;
   studentId: number;
   index: number;
+}
+
+/** What the review screen keeps while the user visits other screens: where
+ * it was, and what was typed, which is what the screen shows even if some
+ * of it could not be saved yet (features/review.md Saving). */
+export interface ReviewMemory extends ReviewPlace {
+  drafts: ReadonlyMap<number, Draft>;
 }
 
 /** The student the review screen opens at (features/review.md): the one

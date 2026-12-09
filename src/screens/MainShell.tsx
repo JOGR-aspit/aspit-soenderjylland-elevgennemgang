@@ -11,7 +11,7 @@ import type { ScreenName } from '../components/MainNav';
 import { SaveBanner } from '../components/SaveBanner';
 import { useSaver } from '../components/useSaver';
 import styles from './MainShell.module.css';
-import type { ReviewPlace } from './review/reviewPlace';
+import type { ReviewMemory } from './review/reviewPlace';
 import { ReviewScreen } from './review/ReviewScreen';
 import { StudentsScreen } from './students/StudentsScreen';
 import { UnsavedDialog, type Leaving } from './UnsavedDialog';
@@ -35,7 +35,7 @@ export function MainShell({
   const saver = useSaver();
   const { saving, retry, flush } = saver;
   const [screen, setScreen] = useState<ScreenName>('review');
-  const [place, setPlace] = useState<ReviewPlace | null>(null);
+  const [reviewMemory, setReviewMemory] = useState<ReviewMemory | null>(null);
   const [leaving, setLeaving] = useState<Leaving | null>(null);
 
   useEffect(() => {
@@ -88,8 +88,8 @@ export function MainShell({
         {screen === 'review' ? (
           <ReviewScreen
             saver={saver}
-            place={place}
-            onPlaceChange={setPlace}
+            memory={reviewMemory}
+            onLeave={setReviewMemory}
             onUseAnotherFile={() => {
               void openAnotherFile();
             }}
