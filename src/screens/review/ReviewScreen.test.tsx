@@ -122,7 +122,7 @@ function answerSaves(review: Review) {
   });
 }
 
-async function showReview(page: ReviewPage) {
+async function showReview(page: ReviewPage, onUseAnotherFile = vi.fn()) {
   vi.mocked(api.reviewPage).mockResolvedValue(page);
   if (page.latest) answerSaves(page.latest.review);
   const user = userEvent.setup();
@@ -131,7 +131,7 @@ async function showReview(page: ReviewPage) {
       database={{ path: 'C:\\elevgennemgang.sqlite', fileName: 'x.sqlite' }}
       theme="light"
       onThemeChange={vi.fn()}
-      onUseAnotherFile={vi.fn()}
+      onUseAnotherFile={onUseAnotherFile}
     />,
   );
   await screen.findByRole('heading', { level: 1 });
@@ -167,7 +167,21 @@ beforeEach(() => {
   vi.mocked(api.saveEntry).mockReset();
   vi.mocked(api.startReview).mockReset();
   vi.mocked(api.changeReviewDate).mockReset();
+  vi.mocked(api.closeWindow).mockClear();
+  vi.mocked(api.onWindowClose).mockImplementation(() =>
+    Promise.resolve(() => undefined),
+  );
 });
+
+/** Captures the check the shell runs when the user closes the window. */
+function captureWindowClose() {
+  const close = { check: () => Promise.resolve(false) };
+  vi.mocked(api.onWindowClose).mockImplementation((check) => {
+    close.check = check;
+    return Promise.resolve(() => undefined);
+  });
+  return close;
+}
 
 describe('starting a review', () => {
   it('confirms the date in large text before the first review starts', async () => {
@@ -532,6 +546,30 @@ describe('recording a student', () => {
   });
 });
 
+describe('an action point at its limit', () => {
+  it('stops typing and says so beside the label', async () => {
+    const user = await showReview(
+      pageWith(reviewOf([mads]), {
+        1: {
+          entry: {
+            colour: 'red',
+            summary: '',
+            actionPoints: ['x'.repeat(299)],
+          },
+        },
+      }),
+    );
+    const point = screen.getByRole('textbox', { name: 'Handling 1' });
+
+    await user.type(point, 'yz');
+
+    expect(point).toHaveValue(`${'x'.repeat(299)}y`);
+    expect(point).toHaveAccessibleDescription(
+      'En handling kan højst have 300 tegn.',
+    );
+  });
+});
+
 describe('moving between students', () => {
   it('moves with Alt+↓ and Alt+↑, saves the student being left at once, and stops at the ends', async () => {
     const user = await showReview(pageWith(reviewOf([mads, zenia])));
@@ -782,15 +820,11 @@ describe('leaving and coming back', () => {
   });
 
   it('saves a waiting change before the window closes', async () => {
-    let beforeClose: () => Promise<boolean> = () => Promise.resolve(false);
-    vi.mocked(api.onWindowClose).mockImplementation((check) => {
-      beforeClose = check;
-      return Promise.resolve(() => undefined);
-    });
+    const close = captureWindowClose();
     const user = await showReview(pageWith(reviewOf([mads])));
 
     await user.type(summary(), 'Trives.');
-    const closes = await beforeClose();
+    const closes = await close.check();
 
     expect(closes).toBe(true);
     expect(savedFor(1)).toEqual([
@@ -799,18 +833,14 @@ describe('leaving and coming back', () => {
   });
 
   it('asks before closing while a change cannot be saved', async () => {
-    let beforeClose: () => Promise<boolean> = () => Promise.resolve(false);
-    vi.mocked(api.onWindowClose).mockImplementation((check) => {
-      beforeClose = check;
-      return Promise.resolve(() => undefined);
-    });
+    const close = captureWindowClose();
     const user = await showReview(pageWith(reviewOf([mads])));
     vi.mocked(api.saveEntry).mockRejectedValue(new api.ApiError('cannotWrite'));
 
     await user.type(summary(), 'Trives.');
     let closes: boolean | undefined;
     await act(async () => {
-      closes = await beforeClose();
+      closes = await close.check();
     });
 
     expect(closes).toBe(false);
@@ -828,5 +858,69 @@ describe('leaving and coming back', () => {
       within(dialog).getByRole('button', { name: 'Luk uden at gemme' }),
     );
     expect(api.closeWindow).toHaveBeenCalled();
+  });
+
+  it('closes the window once a retry from the question saves everything', async () => {
+    const close = captureWindowClose();
+    const user = await showReview(pageWith(reviewOf([mads])));
+    const answer = vi.mocked(api.saveEntry).getMockImplementation();
+    vi.mocked(api.saveEntry).mockRejectedValue(new api.ApiError('cannotWrite'));
+    await user.type(summary(), 'Trives.');
+    await act(async () => {
+      await close.check();
+    });
+
+    if (answer) vi.mocked(api.saveEntry).mockImplementation(answer);
+    const dialog = screen.getByRole('dialog', { name: 'Noget er ikke gemt' });
+    await user.click(within(dialog).getByRole('button', { name: 'Prøv igen' }));
+
+    await waitFor(() => {
+      expect(api.closeWindow).toHaveBeenCalled();
+    });
+    expect(savedFor(1).at(-1)?.summary).toBe('Trives.');
+  });
+
+  it('asks before another file opens while a change cannot be saved', async () => {
+    const onUseAnotherFile = vi.fn();
+    const user = await showReview(pageWith(reviewOf([mads])), onUseAnotherFile);
+    vi.mocked(api.saveEntry).mockRejectedValue(new api.ApiError('cannotWrite'));
+    await user.type(summary(), 'Trives.');
+
+    // jsdom has no popover API, so the settings panel counts as hidden.
+    await user.click(
+      screen.getByRole('button', { name: 'Brug en anden fil', hidden: true }),
+    );
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Noget er ikke gemt',
+    });
+    expect(dialog).toHaveTextContent(
+      'Hvis du skifter til en anden fil nu, går det tabt.',
+    );
+    expect(onUseAnotherFile).not.toHaveBeenCalled();
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Skift fil uden at gemme' }),
+    );
+    expect(onUseAnotherFile).toHaveBeenCalled();
+  });
+});
+
+describe('when the review cannot be read', () => {
+  it('says so and tries again', async () => {
+    vi.mocked(api.reviewPage).mockRejectedValueOnce(
+      new api.ApiError('cannotOpen'),
+    );
+    const user = await showReview(pageWith(reviewOf([mads])));
+
+    expect(
+      await screen.findByText(
+        'Elevgennemgang kan ikke læse gennemgangen fra filen. Filen er ikke ændret. Prøv igen, eller brug en anden fil.',
+      ),
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Prøv igen' }));
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /Gennemgang 9/ }),
+    ).toBeVisible();
   });
 });
