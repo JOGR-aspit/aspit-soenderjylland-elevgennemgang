@@ -5,7 +5,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -19,7 +19,15 @@ pub enum Theme {
 #[serde(rename_all = "camelCase", default)]
 pub struct AppConfig {
     pub database_path: Option<PathBuf>,
+    #[serde(deserialize_with = "theme_or_default")]
     pub theme: Theme,
+}
+
+/// An unknown theme, for example one written by a newer version, gives the
+/// default instead of failing the whole file, so the remembered path stays.
+fn theme_or_default<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Theme, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(serde_json::from_value(value).unwrap_or_default())
 }
 
 /// The configuration file in the app config directory of the current user.
@@ -93,6 +101,25 @@ mod tests {
 
         assert_eq!(file.load(), AppConfig::default());
         drop(dir);
+    }
+
+    #[test]
+    fn an_unknown_theme_still_keeps_the_remembered_file() {
+        let (_dir, file) = config_in_temp_dir();
+        fs::create_dir_all(file.path.parent().unwrap()).unwrap();
+        fs::write(
+            &file.path,
+            r#"{ "databasePath": "C:\\Data\\elevgennemgang.sqlite", "theme": "system" }"#,
+        )
+        .unwrap();
+
+        let config = file.load();
+
+        assert_eq!(
+            config.database_path,
+            Some(PathBuf::from("C:\\Data\\elevgennemgang.sqlite"))
+        );
+        assert_eq!(config.theme, Theme::Light);
     }
 
     #[test]
