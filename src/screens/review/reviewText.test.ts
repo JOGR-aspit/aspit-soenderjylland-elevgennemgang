@@ -16,6 +16,9 @@ describe('review text', () => {
     expect(progressText({ coloured: 1, total: 1, complete: true })).toBe(
       'Eleven har en farve',
     );
+    expect(progressText({ coloured: 0, total: 0, complete: false })).toBe(
+      'Der er ingen elever i denne gennemgang.',
+    );
   });
 
   it('explains why a date cannot be used', () => {

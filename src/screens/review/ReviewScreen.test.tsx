@@ -70,7 +70,7 @@ function reviewOf(
     progress: {
       coloured,
       total: students.length,
-      complete: coloured === students.length,
+      complete: students.length > 0 && coloured === students.length,
     },
   };
 }
@@ -89,6 +89,7 @@ function pageWith(
     today: TODAY,
     canStart,
     limits,
+    earliestStartDate: review?.heldOn ?? null,
     latest: review && {
       review,
       entries: review.students.map(({ id }) => ({

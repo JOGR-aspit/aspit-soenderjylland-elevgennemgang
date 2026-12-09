@@ -130,7 +130,8 @@ export interface ReviewStudent {
 export interface Progress {
   coloured: number;
   total: number;
-  /** Every student has a colour: the review is done. */
+  /** Every student has a colour: the review is done. Never true for a
+   * review without students. */
   complete: boolean;
 }
 
@@ -173,6 +174,9 @@ export interface ReviewPage {
   today: string;
   /** null before the first review. */
   latest: LatestReview | null;
+  /** The earliest date a new review can have, YYYY-MM-DD: the latest
+   * review's date; null before the first review. */
+  earliestStartDate: string | null;
   /** A review started today would have students. */
   canStart: boolean;
   limits: EntryLimits;

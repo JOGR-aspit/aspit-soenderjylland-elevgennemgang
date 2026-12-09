@@ -14,6 +14,7 @@ vi.mock('../../api', async (importOriginal) => {
       Promise.resolve({
         today: '2026-12-09',
         latest: null,
+        earliestStartDate: null,
         canStart: true,
         limits: { summaryMaxChars: 2000, actionPointMaxChars: 300 },
       }),

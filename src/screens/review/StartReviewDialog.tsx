@@ -15,9 +15,10 @@ const NOT_SAVED =
 
 interface StartReviewDialogProps {
   today: string;
-  /** The latest review's date, if there is one: a new review cannot be
-   * earlier, and starting it makes the latest one read-only. */
-  latestDate: string | null;
+  /** The earliest date the core allows, if any. */
+  earliest: string | null;
+  /** A review exists, and starting a new one makes it read-only. */
+  replacesLatest: boolean;
   save: Save;
   onStarted: (page: ReviewPage) => void;
   onClose: () => void;
@@ -27,7 +28,8 @@ interface StartReviewDialogProps {
  * (features/review.md Start a review). Cancelling creates nothing. */
 export function StartReviewDialog({
   today,
-  latestDate,
+  earliest,
+  replacesLatest,
   save,
   onStarted,
   onClose,
@@ -73,7 +75,7 @@ export function StartReviewDialog({
         <ReviewDateField
           label="Dato for gennemgangen"
           value={date}
-          earliest={latestDate}
+          earliest={earliest}
           today={today}
           error={problem}
           onChange={(next) => {
@@ -87,7 +89,7 @@ export function StartReviewDialog({
               Start en ny gennemgang den {longDate(date)}?
             </p>
           )}
-          {latestDate && (
+          {replacesLatest && (
             <p className={styles.consequence}>
               Når den nye gennemgang er startet, kan den forrige ikke længere
               rettes.

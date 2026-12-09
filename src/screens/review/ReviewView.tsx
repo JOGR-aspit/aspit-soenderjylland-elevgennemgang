@@ -18,7 +18,10 @@ import { PreviousEntryPanel } from './PreviousEntryPanel';
 import { ReviewDateDialog } from './ReviewDateDialog';
 import { studentToOpen, type ReviewPlace } from './reviewPlace';
 import { ReviewStudentList } from './ReviewStudentList';
-import { NOT_STARTED_ON_REVIEW_DATE } from './reviewText';
+import {
+  NOT_STARTED_ON_REVIEW_DATE,
+  NO_STUDENTS_IN_REVIEW,
+} from './reviewText';
 import styles from './ReviewView.module.css';
 import { useReviewShortcuts } from './useReviewShortcuts';
 
@@ -157,7 +160,7 @@ export function ReviewView({
           </div>
         </section>
       ) : (
-        <p className={styles.empty}>Der er ingen elever i denne gennemgang.</p>
+        <p className={styles.empty}>{NO_STUDENTS_IN_REVIEW}</p>
       )}
       {changingDate && (
         <ReviewDateDialog
