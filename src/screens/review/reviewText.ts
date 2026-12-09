@@ -20,9 +20,12 @@ export const NOT_STARTED_ON_REVIEW_DATE = 'Ikke startet på gennemgangens dato';
 
 export const LACKS_COLOUR = 'Mangler farve';
 
+export const NO_STUDENTS_IN_REVIEW = 'Der er ingen elever i denne gennemgang.';
+
 /** The progress line above the student list. It says when every student
  * has a colour, because there is no separate finish step. */
 export function progressText({ coloured, total, complete }: Progress): string {
+  if (total === 0) return NO_STUDENTS_IN_REVIEW;
   if (complete) {
     return total === 1
       ? 'Eleven har en farve'

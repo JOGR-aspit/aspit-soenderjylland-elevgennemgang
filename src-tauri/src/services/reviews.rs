@@ -7,7 +7,7 @@ use chrono::NaiveDate;
 use serde::Serialize;
 
 use crate::domain::reviews::{
-    self, Colour, DateProblem, Entry, MAX_ACTION_POINT_CHARS, MAX_SUMMARY_CHARS,
+    self, Colour, DateProblem, Entry, MAX_ACTION_POINT_CHARS, MAX_SUMMARY_CHARS, Progress,
 };
 use crate::domain::semester::semester_on;
 use crate::error::AppError;
@@ -27,16 +27,6 @@ pub struct ReviewStudent {
     pub colour: Option<Colour>,
     /// The entry has text but no colour ("Mangler farve").
     pub lacks_colour: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Progress {
-    /// Students with a colour.
-    pub coloured: usize,
-    pub total: usize,
-    /// Every student has a colour, which is how a review shows as done.
-    pub complete: bool,
 }
 
 /// The latest review: what its student list and header show.
@@ -97,6 +87,8 @@ pub struct ReviewPage {
     pub today: NaiveDate,
     /// `None` before the first review.
     pub latest: Option<LatestReview>,
+    /// The earliest date a new review can have: the latest review's date.
+    pub earliest_start_date: Option<NaiveDate>,
     /// A review started today would have students.
     pub can_start: bool,
     pub limits: EntryLimits,
@@ -247,9 +239,12 @@ fn latest_in(database: &Database) -> Result<Option<(ReviewRecord, Option<NaiveDa
 }
 
 fn page_in(database: &Database, today: NaiveDate) -> Result<ReviewPage, AppError> {
-    let latest = match latest_in(database)? {
-        Some((latest, earliest)) => Some(latest_review_in(database, latest, earliest)?),
-        None => None,
+    let (latest, earliest_start_date) = match latest_in(database)? {
+        Some((latest, earliest)) => (
+            Some(latest_review_in(database, latest, earliest)?),
+            Some(latest.held_on),
+        ),
+        None => (None, None),
     };
     let can_start = database
         .students()?
@@ -258,6 +253,7 @@ fn page_in(database: &Database, today: NaiveDate) -> Result<ReviewPage, AppError
     Ok(ReviewPage {
         today,
         latest,
+        earliest_start_date,
         can_start,
         limits: EntryLimits {
             summary_max_chars: MAX_SUMMARY_CHARS,
@@ -316,21 +312,13 @@ fn review_in(
             }
         })
         .collect();
-    let coloured = students
-        .iter()
-        .filter(|student| student.colour.is_some())
-        .count();
-    let total = students.len();
+    let progress = reviews::progress(students.iter().map(|student| student.colour));
     Ok(Review {
         id: review.id,
         held_on: review.held_on,
         earliest_date: earliest,
         students,
-        progress: Progress {
-            coloured,
-            total,
-            complete: coloured == total,
-        },
+        progress,
     })
 }
 
@@ -423,6 +411,7 @@ mod tests {
             ReviewPage {
                 today: TODAY,
                 latest: None,
+                earliest_start_date: None,
                 can_start: false,
                 limits: EntryLimits {
                     summary_max_chars: 2000,
@@ -505,7 +494,9 @@ mod tests {
         assert_eq!(app.latest().review.held_on, date(2026, 8, 12));
 
         // Two reviews can share a date; the one started last is the latest.
-        let second = app.start(date(2026, 8, 12)).latest.unwrap().review;
+        let page = app.start(date(2026, 8, 12));
+        assert_eq!(page.earliest_start_date, Some(date(2026, 8, 12)));
+        let second = page.latest.unwrap().review;
         assert_eq!(second.id, 2);
         assert_eq!(second.earliest_date, Some(date(2026, 8, 12)));
     }
@@ -872,6 +863,7 @@ mod tests {
                             },
                         }],
                     },
+                    "earliestStartDate": "2026-12-09",
                     "canStart": true,
                     "limits": { "summaryMaxChars": 2000, "actionPointMaxChars": 300 },
                 },

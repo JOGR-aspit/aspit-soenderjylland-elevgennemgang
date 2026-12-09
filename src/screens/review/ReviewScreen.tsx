@@ -53,7 +53,7 @@ export function ReviewScreen({
     );
   }
 
-  const { latest, today, limits, canStart } = page.page;
+  const { latest, today, limits, canStart, earliestStartDate } = page.page;
   const openStart = () => {
     setStarting(true);
   };
@@ -98,7 +98,8 @@ export function ReviewScreen({
       {starting && (
         <StartReviewDialog
           today={today}
-          latestDate={latest?.review.heldOn ?? null}
+          earliest={earliestStartDate}
+          replacesLatest={latest !== null}
           save={saver.save}
           onStarted={page.setPage}
           onClose={() => {

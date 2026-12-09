@@ -28,6 +28,33 @@ pub fn takes_part(start: StartTerm, archived_on: Option<NaiveDate>, date: NaiveD
     students::is_current(archived_on) && semester_on(start, date).is_some()
 }
 
+/// How far a review has come.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Progress {
+    /// Students with a colour.
+    pub coloured: usize,
+    pub total: usize,
+    /// Every student has a colour, which is how a review shows as done:
+    /// there is no separate finish step.
+    pub complete: bool,
+}
+
+/// The progress of a review whose students have `colours`. A review without
+/// students is not complete, because nobody has been given a colour.
+pub fn progress(colours: impl IntoIterator<Item = Option<Colour>>) -> Progress {
+    let (coloured, total) = colours
+        .into_iter()
+        .fold((0, 0), |(coloured, total), colour| {
+            (coloured + usize::from(colour.is_some()), total + 1)
+        });
+    Progress {
+        coloured,
+        total,
+        complete: total > 0 && coloured == total,
+    }
+}
+
 /// Why a review cannot be held on a date.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -81,14 +108,14 @@ impl Entry {
     /// leaving out empty ones. `None` when nothing is left, because a student
     /// without a colour, a summary or action points has no entry (FR-016).
     pub fn clean(self) -> Result<Option<Self>, EntryProblem> {
-        if self.summary.chars().count() > MAX_SUMMARY_CHARS {
-            return Err(EntryProblem::SummaryTooLong);
-        }
         let summary = if self.summary.trim().is_empty() {
             String::new()
         } else {
             self.summary
         };
+        if summary.chars().count() > MAX_SUMMARY_CHARS {
+            return Err(EntryProblem::SummaryTooLong);
+        }
         let action_points: Vec<String> = self
             .action_points
             .iter()
@@ -205,6 +232,9 @@ mod tests {
             entry(Some(Colour::Green), " \n\t ", &[]).clean(),
             Ok(Some(entry(Some(Colour::Green), "", &[])))
         );
+        // Also beyond the limit: there is nothing to keep, so nothing to refuse.
+        let spaces = " ".repeat(MAX_SUMMARY_CHARS + 1);
+        assert_eq!(entry(None, &spaces, &[]).clean(), Ok(None));
     }
 
     #[test]
@@ -236,6 +266,32 @@ mod tests {
         assert_eq!(
             entry(None, "", &[&format!("{point}ø")]).clean(),
             Err(EntryProblem::ActionPointTooLong)
+        );
+    }
+
+    #[test]
+    fn a_review_is_complete_when_every_student_has_a_colour() {
+        let green = Some(Colour::Green);
+        assert_eq!(
+            progress([green, None, Some(Colour::Red)]),
+            Progress {
+                coloured: 2,
+                total: 3,
+                complete: false,
+            }
+        );
+        assert!(progress([green, Some(Colour::Yellow)]).complete);
+    }
+
+    #[test]
+    fn a_review_without_students_is_not_complete() {
+        assert_eq!(
+            progress([]),
+            Progress {
+                coloured: 0,
+                total: 0,
+                complete: false,
+            }
         );
     }
 
