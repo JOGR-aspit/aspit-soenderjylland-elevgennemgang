@@ -21,13 +21,23 @@ pub struct StudentRecord {
 impl Database {
     /// Every student, current and former, in the order they were added.
     pub fn students(&self) -> Result<Vec<StudentRecord>, AppError> {
+        self.query_students(
+            "SELECT id, name, start_month, archived_on FROM students ORDER BY id",
+            [],
+        )
+    }
+
+    /// The students a query selects. It must select `id`, `name`,
+    /// `start_month` and `archived_on` from `students`, in that order.
+    pub(super) fn query_students(
+        &self,
+        sql: &str,
+        params: impl rusqlite::Params,
+    ) -> Result<Vec<StudentRecord>, AppError> {
         let read = |error| sqlite_errors::on_read(&error);
-        let mut statement = self
-            .conn
-            .prepare("SELECT id, name, start_month, archived_on FROM students ORDER BY id")
-            .map_err(read)?;
+        let mut statement = self.conn.prepare(sql).map_err(read)?;
         let rows = statement
-            .query_map([], |row| {
+            .query_map(params, |row| {
                 Ok((
                     row.get::<_, i64>(0)?,
                     row.get::<_, String>(1)?,
