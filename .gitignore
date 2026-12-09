@@ -18,3 +18,11 @@ node_modules/
 dist/
 coverage/
 *.tsbuildinfo
+
+# Student data must never reach git (NFR-04), even if a file is saved inside
+# the checkout while testing: database files, their rollback journals, the
+# app's backup folders and exported PDFs.
+*.sqlite
+*.sqlite-journal
+*-sikkerhedskopier/
+*.pdf
