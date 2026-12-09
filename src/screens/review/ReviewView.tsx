@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
   saveEntry,
@@ -7,11 +7,9 @@ import {
   type Review,
 } from '../../api';
 import type { Saver } from '../../components/useSaver';
-import { semesterTitle } from '../../text/semesters';
 import { groupBySemester } from '../semesterGroups';
+import { CurrentStudent } from './CurrentStudent';
 import { draftFor, entryFrom, type Draft } from './drafts';
-import { EntryEditor } from './EntryEditor';
-import { PreviousEntryPanel } from './PreviousEntryPanel';
 import { ReviewDateDialog } from './ReviewDateDialog';
 import { studentToOpen, type ReviewMemory } from './reviewPlace';
 import { ReviewStudentList } from './ReviewStudentList';
@@ -76,7 +74,6 @@ export function ReviewView({
     () => studentToOpen(ordered, review.id, remembered)?.id,
   );
   const [changingDate, setChangingDate] = useState(false);
-  const nameId = useId();
 
   const index = ordered.findIndex(({ id }) => id === currentId);
   const current = ordered[index];
@@ -145,35 +142,15 @@ export function ReviewView({
         onSelect={open}
       />
       {current && draft ? (
-        <section className={styles.student} aria-labelledby={nameId}>
-          <div className={styles.studentHeading}>
-            <h2 id={nameId} className={styles.name}>
-              {current.name}
-            </h2>
-            <p className={styles.semester}>
-              {current.semester === null
-                ? NOT_STARTED_ON_REVIEW_DATE
-                : semesterTitle(current.semester)}
-            </p>
-          </div>
-          <div className={styles.columns}>
-            <PreviousEntryPanel previous={previous.get(current.id) ?? null} />
-            <section aria-label="Ny vurdering" className={styles.newEntry}>
-              <h3 className={styles.columnTitle}>Ny vurdering</h3>
-              {/* Its own inputs for each student, so nothing typed for one
-                  student, such as the undo history, can reach another. */}
-              <EntryEditor
-                key={current.id}
-                studentId={current.id}
-                draft={draft}
-                limits={limits}
-                onChange={(next, now) => {
-                  change(current.id, next, now);
-                }}
-              />
-            </section>
-          </div>
-        </section>
+        <CurrentStudent
+          student={current}
+          draft={draft}
+          previous={previous.get(current.id) ?? null}
+          limits={limits}
+          onChange={(next, now) => {
+            change(current.id, next, now);
+          }}
+        />
       ) : (
         <p className={styles.empty}>{NO_STUDENTS_IN_REVIEW}</p>
       )}
