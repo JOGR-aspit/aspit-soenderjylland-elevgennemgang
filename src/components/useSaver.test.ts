@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useSaver } from './useSaver';
+import { SAVE_DELAY_MS, useSaver } from './useSaver';
 
 /** A write that finishes when the test says so. */
 function pendingWrite() {
@@ -71,5 +71,145 @@ describe('useSaver', () => {
 
     expect(write).toHaveBeenCalledTimes(2);
     expect(result.current.retry).toBeNull();
+  });
+});
+
+describe('useSaver with typed changes', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const ok = () => vi.fn<() => Promise<void>>(() => Promise.resolve());
+  const failing = () =>
+    vi.fn<() => Promise<void>>(() => Promise.reject(new Error('cannot write')));
+
+  it('sends a change at most SAVE_DELAY_MS after it was typed, also while typing goes on', async () => {
+    expect(SAVE_DELAY_MS).toBeLessThan(1000);
+    const { result } = renderHook(() => useSaver());
+    const sent: { change: number; at: number }[] = [];
+    // Ten seconds of typing, a change every 100 ms.
+    for (let change = 0; change < 100; change += 1) {
+      act(() => {
+        result.current.saveSoon(() => {
+          sent.push({ change, at: Date.now() });
+          return Promise.resolve();
+        }, 'mads');
+      });
+      await act(() => vi.advanceTimersByTimeAsync(100));
+    }
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+
+    const start = sent[0] ? sent[0].at - SAVE_DELAY_MS : 0;
+    for (let change = 0; change < 100; change += 1) {
+      const typedAt = start + change * 100;
+      const savedAt = sent.find((save) => save.change >= change)?.at;
+      expect(savedAt).toBeDefined();
+      expect((savedAt ?? Infinity) - typedAt).toBeLessThanOrEqual(1000);
+    }
+    expect(sent.length).toBeLessThan(20);
+  });
+
+  it('shows a change as being saved while it waits to be sent', async () => {
+    const { result } = renderHook(() => useSaver());
+
+    act(() => {
+      result.current.saveSoon(ok(), 'mads');
+    });
+    expect(result.current.saving).toBe(true);
+
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+    expect(result.current.saving).toBe(false);
+  });
+
+  it('lets a write replace a waiting change with the same key', async () => {
+    const { result } = renderHook(() => useSaver());
+    const waiting = ok();
+    const now = ok();
+
+    act(() => {
+      result.current.saveSoon(waiting, 'mads');
+    });
+    await act(() => result.current.save(now, 'mads'));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+
+    expect(now).toHaveBeenCalledTimes(1);
+    expect(waiting).not.toHaveBeenCalled();
+  });
+
+  it('sends waiting changes at once on flush, and tells whether everything is saved', async () => {
+    const { result } = renderHook(() => useSaver());
+    const mads = ok();
+    const peter = ok();
+
+    act(() => {
+      result.current.saveSoon(mads, 'mads');
+      result.current.saveSoon(peter, 'peter');
+    });
+    let saved: boolean | undefined;
+    await act(async () => {
+      saved = await result.current.flush();
+    });
+
+    expect(mads).toHaveBeenCalledTimes(1);
+    expect(peter).toHaveBeenCalledTimes(1);
+    expect(saved).toBe(true);
+
+    act(() => {
+      result.current.saveSoon(failing(), 'mads');
+    });
+    await act(async () => {
+      saved = await result.current.flush();
+    });
+    expect(saved).toBe(false);
+  });
+
+  it('keeps a failure until a write with the same key is saved', async () => {
+    const { result } = renderHook(() => useSaver());
+
+    await act(() => result.current.save(failing(), 'mads'));
+    await act(() => result.current.save(ok(), 'peter'));
+    expect(result.current.retry).not.toBeNull();
+
+    await act(() => result.current.save(ok(), 'mads'));
+    expect(result.current.retry).toBeNull();
+  });
+
+  it('retries every failed write, sending a newer waiting change instead of an old one', async () => {
+    const { result } = renderHook(() => useSaver());
+    const oldMads = failing();
+    const peter = failing();
+    await act(() => result.current.save(oldMads, 'mads'));
+    await act(() => result.current.save(peter, 'peter'));
+    peter.mockImplementation(() => Promise.resolve());
+    const newMads = ok();
+    act(() => {
+      result.current.saveSoon(newMads, 'mads');
+    });
+
+    act(() => {
+      result.current.retry?.();
+    });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+
+    expect(oldMads).toHaveBeenCalledTimes(1);
+    expect(newMads).toHaveBeenCalledTimes(1);
+    expect(peter).toHaveBeenCalledTimes(2);
+    expect(result.current.retry).toBeNull();
+  });
+
+  it('drops waiting changes when the window part that made them is gone', async () => {
+    const { result, unmount } = renderHook(() => useSaver());
+    const waiting = ok();
+
+    act(() => {
+      result.current.saveSoon(waiting, 'mads');
+    });
+    unmount();
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(waiting).not.toHaveBeenCalled();
   });
 });
