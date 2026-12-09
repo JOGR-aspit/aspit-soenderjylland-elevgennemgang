@@ -4,3 +4,5 @@
 pub mod database_file;
 pub mod settings;
 pub mod students;
+#[cfg(test)]
+pub mod test_support;
