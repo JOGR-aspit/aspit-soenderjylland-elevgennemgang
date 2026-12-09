@@ -6,15 +6,3 @@
 .title {
   font: var(--headline-md);
 }
-
-.problem {
-  display: grid;
-  justify-items: start;
-  gap: var(--stack-lg);
-  max-width: 48rem;
-}
-
-.problemActions {
-  display: flex;
-  gap: var(--stack-md);
-}
