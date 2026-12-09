@@ -45,7 +45,7 @@ export function OverviewTable({
         <p className={styles.noReviews}>Der er ingen gennemgange endnu.</p>
       )}
       <div className={styles.panel}>
-        <table ref={tableRef} className={styles.table}>
+        <table ref={tableRef} aria-label="Overblik" className={styles.table}>
           <thead>
             <tr>
               <th scope="col" className={styles.nameHeader}>
