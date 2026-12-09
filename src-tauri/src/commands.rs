@@ -9,6 +9,8 @@ use tauri::State;
 use crate::domain::reviews::Entry;
 use crate::error::AppError;
 use crate::services::database_file::{self, DatabaseInfo, DatabaseStatus};
+use crate::services::history::{self, History};
+use crate::services::overview::{self, Overview};
 use crate::services::reviews::{self, DateOutcome, Review, ReviewPage, StartOutcome};
 use crate::services::settings;
 use crate::services::students::{self, SaveOutcome, StudentInput, StudentList};
@@ -100,6 +102,16 @@ pub fn save_entry(
     entry: Entry,
 ) -> Result<Review, AppError> {
     reviews::save_entry(&state, review_id, student_id, entry)
+}
+
+#[tauri::command(async)]
+pub fn overview(state: State<'_, AppState>) -> Result<Overview, AppError> {
+    overview::overview(&state, today())
+}
+
+#[tauri::command(async)]
+pub fn student_history(state: State<'_, AppState>, student_id: i64) -> Result<History, AppError> {
+    history::history(&state, student_id, today())
 }
 
 /// Today on the computer's calendar. Semesters, the day a student became a

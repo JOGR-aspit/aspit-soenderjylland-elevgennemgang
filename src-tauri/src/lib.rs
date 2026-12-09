@@ -51,6 +51,8 @@ pub fn run() {
             commands::start_review,
             commands::change_review_date,
             commands::save_entry,
+            commands::overview,
+            commands::student_history,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the app");

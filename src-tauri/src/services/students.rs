@@ -174,7 +174,7 @@ fn others_named(
 
 impl Student {
     /// The stored student with their semester on `day`.
-    fn on(record: StudentRecord, day: NaiveDate) -> Self {
+    pub(super) fn on(record: StudentRecord, day: NaiveDate) -> Self {
         Self {
             semester: semester_on(record.start, day),
             id: record.id,

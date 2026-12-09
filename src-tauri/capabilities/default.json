@@ -17,6 +17,8 @@
     "allow-start-review",
     "allow-change-review-date",
     "allow-save-entry",
+    "allow-overview",
+    "allow-student-history",
     "dialog:allow-open",
     "dialog:allow-save",
     "core:event:allow-listen",

@@ -62,6 +62,16 @@ impl Database {
         .collect()
     }
 
+    /// The student with `id`, current or former.
+    pub fn student(&self, id: i64) -> Result<StudentRecord, AppError> {
+        self.query_students(
+            "SELECT id, name, start_month, archived_on FROM students WHERE id = ?1",
+            [id],
+        )?
+        .pop()
+        .ok_or(AppError::StudentNotFound)
+    }
+
     pub fn insert_student(&self, name: &str, start: StartTerm) -> Result<(), AppError> {
         self.conn
             .execute(
@@ -180,8 +190,33 @@ mod tests {
     }
 
     #[test]
+    fn finds_one_student_current_or_former() {
+        let (_dir, database) = new_database();
+        database
+            .insert_student("Mads Hansen", august(2025))
+            .unwrap();
+        database.insert_student("Åse Bøgh", january(2026)).unwrap();
+        database
+            .set_archived_on(2, Some(date(2026, 12, 9)))
+            .unwrap();
+
+        assert_eq!(database.student(1).unwrap().name, "Mads Hansen");
+        assert_eq!(
+            database.student(2).unwrap(),
+            StudentRecord {
+                id: 2,
+                name: "Åse Bøgh".into(),
+                start: january(2026),
+                archived_on: Some(date(2026, 12, 9)),
+            }
+        );
+    }
+
+    #[test]
     fn reports_a_student_that_does_not_exist() {
         let (_dir, database) = new_database();
+
+        assert_eq!(database.student(7), Err(AppError::StudentNotFound));
 
         assert_eq!(
             database.update_student(7, "Mads Hansen", august(2025)),

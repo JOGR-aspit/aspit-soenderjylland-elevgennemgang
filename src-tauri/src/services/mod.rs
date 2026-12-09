@@ -2,8 +2,11 @@
 //! tested without starting Tauri.
 
 pub mod database_file;
+pub mod history;
+pub mod overview;
 pub mod reviews;
 pub mod settings;
+mod strips;
 pub mod students;
 #[cfg(test)]
 pub mod test_support;
