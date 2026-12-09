@@ -58,6 +58,8 @@ export interface Student {
   semester: number | null;
   /** The day the student became a former student, as YYYY-MM-DD. */
   archivedOn: string | null;
+  /** Decided by the core: current students are listed by semester. */
+  current: boolean;
 }
 
 /** What the form offers when a start term is chosen. */
@@ -86,7 +88,7 @@ export type NameProblem = 'missing' | 'tooLong';
 /** The result of saving the form. Only `saved` changed the file. */
 export type SaveStudentResult =
   | { outcome: 'saved'; list: StudentList }
-  | { outcome: 'invalidName'; problem: NameProblem }
+  | { outcome: 'invalidName'; problem: NameProblem; maxChars: number }
   /** Other students, current or former, have the same name; saving with
    * `allowSameName` saves anyway. */
   | { outcome: 'sameName'; others: Student[] };

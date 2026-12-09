@@ -10,6 +10,7 @@ function student(overrides: Partial<Student>): Student {
     start: { term: 'january', year: 2023 },
     semester: 8,
     archivedOn: null,
+    current: true,
     ...overrides,
   };
 }
@@ -25,7 +26,9 @@ describe('student text', () => {
   });
 
   it('says when the other student with the same name is a former student', () => {
-    expect(sameNameText([student({ archivedOn: '2025-12-19' })])).toBe(
+    expect(
+      sameNameText([student({ archivedOn: '2025-12-19', current: false })]),
+    ).toBe(
       'Der er allerede en tidligere elev, der hedder Laura Due. Eleven startede januar 2023.',
     );
   });

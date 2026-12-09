@@ -21,6 +21,9 @@ pub struct Student {
     /// The semester on the day the list was made, or `None` before the start.
     pub semester: Option<u32>,
     pub archived_on: Option<NaiveDate>,
+    /// Decided by the core's rule, so the interface never works it out from
+    /// the archive date.
+    pub current: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -41,13 +44,15 @@ pub struct StudentInput {
 
 /// The result of saving the form. Only `Saved` changed the file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "outcome", rename_all = "camelCase")]
+#[serde(tag = "outcome", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum SaveOutcome {
     Saved {
         list: StudentList,
     },
     InvalidName {
         problem: NameProblem,
+        /// The longest name allowed, for the message about a long name.
+        max_chars: usize,
     },
     /// Other students, current or former, have the same name. Saving again
     /// with `allow_same_name` saves anyway, because two students can share a
@@ -70,7 +75,7 @@ pub fn add(
     state.with_database(|database| {
         let name = match students::clean_name(&input.name) {
             Ok(name) => name,
-            Err(problem) => return Ok(SaveOutcome::InvalidName { problem }),
+            Err(problem) => return Ok(SaveOutcome::invalid_name(problem)),
         };
         if !allow_same_name {
             let others = others_named(database.students()?, name, None, today);
@@ -98,7 +103,7 @@ pub fn update(
     state.with_database(|database| {
         let name = match students::clean_name(&input.name) {
             Ok(name) => name,
-            Err(problem) => return Ok(SaveOutcome::InvalidName { problem }),
+            Err(problem) => return Ok(SaveOutcome::invalid_name(problem)),
         };
         let records = database.students()?;
         let unchanged_name = records
@@ -141,7 +146,7 @@ fn list_in(database: &Database, today: NaiveDate) -> Result<StudentList, AppErro
         .students()?
         .into_iter()
         .map(|record| Student::on(record, today))
-        .partition(|student| students::is_current(student.archived_on));
+        .partition(|student| student.current);
     Ok(StudentList {
         current,
         former,
@@ -171,7 +176,17 @@ impl Student {
             id: record.id,
             name: record.name,
             start: record.start,
+            current: students::is_current(record.archived_on),
             archived_on: record.archived_on,
+        }
+    }
+}
+
+impl SaveOutcome {
+    const fn invalid_name(problem: NameProblem) -> Self {
+        Self::InvalidName {
+            problem,
+            max_chars: students::MAX_NAME_CHARS,
         }
     }
 }
@@ -267,6 +282,7 @@ mod tests {
                 start: august(2025),
                 semester: Some(3),
                 archived_on: None,
+                current: true,
             }]
         );
         assert_eq!(app.list(), list);
@@ -287,15 +303,11 @@ mod tests {
 
         assert_eq!(
             app.add("   ", august(2025)),
-            SaveOutcome::InvalidName {
-                problem: NameProblem::Missing
-            }
+            SaveOutcome::invalid_name(NameProblem::Missing)
         );
         assert_eq!(
             app.add(&"ø".repeat(101), august(2025)),
-            SaveOutcome::InvalidName {
-                problem: NameProblem::TooLong
-            }
+            SaveOutcome::invalid_name(NameProblem::TooLong)
         );
         assert!(app.list().current.is_empty());
     }
@@ -392,12 +404,7 @@ mod tests {
 
         let outcome = update(&app.state, 1, &input("", august(2025)), false, TODAY).unwrap();
 
-        assert_eq!(
-            outcome,
-            SaveOutcome::InvalidName {
-                problem: NameProblem::Missing
-            }
-        );
+        assert_eq!(outcome, SaveOutcome::invalid_name(NameProblem::Missing));
         assert_eq!(App::names(&app.list().current), ["Mads Hansen"]);
     }
 
@@ -415,6 +422,7 @@ mod tests {
             list.former,
             [Student {
                 archived_on: Some(TODAY),
+                current: false,
                 ..before.clone()
             }]
         );
@@ -476,6 +484,7 @@ mod tests {
                         "start": { "term": "august", "year": 2025 },
                         "semester": 3,
                         "archivedOn": null,
+                        "current": true,
                     }],
                     "former": [],
                     "startTerms": {
@@ -492,7 +501,7 @@ mod tests {
         );
         assert_eq!(
             json(app.add("", august(2025))),
-            serde_json::json!({ "outcome": "invalidName", "problem": "missing" })
+            serde_json::json!({ "outcome": "invalidName", "problem": "missing", "maxChars": 100 })
         );
         assert_eq!(
             json(app.add("mads hansen", august(2025)))["outcome"],

@@ -21,9 +21,10 @@ import type { Save } from '../../components/useSaver';
 import styles from './StudentDialog.module.css';
 import { sameNameText } from './studentText';
 
-const NAME_PROBLEMS: Record<NameProblem, string> = {
-  missing: 'Skriv elevens navn.',
-  tooLong: 'Navnet er for langt. Det må højst være 100 tegn.',
+const NAME_PROBLEMS: Record<NameProblem, (maxChars: number) => string> = {
+  missing: () => 'Skriv elevens navn.',
+  tooLong: (maxChars) =>
+    `Navnet er for langt. Det må højst være ${String(maxChars)} tegn.`,
 };
 
 const NOT_SAVED =
@@ -55,7 +56,7 @@ export function StudentDialog({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState(student?.name ?? '');
   const [start, setStart] = useState(student?.start ?? startTerms.suggested);
-  const [problem, setProblem] = useState<NameProblem | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const [sameName, setSameName] = useState<readonly Student[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [added, setAdded] = useState('');
@@ -80,7 +81,7 @@ export function StudentDialog({
         onSaved(result.list);
         break;
       case 'invalidName':
-        setProblem(result.problem);
+        setProblem(NAME_PROBLEMS[result.problem](result.maxChars));
         break;
       case 'sameName':
         setSameName(result.others);
@@ -128,7 +129,7 @@ export function StudentDialog({
           value={name}
           autoComplete="off"
           spellCheck={false}
-          error={problem && NAME_PROBLEMS[problem]}
+          error={problem}
           onChange={(event) => {
             change({ name: event.target.value, start });
           }}

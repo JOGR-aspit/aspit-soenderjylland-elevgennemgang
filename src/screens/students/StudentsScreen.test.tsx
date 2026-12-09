@@ -28,7 +28,14 @@ function student(
   semester: number | null,
   archivedOn: string | null = null,
 ): Student {
-  return { id: nextId++, name, start, semester, archivedOn };
+  return {
+    id: nextId++,
+    name,
+    start,
+    semester,
+    archivedOn,
+    current: archivedOn === null,
+  };
 }
 
 function studentList(current: Student[], former: Student[] = []): StudentList {
@@ -245,8 +252,16 @@ describe('adding students', () => {
   it('shows the problem with the name under the field', async () => {
     const user = showStudents(studentList([]));
     vi.mocked(api.addStudent)
-      .mockResolvedValueOnce({ outcome: 'invalidName', problem: 'missing' })
-      .mockResolvedValueOnce({ outcome: 'invalidName', problem: 'tooLong' });
+      .mockResolvedValueOnce({
+        outcome: 'invalidName',
+        problem: 'missing',
+        maxChars: 100,
+      })
+      .mockResolvedValueOnce({
+        outcome: 'invalidName',
+        problem: 'tooLong',
+        maxChars: 100,
+      });
     const dialog = await openAddDialog(user);
     const name = within(dialog).getByRole('textbox', { name: 'Navn' });
 
@@ -371,7 +386,7 @@ describe('former students', () => {
   it('moves a student to the former students at once, and back again', async () => {
     const mads = student('Mads Hansen', august(2025), 3);
     const bo = student('Bo Berg', august(2025), 3);
-    const formerMads = { ...mads, archivedOn: '2026-12-09' };
+    const formerMads = { ...mads, archivedOn: '2026-12-09', current: false };
     const user = showStudents(studentList([mads, bo]));
     vi.mocked(api.archiveStudent).mockResolvedValue(
       studentList([bo], [formerMads]),
@@ -466,7 +481,10 @@ describe('when saving fails', () => {
     vi.mocked(api.archiveStudent)
       .mockRejectedValueOnce(new api.ApiError('cannotWrite'))
       .mockResolvedValueOnce(
-        studentList([], [{ ...mads, archivedOn: '2026-12-09' }]),
+        studentList(
+          [],
+          [{ ...mads, archivedOn: '2026-12-09', current: false }],
+        ),
       );
 
     await user.click(

@@ -37,6 +37,6 @@ export function sameNameText(others: readonly Student[]): string {
   if (others.length > 1) {
     return `Der er allerede ${String(others.length)} elever, der hedder ${first.name}. De startede ${started}.`;
   }
-  const who = first.archivedOn === null ? 'en elev' : 'en tidligere elev';
+  const who = first.current ? 'en elev' : 'en tidligere elev';
   return `Der er allerede ${who}, der hedder ${first.name}. Eleven startede ${started}.`;
 }

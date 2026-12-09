@@ -10,6 +10,7 @@ function student(name: string, semester: number | null): Student {
     start: { term: 'august', year: 2025 },
     semester,
     archivedOn: null,
+    current: true,
   };
 }
 
