@@ -1,59 +1,147 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** A change to the file, including what to do with the core's answer. */
 export type Write = () => Promise<void>;
 
-/** Runs a write and reports whether it succeeded. */
-export type Save = (write: Write) => Promise<boolean>;
+/** Runs a write and reports whether it succeeded. `key` names what the
+ * write saves, such as one student's entry: a later write with the same key
+ * carries everything the earlier one did. Writes without a key share one. */
+export type Save = (write: Write, key?: string) => Promise<boolean>;
+
+/** The longest a typed change waits before it is sent: under a second, so
+ * at most the last second of typing is lost if the app stops (NFR-02). */
+export const SAVE_DELAY_MS = 750;
 
 export interface Saver {
+  /** Runs a write after the writes before it. It replaces a waiting change
+   * with the same key. */
   save: Save;
-  /** A write is running or waiting to run. */
+  /** Runs `write` at most `SAVE_DELAY_MS` after the first change for `key`
+   * that has not been sent. A later change replaces the write without
+   * postponing it, so the file keeps up while the typist keeps typing. */
+  saveSoon: (write: Write, key: string) => void;
+  /** Sends every waiting change now. Resolves true once everything is saved,
+   * false if a write has failed and not been saved since. */
+  flush: () => Promise<boolean>;
+  /** A write is waiting to be sent or running. */
   saving: boolean;
-  /** Runs the last failed write again; null when nothing is unsaved. */
+  /** Runs every failed write again; null when nothing is unsaved. */
   retry: (() => void) | null;
 }
 
+const NO_KEY = '';
+
+interface Waiting {
+  write: Write;
+  timer: ReturnType<typeof setTimeout>;
+}
+
 /** Tracks the writes in the main window for the save status and the error
- * banner (DESIGN.md Save Status). A failure stays until a write succeeds.
+ * banner (DESIGN.md Save Status). A failure stays until a write with the
+ * same key succeeds, so a failed save of one student's entry is not
+ * forgotten when the next student's entry is saved.
  *
  * Writes run one at a time, in the order they were made. Each write answers
  * with what the screen shows next, so answers that arrived out of order
  * could show an older state than the file has. */
 export function useSaver(): Saver {
-  const [waiting, setWaiting] = useState(0);
-  const [failed, setFailed] = useState<Write | null>(null);
+  const [running, setRunning] = useState(0);
+  const [waitingCount, setWaitingCount] = useState(0);
+  const [failed, setFailed] = useState<ReadonlyMap<string, Write>>(new Map());
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const waitingNow = useRef(0);
+  const runningNow = useRef(0);
+  const failedNow = useRef<ReadonlyMap<string, Write>>(new Map());
+  const waiting = useRef(new Map<string, Waiting>());
 
-  const save = useCallback<Save>((write) => {
-    waitingNow.current += 1;
-    setWaiting((count) => count + 1);
-    const done = queue.current.then(async () => {
-      try {
-        await write();
-        setFailed(null);
-        return true;
-      } catch {
-        setFailed(() => write);
-        return false;
-      } finally {
-        waitingNow.current -= 1;
-        setWaiting((count) => count - 1);
+  const markFailed = useCallback((key: string, write: Write | null) => {
+    const next = new Map(failedNow.current);
+    if (write) next.set(key, write);
+    else next.delete(key);
+    failedNow.current = next;
+    setFailed(next);
+  }, []);
+
+  const stopWaiting = useCallback((key: string) => {
+    const change = waiting.current.get(key);
+    if (!change) return;
+    clearTimeout(change.timer);
+    waiting.current.delete(key);
+    setWaitingCount(waiting.current.size);
+  }, []);
+
+  const save = useCallback<Save>(
+    (write, key = NO_KEY) => {
+      stopWaiting(key);
+      runningNow.current += 1;
+      setRunning((count) => count + 1);
+      const done = queue.current.then(async () => {
+        try {
+          await write();
+          markFailed(key, null);
+          return true;
+        } catch {
+          markFailed(key, write);
+          return false;
+        } finally {
+          runningNow.current -= 1;
+          setRunning((count) => count - 1);
+        }
+      });
+      queue.current = done;
+      return done;
+    },
+    [markFailed, stopWaiting],
+  );
+
+  const saveSoon = useCallback(
+    (write: Write, key: string) => {
+      const change = waiting.current.get(key);
+      if (change) {
+        change.write = write;
+        return;
       }
-    });
-    queue.current = done;
-    return done;
+      const timer = setTimeout(() => {
+        const latest = waiting.current.get(key);
+        if (latest) void save(latest.write, key);
+      }, SAVE_DELAY_MS);
+      waiting.current.set(key, { write, timer });
+      setWaitingCount(waiting.current.size);
+    },
+    [save],
+  );
+
+  const flush = useCallback(async () => {
+    for (const [key, change] of [...waiting.current]) {
+      void save(change.write, key);
+    }
+    await queue.current;
+    return failedNow.current.size === 0;
+  }, [save]);
+
+  // A change still waiting when the main window part goes away belongs to
+  // a file that may no longer be open, so it must not be sent later.
+  useEffect(() => {
+    const changes = waiting.current;
+    return () => {
+      for (const change of changes.values()) clearTimeout(change.timer);
+      changes.clear();
+    };
   }, []);
 
   return {
     save,
-    saving: waiting > 0,
-    retry: failed
-      ? () => {
-          // A second press while the retry runs would save the same thing twice.
-          if (waitingNow.current === 0) void save(failed);
-        }
-      : null,
+    saveSoon,
+    flush,
+    saving: running > 0 || waitingCount > 0,
+    retry:
+      failed.size > 0
+        ? () => {
+            // A second press while the retry runs would save the same thing twice.
+            if (runningNow.current > 0) return;
+            for (const [key, write] of failedNow.current) {
+              void save(waiting.current.get(key)?.write ?? write, key);
+            }
+          }
+        : null,
   };
 }
