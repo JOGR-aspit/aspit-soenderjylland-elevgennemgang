@@ -27,7 +27,18 @@ Where the stack allows it, enforce each rule with a check in the lint or test co
 ## Commands
 Record the exact commands here as soon as they exist, and correct them when the toolchain changes: install, run, test (the whole suite and a single file), typecheck, and lint.
 
-None yet.
+Run them from the repository root, in WSL. Cargo fetches the Rust crates on the first build.
+
+* Install: `npm ci`
+* Run the app: `npm run tauri dev`
+* Test everything: `npm test && npm run test:core`
+* Test one interface file: `npx vitest run src/App.test.tsx`
+* Test one part of the Rust core: `npm run test:core -- storage::database` (filters tests by path)
+* Typecheck: `npm run typecheck` (the Rust core is checked by the compiler in `npm run lint:core`)
+* Lint: `npm run lint && npm run format:check && npm run lint:core`
+* Format: `npm run format && cargo fmt --manifest-path src-tauri/Cargo.toml`
+* Everything CI runs: `npm run check`
+* Release: bump `version` in `package.json` and `src-tauri/Cargo.toml` in its own PR, then push the tag `vX.Y.Z` from `main`. The Release workflow builds the unsigned Windows installer and attaches it to a draft GitHub release.
 
 ## Conventions
 * Always follow TDD.
