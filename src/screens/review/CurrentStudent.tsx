@@ -9,7 +9,7 @@ import type {
 import { semesterTitle } from '../../text/semesters';
 import styles from './CurrentStudent.module.css';
 import type { Draft } from './drafts';
-import { EntryEditor } from './EntryEditor';
+import { EntryEditor, type CursorStart } from './EntryEditor';
 import { PreviousEntryPanel } from './PreviousEntryPanel';
 import { NOT_STARTED_ON_REVIEW_DATE } from './reviewText';
 import { StudentStrip } from './StudentStrip';
@@ -22,6 +22,7 @@ interface CurrentStudentProps {
   /** What the core sent from the reviews before this one. */
   earlier: { previous: PreviousEntry | null; strip: Strip } | undefined;
   limits: EntryLimits;
+  cursorIn: CursorStart;
   onChange: (draft: Draft, now: boolean) => void;
   onShowHistory: () => void;
 }
@@ -35,6 +36,7 @@ export function CurrentStudent({
   draft,
   earlier,
   limits,
+  cursorIn,
   onChange,
   onShowHistory,
 }: CurrentStudentProps) {
@@ -66,6 +68,7 @@ export function CurrentStudent({
             key={student.id}
             draft={draft}
             limits={limits}
+            cursorIn={cursorIn}
             onChange={onChange}
           />
         </section>

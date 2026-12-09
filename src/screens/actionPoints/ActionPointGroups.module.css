@@ -1,0 +1,61 @@
+/* Level 1 panel that scrolls on its own, as narrow as a history's entries,
+   so long action points keep a readable line length on the projector. */
+.groups {
+  max-width: 60rem;
+  max-height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--rounded);
+  background: var(--surface);
+}
+
+.group {
+  display: grid;
+  gap: var(--stack-sm);
+  padding: var(--stack-lg);
+}
+
+.group + .group {
+  border-top: 1px solid var(--outline-variant);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: var(--stack-md);
+}
+
+/* A link to the review screen: underlined, in the quiet button's colours. */
+.name {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: var(--label-lg);
+  color: var(--primary);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: color var(--transition);
+}
+
+.name:hover {
+  color: var(--primary-strong);
+}
+
+/* The bullets hang under the name, after the swatch. */
+.points {
+  display: grid;
+  gap: var(--stack-xs);
+  margin: 0;
+  padding-left: calc(var(--status-swatch) + var(--stack-md) + var(--stack-lg));
+  /* A list inside a list would get hollow bullets. */
+  list-style: disc;
+  font: var(--body-md);
+  color: var(--on-surface);
+  overflow-wrap: anywhere;
+}

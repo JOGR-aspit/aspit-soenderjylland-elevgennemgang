@@ -7,7 +7,7 @@ import { EmptyNote, EmptyState } from '../../components/EmptyState';
 import { ReadProblem } from '../../components/ReadProblem';
 import { useLoaded } from '../../components/useLoaded';
 import type { Saver } from '../../components/useSaver';
-import type { ReviewMemory } from './reviewPlace';
+import type { ReviewMemory, StudentInReview } from './reviewPlace';
 import styles from './ReviewScreen.module.css';
 import { ReviewView } from './ReviewView';
 import { NO_STUDENTS_TO_REVIEW } from './reviewText';
@@ -20,6 +20,9 @@ interface ReviewScreenProps {
   saver: Pick<Saver, 'save' | 'saveSoon' | 'flush'>;
   /** What the screen kept when the user last left it. */
   memory: ReviewMemory | null;
+  /** The student chosen on Handlinger, to open with the cursor in their
+   * first action point. */
+  openAt: StudentInReview | null;
   onLeave: (memory: ReviewMemory) => void;
   onShowHistory: (studentId: number) => void;
   onUseAnotherFile: () => void;
@@ -30,6 +33,7 @@ interface ReviewScreenProps {
 export function ReviewScreen({
   saver,
   memory,
+  openAt,
   onLeave,
   onShowHistory,
   onUseAnotherFile,
@@ -76,6 +80,7 @@ export function ReviewScreen({
           limits={limits}
           saver={saver}
           memory={memory}
+          openAt={openAt}
           onLeave={onLeave}
           onShowHistory={onShowHistory}
           canStart={canStart}

@@ -11,7 +11,11 @@ import { groupBySemester } from '../semesterGroups';
 import { CurrentStudent } from './CurrentStudent';
 import { draftFor, entryFrom, type Draft } from './drafts';
 import { ReviewDateDialog } from './ReviewDateDialog';
-import { studentToOpen, type ReviewMemory } from './reviewPlace';
+import {
+  studentToOpen,
+  type ReviewMemory,
+  type StudentInReview,
+} from './reviewPlace';
 import { ReviewStudentList } from './ReviewStudentList';
 import {
   NO_STUDENTS_IN_REVIEW,
@@ -28,6 +32,9 @@ interface ReviewViewProps {
   saver: Pick<Saver, 'save' | 'saveSoon' | 'flush'>;
   /** What the screen kept when the user last left it. */
   memory: ReviewMemory | null;
+  /** The student chosen on Handlinger, to open with the cursor in their
+   * first action point. */
+  openAt: StudentInReview | null;
   /** Called when the user leaves the screen, with what to keep. */
   onLeave: (memory: ReviewMemory) => void;
   onShowHistory: (studentId: number) => void;
@@ -46,6 +53,7 @@ export function ReviewView({
   limits,
   saver,
   memory,
+  openAt,
   onLeave,
   onShowHistory,
   canStart,
@@ -78,7 +86,13 @@ export function ReviewView({
   const groups = groupBySemester(review.students, NOT_STARTED_ON_REVIEW_DATE);
   const ordered = groups.flatMap((group) => group.students);
   const [currentId, setCurrentId] = useState(
-    () => studentToOpen(ordered, review.id, remembered)?.id,
+    () => studentToOpen(ordered, review.id, remembered, openAt)?.id,
+  );
+  /** The student chosen on Handlinger to correct their action points: the
+   * cursor starts there instead of in the summary, until another student
+   * opens. */
+  const [correcting, setCorrecting] = useState(() =>
+    openAt?.reviewId === review.id ? openAt.studentId : null,
   );
   const [changingDate, setChangingDate] = useState(false);
 
@@ -104,6 +118,7 @@ export function ReviewView({
     if (studentId === undefined || studentId === currentId) return;
     // The student being left is saved now rather than within the second.
     void saver.flush();
+    setCorrecting(null);
     setCurrentId(studentId);
   }
 
@@ -158,6 +173,7 @@ export function ReviewView({
           draft={draft}
           earlier={earlier.get(current.id)}
           limits={limits}
+          cursorIn={current.id === correcting ? 'actionPoints' : 'summary'}
           onChange={(next, now) => {
             change(current.id, next, now);
           }}

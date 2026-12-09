@@ -112,7 +112,7 @@ beforeEach(() => {
 });
 
 describe('the overview', () => {
-  it('is in the navigation between Gennemgang and Elever', async () => {
+  it('is in the navigation between Gennemgang and Handlinger', async () => {
     await showOverview(overviewOf([mads]));
 
     const nav = screen.getByRole('navigation', { name: 'Hovedmenu' });
@@ -120,7 +120,7 @@ describe('the overview', () => {
       within(nav)
         .getAllByRole('button')
         .map((item) => item.textContent),
-    ).toEqual(['Gennemgang', 'Overblik', 'Elever']);
+    ).toEqual(['Gennemgang', 'Overblik', 'Handlinger', 'Elever']);
     expect(
       within(nav).getByRole('button', { name: 'Overblik' }),
     ).toHaveAttribute('aria-current', 'page');

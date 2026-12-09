@@ -4,6 +4,7 @@ import { open, save } from '@tauri-apps/plugin-dialog';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  actionPointList,
   addStudent,
   ApiError,
   archiveStudent,
@@ -142,6 +143,9 @@ describe('commands', () => {
     expect(invoke).toHaveBeenLastCalledWith('student_history', {
       studentId: 5,
     });
+
+    await actionPointList();
+    expect(invoke).toHaveBeenLastCalledWith('action_point_list', {});
   });
 
   it('knows the review error kinds', async () => {

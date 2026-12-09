@@ -1,0 +1,356 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import * as api from '../../api';
+import type {
+  ActionPointList,
+  Entry,
+  Review,
+  ReviewPage,
+  ReviewStudent,
+} from '../../api';
+import { MainShell } from '../MainShell';
+
+vi.mock('../../api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api')>();
+  return {
+    ...actual,
+    reviewPage: vi.fn(),
+    saveEntry: vi.fn(),
+    actionPointList: vi.fn(),
+    studentHistory: vi.fn(),
+    overview: vi.fn(() =>
+      Promise.resolve({ dates: [], students: [], anyFormer: false }),
+    ),
+    onWindowClose: vi.fn(() => Promise.resolve(() => undefined)),
+  };
+});
+
+const TODAY = '2026-12-09';
+const REVIEW_ID = 3;
+
+function participant(
+  id: number,
+  name: string,
+  semester: number | null,
+): ReviewStudent {
+  return { id, name, semester, colour: null, lacksColour: false };
+}
+
+/** In the order they were added, as the core sends them. */
+const participants = [
+  participant(1, 'Mads Hansen', 3),
+  participant(2, 'Anna Berg', 3),
+  participant(3, 'Peter Jensen', 3),
+  participant(4, 'Åse Bøgh', 1),
+  participant(5, 'Ny Elev', null),
+];
+
+/** What the fake core holds for the latest review, by student. */
+let entries: Map<number, Entry>;
+
+function review(): Review {
+  const students = participants.map((student) => ({
+    ...student,
+    colour: entries.get(student.id)?.colour ?? null,
+  }));
+  const coloured = students.filter(({ colour }) => colour !== null).length;
+  return {
+    id: REVIEW_ID,
+    heldOn: TODAY,
+    earliestDate: null,
+    students,
+    progress: { coloured, total: students.length, complete: false },
+  };
+}
+
+function page(): ReviewPage {
+  return {
+    today: TODAY,
+    canStart: true,
+    earliestStartDate: TODAY,
+    limits: { summaryMaxChars: 2000, actionPointMaxChars: 300 },
+    latest: {
+      review: review(),
+      entries: participants.map(({ id }) => ({
+        studentId: id,
+        entry: entries.get(id) ?? null,
+        previous: null,
+        strip: [],
+      })),
+    },
+  };
+}
+
+/** The list as the core builds it: only students with action points. */
+function list(): ActionPointList {
+  return {
+    reviewId: REVIEW_ID,
+    heldOn: TODAY,
+    students: participants.flatMap(({ id, name, semester }) => {
+      const entry = entries.get(id);
+      return entry && entry.actionPoints.length > 0
+        ? [
+            {
+              id,
+              name,
+              semester,
+              colour: entry.colour,
+              actionPoints: entry.actionPoints,
+            },
+          ]
+        : [];
+    }),
+  };
+}
+
+beforeEach(() => {
+  entries = new Map<number, Entry>([
+    [
+      1,
+      {
+        colour: 'green',
+        summary: 'Trives.',
+        actionPoints: ['Ring til mor', 'Tal med Søren om praktik'],
+      },
+    ],
+    [2, { colour: 'red', summary: '', actionPoints: ['Book et møde'] }],
+    [3, { colour: 'yellow', summary: 'Sover dårligt.', actionPoints: [] }],
+    [4, { colour: null, summary: '', actionPoints: ['Følg op'] }],
+    [5, { colour: 'yellow', summary: '', actionPoints: ['Byd velkommen'] }],
+  ]);
+  vi.mocked(api.reviewPage).mockReset();
+  vi.mocked(api.reviewPage).mockImplementation(() => Promise.resolve(page()));
+  vi.mocked(api.saveEntry).mockReset();
+  vi.mocked(api.saveEntry).mockImplementation((_review, studentId, entry) => {
+    entries.set(studentId, entry);
+    return Promise.resolve(review());
+  });
+  vi.mocked(api.actionPointList).mockReset();
+  vi.mocked(api.actionPointList).mockImplementation(() =>
+    Promise.resolve(list()),
+  );
+  vi.mocked(api.studentHistory).mockImplementation((id) =>
+    Promise.resolve({
+      student: {
+        id,
+        name: participants.find((each) => each.id === id)?.name ?? '',
+        start: { term: 'august', year: 2025 },
+        semester: 3,
+        archivedOn: null,
+        current: true,
+      },
+      reviews: [],
+    }),
+  );
+});
+
+async function showApp() {
+  const user = userEvent.setup();
+  render(
+    <MainShell
+      database={{ path: 'C:\\elevgennemgang.sqlite', fileName: 'x.sqlite' }}
+      theme="light"
+      onThemeChange={vi.fn()}
+      onUseAnotherFile={vi.fn()}
+    />,
+  );
+  await screen.findByRole('heading', { level: 1 });
+  return user;
+}
+
+async function openList(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Handlinger' }));
+  return screen.findByRole('heading', { level: 1, name: /^Handlinger/ });
+}
+
+/** The students in the list, top to bottom. */
+const listedNames = () =>
+  screen
+    .getAllByRole('heading', { level: 2 })
+    .map((heading) => within(heading).getByRole('button').textContent);
+
+const pointsOf = (name: string) =>
+  within(screen.getByRole('list', { name }))
+    .getAllByRole('listitem')
+    .map((point) => point.textContent);
+
+const headingOf = (name: string) =>
+  screen.getByRole('heading', { level: 2, name: new RegExp(`${name}$`) });
+
+/** The student open on the review screen. */
+const currentStudent = () =>
+  screen
+    .getAllByRole('heading', { level: 2 })
+    .find((heading) => heading.closest('section[aria-labelledby]'));
+
+const reviewTitle = () =>
+  screen.findByRole('heading', { level: 1, name: /^Gennemgang 9/ });
+
+const alt = (key: string) => `{Alt>}${key}{/Alt}`;
+
+describe('the action point list', () => {
+  it("shows every action point from the latest review by student, in the review's order", async () => {
+    const user = await showApp();
+
+    const title = await openList(user);
+
+    expect(title).toHaveTextContent(
+      'Handlinger fra gennemgangen 9. december 2026',
+    );
+    expect(screen.getByText('5 handlinger for 4 elever')).toBeVisible();
+    expect(listedNames()).toEqual([
+      'Åse Bøgh',
+      'Anna Berg',
+      'Mads Hansen',
+      'Ny Elev',
+    ]);
+    expect(pointsOf('Mads Hansen')).toEqual([
+      'Ring til mor',
+      'Tal med Søren om praktik',
+    ]);
+    expect(pointsOf('Ny Elev')).toEqual(['Byd velkommen']);
+    expect(
+      within(headingOf('Mads Hansen')).getByRole('img', {
+        name: 'Grøn, 9. december 2026',
+      }),
+    ).toBeVisible();
+    expect(
+      within(headingOf('Åse Bøgh')).getByRole('img', {
+        name: 'Ingen farve, 9. december 2026',
+      }),
+    ).toBeVisible();
+    expect(screen.queryByText('1. semester')).not.toBeInTheDocument();
+  });
+
+  it('sits between Overblik and Elever in the navigation', async () => {
+    const user = await showApp();
+
+    await openList(user);
+
+    const nav = screen.getByRole('navigation', { name: 'Hovedmenu' });
+    expect(
+      within(nav)
+        .getAllByRole('button')
+        .map((item) => item.textContent),
+    ).toEqual(['Gennemgang', 'Overblik', 'Handlinger', 'Elever']);
+    expect(
+      within(nav).getByRole('button', { name: 'Handlinger' }),
+    ).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('is read once what was typed on the review screen is saved', async () => {
+    const user = await showApp();
+    await reviewTitle();
+    expect(currentStudent()).toHaveTextContent('Åse Bøgh');
+
+    await user.type(
+      screen.getByRole('textbox', { name: 'Ny handling' }),
+      'Ring hjem',
+    );
+    await openList(user);
+
+    expect(pointsOf('Åse Bøgh')).toEqual(['Følg op', 'Ring hjem']);
+    const saved = vi.mocked(api.saveEntry).mock.invocationCallOrder;
+    const read = vi.mocked(api.actionPointList).mock.invocationCallOrder;
+    expect(saved[0]).toBeLessThan(read[0] ?? 0);
+  });
+
+  it('opens the review at a chosen student with the cursor in their first action point, and shows a correction on return', async () => {
+    const user = await showApp();
+    await openList(user);
+
+    await user.click(screen.getByRole('button', { name: 'Mads Hansen' }));
+
+    await reviewTitle();
+    expect(currentStudent()).toHaveTextContent('Mads Hansen');
+    const first = screen.getByRole('textbox', { name: 'Handling 1' });
+    expect(first).toHaveFocus();
+    expect(first).toHaveValue('Ring til mor');
+
+    await user.clear(first);
+    await user.type(first, 'Ring til far');
+    await openList(user);
+
+    expect(pointsOf('Mads Hansen')).toEqual([
+      'Ring til far',
+      'Tal med Søren om praktik',
+    ]);
+  });
+
+  it('puts the cursor in the summary as usual once another student opens, and does not go back to the chosen one', async () => {
+    const user = await showApp();
+    await openList(user);
+    await user.click(screen.getByRole('button', { name: 'Anna Berg' }));
+    await reviewTitle();
+
+    await user.keyboard(alt('{ArrowDown}'));
+    expect(currentStudent()).toHaveTextContent('Mads Hansen');
+    expect(screen.getByRole('textbox', { name: 'Opsummering' })).toHaveFocus();
+    await user.keyboard(alt('{ArrowUp}'));
+    expect(currentStudent()).toHaveTextContent('Anna Berg');
+    expect(screen.getByRole('textbox', { name: 'Opsummering' })).toHaveFocus();
+
+    await user.keyboard(alt('{ArrowDown}'));
+    await user.keyboard(alt('h'));
+    await screen.findByRole('heading', { level: 1, name: 'Mads Hansen' });
+    await user.click(screen.getByRole('button', { name: 'Tilbage' }));
+
+    await reviewTitle();
+    expect(currentStudent()).toHaveTextContent('Mads Hansen');
+    expect(screen.getByRole('textbox', { name: 'Opsummering' })).toHaveFocus();
+  });
+
+  it('says so when there are no reviews yet', async () => {
+    vi.mocked(api.reviewPage).mockResolvedValue({ ...page(), latest: null });
+    vi.mocked(api.actionPointList).mockResolvedValue(null);
+    const user = await showApp();
+
+    const title = await openList(user);
+
+    expect(title).toHaveTextContent(/^Handlinger$/);
+    expect(
+      screen.getByRole('heading', { name: 'Ingen gennemgange endnu' }),
+    ).toBeVisible();
+  });
+
+  it('says so when the latest review has no action points', async () => {
+    vi.mocked(api.actionPointList).mockResolvedValue({
+      reviewId: REVIEW_ID,
+      heldOn: TODAY,
+      students: [],
+    });
+    const user = await showApp();
+
+    const title = await openList(user);
+
+    expect(title).toHaveTextContent(
+      'Handlinger fra gennemgangen 9. december 2026',
+    );
+    expect(
+      screen.getByRole('heading', {
+        name: 'Ingen handlinger i denne gennemgang',
+      }),
+    ).toBeVisible();
+    expect(screen.queryByText(/ for \d+ elev/)).not.toBeInTheDocument();
+  });
+
+  it('says so and tries again when the list cannot be read', async () => {
+    vi.mocked(api.actionPointList).mockRejectedValueOnce(
+      new api.ApiError('unexpected'),
+    );
+    const user = await showApp();
+
+    await openList(user);
+
+    expect(await screen.findByText(/kan ikke læse handlingerne/)).toBeVisible();
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Prøv igen' }));
+
+    await waitFor(() => {
+      expect(listedNames()).toHaveLength(4);
+    });
+  });
+});
