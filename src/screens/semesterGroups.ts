@@ -19,25 +19,36 @@ export function sortByName<T extends Named>(students: readonly T[]): T[] {
   return students.toSorted((a, b) => danish.compare(a.name, b.name));
 }
 
+/** Students in the order their semester groups show them: semester 1
+ * first, the students who have not started last, and names sorted within
+ * each semester. */
+export function inSemesterOrder<T extends InSemester>(
+  students: readonly T[],
+): T[] {
+  const place = (semester: number | null) =>
+    semester ?? Number.MAX_SAFE_INTEGER;
+  // The sort is stable, so names stay sorted within each semester.
+  return sortByName(students).sort(
+    (a, b) => place(a.semester) - place(b.semester),
+  );
+}
+
 export interface SemesterGroup<T> {
   title: string;
   students: T[];
 }
 
-/** Students under their semester, semester 1 first, then the students who
- * have not started under `notStartedTitle`. Names are sorted within each
- * group. */
+/** Students under their semester, in `inSemesterOrder`, with the students
+ * who have not started under `notStartedTitle`. */
 export function groupBySemester<T extends InSemester>(
   students: readonly T[],
   notStartedTitle: string,
 ): SemesterGroup<T>[] {
-  const semesters = [...new Set(students.map((student) => student.semester))];
-  return semesters
-    .toSorted((a, b) => (a ?? Infinity) - (b ?? Infinity))
-    .map((semester) => ({
+  const ordered = inSemesterOrder(students);
+  return [...new Set(ordered.map((student) => student.semester))].map(
+    (semester) => ({
       title: semester === null ? notStartedTitle : semesterTitle(semester),
-      students: sortByName(
-        students.filter((student) => student.semester === semester),
-      ),
-    }));
+      students: ordered.filter((student) => student.semester === semester),
+    }),
+  );
 }
