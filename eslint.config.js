@@ -27,6 +27,14 @@ export default defineConfig([
     },
     rules: {
       // ARCHITECTURE.md: all calls to the Rust core go through src/api.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'ImportExpression[source.value=/^@tauri-apps\\//]',
+          message:
+            'Only src/api talks to the Rust core. Add a function to src/api and call that.',
+        },
+      ],
       'no-restricted-imports': [
         'error',
         {
@@ -53,7 +61,7 @@ export default defineConfig([
   },
   {
     files: ['src/api/**'],
-    rules: { 'no-restricted-imports': 'off' },
+    rules: { 'no-restricted-imports': 'off', 'no-restricted-syntax': 'off' },
   },
   {
     files: ['**/*.test.{ts,tsx}'],
