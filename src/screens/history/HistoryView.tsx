@@ -82,7 +82,7 @@ export function HistoryView({ history }: { history: History }) {
 /** For example "3. semester · Startede august 2025". A former student's
  * semester today would mean nothing, so they get the date they left. */
 function detailsText(student: Student): string {
-  if (student.archivedOn !== null) {
+  if (!student.current && student.archivedOn !== null) {
     return `${startText(student)} · ${formerSinceText(student.archivedOn)}`;
   }
   const semester =
