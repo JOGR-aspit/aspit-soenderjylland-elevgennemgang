@@ -1,8 +1,7 @@
 import { useRef } from 'react';
 
 import { listStudents } from '../../api';
-import { Button } from '../../components/Button';
-import { Notice } from '../../components/Notice';
+import { ReadProblem } from '../../components/ReadProblem';
 import { useLoaded } from '../../components/useLoaded';
 import type { Save } from '../../components/useSaver';
 import { StudentListView } from './StudentListView';
@@ -29,17 +28,11 @@ export function StudentsScreen({
         Elever
       </h1>
       {students.state === 'failed' && (
-        <div className={styles.problem}>
-          <Notice tone="problem">
-            <p>{CANNOT_READ}</p>
-          </Notice>
-          <div className={styles.problemActions}>
-            <Button variant="primary" onClick={students.reload}>
-              Prøv igen
-            </Button>
-            <Button onClick={onUseAnotherFile}>Brug en anden fil</Button>
-          </div>
-        </div>
+        <ReadProblem
+          message={CANNOT_READ}
+          onRetry={students.reload}
+          onUseAnotherFile={onUseAnotherFile}
+        />
       )}
       {students.state === 'loaded' && (
         <StudentListView

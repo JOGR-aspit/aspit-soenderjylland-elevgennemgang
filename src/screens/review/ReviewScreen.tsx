@@ -3,7 +3,7 @@ import { useCallback, useId, useState } from 'react';
 
 import { reviewPage } from '../../api';
 import { Button } from '../../components/Button';
-import { Notice } from '../../components/Notice';
+import { ReadProblem } from '../../components/ReadProblem';
 import { useLoaded } from '../../components/useLoaded';
 import type { Saver } from '../../components/useSaver';
 import type { ReviewMemory } from './reviewPlace';
@@ -46,17 +46,11 @@ export function ReviewScreen({
     return (
       <div className={styles.screen}>
         <h1 className={styles.title}>Gennemgang</h1>
-        <div className={styles.problem}>
-          <Notice tone="problem">
-            <p>{CANNOT_READ}</p>
-          </Notice>
-          <div className={styles.actions}>
-            <Button variant="primary" onClick={page.reload}>
-              Prøv igen
-            </Button>
-            <Button onClick={onUseAnotherFile}>Brug en anden fil</Button>
-          </div>
-        </div>
+        <ReadProblem
+          message={CANNOT_READ}
+          onRetry={page.reload}
+          onUseAnotherFile={onUseAnotherFile}
+        />
       </div>
     );
   }
