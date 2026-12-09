@@ -160,7 +160,10 @@ export function ReviewView({
             <PreviousEntryPanel previous={previous.get(current.id) ?? null} />
             <section aria-label="Ny vurdering" className={styles.newEntry}>
               <h3 className={styles.columnTitle}>Ny vurdering</h3>
+              {/* Its own inputs for each student, so nothing typed for one
+                  student, such as the undo history, can reach another. */}
               <EntryEditor
+                key={current.id}
                 studentId={current.id}
                 draft={draft}
                 limits={limits}
