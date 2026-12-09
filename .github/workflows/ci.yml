@@ -1,0 +1,41 @@
+name: CI
+
+# Every push and pull request runs the whole check, because branches that each
+# pass can still break main together. The release workflow reuses the commands.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  interface:
+    name: Interface (format, lint, typecheck, test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+  core:
+    name: Rust core (format, clippy, test)
+    # The app runs only on Windows, so the core's file handling is tested there.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm run lint:core
+      - run: npm run test:core
