@@ -15,6 +15,7 @@ import {
   type StudentList,
 } from '../../api';
 import { Button } from '../../components/Button';
+import { EmptyState } from '../../components/EmptyState';
 import type { Save } from '../../components/useSaver';
 import { groupBySemester, sortByName } from '../semesterGroups';
 import { StudentDialog } from './StudentDialog';
@@ -142,16 +143,10 @@ export function StudentListView({
       </div>
 
       {list.current.length === 0 ? (
-        <div className={styles.empty}>
-          <p className={styles.emptyTitle}>
-            {noStudents ? 'Ingen elever endnu' : 'Ingen nuværende elever'}
-          </p>
-          {noStudents && (
-            <p className={styles.emptyHint}>
-              Vælg Tilføj elev for at komme i gang.
-            </p>
-          )}
-        </div>
+        <EmptyState
+          title={noStudents ? 'Ingen elever endnu' : 'Ingen nuværende elever'}
+          hint={noStudents && 'Vælg Tilføj elev for at komme i gang.'}
+        />
       ) : (
         groups.map((group) => (
           <Group key={group.title} title={group.title}>
