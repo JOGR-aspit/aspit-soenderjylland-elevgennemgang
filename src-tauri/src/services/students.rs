@@ -49,10 +49,11 @@ pub enum SaveOutcome {
     InvalidName {
         problem: NameProblem,
     },
-    /// Other students have the same name. Saving again with
-    /// `allow_same_name` saves anyway, because two students can share a name.
+    /// Other students, current or former, have the same name. Saving again
+    /// with `allow_same_name` saves anyway, because two students can share a
+    /// name.
     SameName {
-        others: Vec<StartTerm>,
+        others: Vec<Student>,
     },
 }
 
@@ -72,7 +73,7 @@ pub fn add(
             Err(problem) => return Ok(SaveOutcome::InvalidName { problem }),
         };
         if !allow_same_name {
-            let others = others_named(&database.students()?, name, None);
+            let others = others_named(database.students()?, name, None, today);
             if !others.is_empty() {
                 return Ok(SaveOutcome::SameName { others });
             }
@@ -100,12 +101,14 @@ pub fn update(
             Err(problem) => return Ok(SaveOutcome::InvalidName { problem }),
         };
         let records = database.students()?;
-        let student = records
+        let unchanged_name = records
             .iter()
             .find(|record| record.id == id)
-            .ok_or(AppError::StudentNotFound)?;
-        if !allow_same_name && student.name != name {
-            let others = others_named(&records, name, Some(id));
+            .ok_or(AppError::StudentNotFound)?
+            .name
+            == name;
+        if !allow_same_name && !unchanged_name {
+            let others = others_named(records, name, Some(id), today);
             if !others.is_empty() {
                 return Ok(SaveOutcome::SameName { others });
             }
@@ -137,13 +140,7 @@ fn list_in(database: &Database, today: NaiveDate) -> Result<StudentList, AppErro
     let (current, former) = database
         .students()?
         .into_iter()
-        .map(|record| Student {
-            semester: semester_on(record.start, today),
-            id: record.id,
-            name: record.name,
-            start: record.start,
-            archived_on: record.archived_on,
-        })
+        .map(|record| Student::on(record, today))
         .partition(|student| students::is_current(student.archived_on));
     Ok(StudentList {
         current,
@@ -152,13 +149,31 @@ fn list_in(database: &Database, today: NaiveDate) -> Result<StudentList, AppErro
     })
 }
 
-/// The start terms of the students, other than `except`, called `name`.
-fn others_named(records: &[StudentRecord], name: &str, except: Option<i64>) -> Vec<StartTerm> {
+/// The students, other than `except`, called `name`.
+fn others_named(
+    records: Vec<StudentRecord>,
+    name: &str,
+    except: Option<i64>,
+    today: NaiveDate,
+) -> Vec<Student> {
     records
-        .iter()
+        .into_iter()
         .filter(|record| Some(record.id) != except && students::same_name(&record.name, name))
-        .map(|record| record.start)
+        .map(|record| Student::on(record, today))
         .collect()
+}
+
+impl Student {
+    /// The stored student with their semester on `day`.
+    fn on(record: StudentRecord, day: NaiveDate) -> Self {
+        Self {
+            semester: semester_on(record.start, day),
+            id: record.id,
+            name: record.name,
+            start: record.start,
+            archived_on: record.archived_on,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -297,12 +312,14 @@ mod tests {
 
         let outcome = add(&app.state, &same_name, false, TODAY).unwrap();
 
-        assert_eq!(
-            outcome,
-            SaveOutcome::SameName {
-                others: vec![august(2024), january(2025)]
-            }
-        );
+        // The others are given as stored, so the warning can name them.
+        let SaveOutcome::SameName { others } = outcome else {
+            panic!("expected a warning, got {outcome:?}");
+        };
+        assert_eq!(App::names(&others), ["Mads Hansen", "Mads Hansen"]);
+        assert_eq!(others[0].start, august(2024));
+        assert_eq!(others[1].start, january(2025));
+        assert_eq!(others[1].archived_on, Some(TODAY));
         assert_eq!(App::names(&app.list().current), ["Mads Hansen"]);
 
         let list = saved_list(add(&app.state, &same_name, true, TODAY).unwrap());
@@ -339,12 +356,10 @@ mod tests {
             update(&app.state, id, &input(name, january(2026)), false, TODAY).unwrap()
         };
 
-        assert_eq!(
-            change(2, "mads hansen"),
-            SaveOutcome::SameName {
-                others: vec![august(2025)]
-            }
-        );
+        let SaveOutcome::SameName { others } = change(2, "mads hansen") else {
+            panic!("expected a warning");
+        };
+        assert_eq!(App::names(&others), ["Mads Hansen"]);
         // Keeping your own name is not a clash, also with a new start term.
         assert!(matches!(
             change(1, "Mads Hansen"),
@@ -439,6 +454,58 @@ mod tests {
             add(&state, &input("Mads Hansen", august(2025)), false, TODAY),
             Err(AppError::NoFileOpen)
         );
+    }
+
+    fn json(value: impl Serialize) -> serde_json::Value {
+        serde_json::to_value(value).unwrap()
+    }
+
+    /// The JSON the interface reads, as typed in src/api/types.ts.
+    #[test]
+    fn the_interface_gets_the_shape_its_types_describe() {
+        let app = app_with_new_file();
+
+        assert_eq!(
+            json(app.add("Mads Hansen", august(2025))),
+            serde_json::json!({
+                "outcome": "saved",
+                "list": {
+                    "current": [{
+                        "id": 1,
+                        "name": "Mads Hansen",
+                        "start": { "term": "august", "year": 2025 },
+                        "semester": 3,
+                        "archivedOn": null,
+                    }],
+                    "former": [],
+                    "startTerms": {
+                        "suggested": { "term": "august", "year": 2026 },
+                        "firstYear": 2000,
+                        "lastYear": 2027,
+                    },
+                },
+            })
+        );
+        assert_eq!(
+            json(archive(&app.state, 1, TODAY).unwrap())["former"][0]["archivedOn"],
+            "2026-12-09"
+        );
+        assert_eq!(
+            json(app.add("", august(2025))),
+            serde_json::json!({ "outcome": "invalidName", "problem": "missing" })
+        );
+        assert_eq!(
+            json(app.add("mads hansen", august(2025)))["outcome"],
+            "sameName"
+        );
+
+        let typed: StudentInput = serde_json::from_value(serde_json::json!({
+            "name": "Ærø Østergård",
+            "start": { "term": "january", "year": 2026 },
+        }))
+        .unwrap();
+        assert_eq!(typed.name, "Ærø Østergård");
+        assert_eq!(typed.start, january(2026));
     }
 
     #[cfg(unix)]
