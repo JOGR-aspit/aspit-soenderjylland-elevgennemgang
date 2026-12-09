@@ -129,6 +129,7 @@ describe('the overview', () => {
   it('lists the current students by semester, with dated columns of colours', async () => {
     await showOverview(overviewOf([zenia, aase, mads, bo]));
 
+    expect(screen.getByRole('table', { name: 'Overblik' })).toBeVisible();
     expect(
       screen.getAllByRole('columnheader').map((header) => header.textContent),
     ).toEqual(['Elev', '10-03-2026', '12-08-2026', '09-12-2026']);
