@@ -34,10 +34,10 @@ export function HistoryScreen({
     [flush, studentId],
   );
   const loaded = useLoaded(read);
-  const screenRef = useRef<HTMLDivElement>(null);
 
-  // Escape goes back while the user is in the history. Not while a dialog
-  // is open, and not from the header, where it closes the settings.
+  // Escape goes back, from anywhere in the window. Not while a dialog is
+  // open, and not from the settings menu or its button, where Escape
+  // closes the menu.
   const back = useRef(onBack);
   useEffect(() => {
     back.current = onBack;
@@ -48,10 +48,10 @@ export function HistoryScreen({
         return;
       }
       const target = event.target;
-      const inHistory =
-        target === document.body ||
-        (target instanceof Node && screenRef.current?.contains(target));
-      if (inHistory) back.current();
+      const inMenu =
+        target instanceof Element &&
+        target.closest('[popover], [popovertarget]') !== null;
+      if (!inMenu) back.current();
     }
     document.addEventListener('keydown', onKeyDown);
     return () => {
@@ -60,7 +60,7 @@ export function HistoryScreen({
   }, []);
 
   return (
-    <div ref={screenRef} className={styles.screen}>
+    <div className={styles.screen}>
       <div>
         <Button icon={<ArrowLeft aria-hidden="true" />} onClick={onBack}>
           Tilbage
