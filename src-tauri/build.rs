@@ -6,6 +6,11 @@ const COMMANDS: &[&str] = &[
     "create_database",
     "open_database",
     "set_theme",
+    "list_students",
+    "add_student",
+    "update_student",
+    "archive_student",
+    "restore_student",
 ];
 
 fn main() {

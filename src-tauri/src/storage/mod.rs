@@ -4,6 +4,7 @@ pub mod config;
 pub mod database;
 pub mod migrations;
 mod sqlite_errors;
+pub mod students;
 
 #[cfg(test)]
 pub mod test_support {

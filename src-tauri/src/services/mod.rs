@@ -3,3 +3,4 @@
 
 pub mod database_file;
 pub mod settings;
+pub mod students;

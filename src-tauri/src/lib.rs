@@ -1,8 +1,11 @@
 mod commands;
+mod domain;
 mod error;
 mod services;
 mod state;
 mod storage;
+#[cfg(test)]
+mod test_log;
 mod window;
 
 use tauri::Manager;
@@ -39,6 +42,11 @@ pub fn run() {
             commands::create_database,
             commands::open_database,
             commands::set_theme,
+            commands::list_students,
+            commands::add_student,
+            commands::update_student,
+            commands::archive_student,
+            commands::restore_student,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the app");

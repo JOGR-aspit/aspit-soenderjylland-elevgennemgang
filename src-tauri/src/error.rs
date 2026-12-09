@@ -22,6 +22,10 @@ pub enum AppError {
     CannotWrite,
     #[error("the file cannot be opened")]
     CannotOpen,
+    #[error("no file is open")]
+    NoFileOpen,
+    #[error("the student does not exist")]
+    StudentNotFound,
 }
 
 #[cfg(test)]

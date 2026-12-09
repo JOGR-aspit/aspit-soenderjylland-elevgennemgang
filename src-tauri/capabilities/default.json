@@ -8,6 +8,11 @@
     "allow-create-database",
     "allow-open-database",
     "allow-set-theme",
+    "allow-list-students",
+    "allow-add-student",
+    "allow-update-student",
+    "allow-archive-student",
+    "allow-restore-student",
     "dialog:allow-open",
     "dialog:allow-save"
   ]
