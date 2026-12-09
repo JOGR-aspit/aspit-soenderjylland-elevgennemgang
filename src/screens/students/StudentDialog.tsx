@@ -106,10 +106,7 @@ export function StudentDialog({
     saving.current = false;
   }
 
-  const years = Array.from(
-    { length: startTerms.lastYear - startTerms.firstYear + 1 },
-    (_, index) => startTerms.lastYear - index,
-  );
+  const years = offeredYears(startTerms, student?.start.year);
 
   return (
     <Dialog
@@ -200,4 +197,20 @@ export function StudentDialog({
       </form>
     </Dialog>
   );
+}
+
+/** The start years to choose from, newest first. A student's own year is
+ * always offered, so the field never shows another year than the one saved. */
+function offeredYears(
+  { firstYear, lastYear }: StartTermChoices,
+  ownYear: number | undefined,
+): number[] {
+  const years = Array.from(
+    { length: lastYear - firstYear + 1 },
+    (_, index) => lastYear - index,
+  );
+  if (ownYear !== undefined && !years.includes(ownYear)) {
+    return [...years, ownYear].toSorted((a, b) => b - a);
+  }
+  return years;
 }

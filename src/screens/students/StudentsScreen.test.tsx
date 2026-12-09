@@ -382,6 +382,28 @@ describe('changing a student', () => {
   });
 });
 
+describe('changing a student', () => {
+  it("offers the student's own start year even when it is outside the usual years", async () => {
+    // A start year after "next year" happens when the computer's clock was
+    // set back after the student was added.
+    const later = student('Alma Vestergaard', august(2029), null);
+    const user = showStudents(studentList([later]));
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Redigér',
+        description: 'Alma Vestergaard',
+      }),
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'Redigér elev' });
+    expect(startIn(dialog)).toBe('august 2029');
+    expect(
+      within(dialog).getByRole('option', { name: '2029' }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('former students', () => {
   it('moves a student to the former students at once, and back again', async () => {
     const mads = student('Mads Hansen', august(2025), 3);
