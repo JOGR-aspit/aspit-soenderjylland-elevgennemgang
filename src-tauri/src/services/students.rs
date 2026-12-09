@@ -200,7 +200,7 @@ mod tests {
     use super::*;
     use crate::domain::semester::test_terms::{august, january};
     use crate::services::database_file;
-    use crate::storage::database::OpenMode;
+    use crate::services::test_support::{self, FailingWrites};
     use crate::test_log;
 
     const TODAY: NaiveDate = NaiveDate::from_ymd_opt(2026, 12, 9).unwrap();
@@ -212,14 +212,7 @@ mod tests {
 
     /// The app with a new, empty file open.
     fn app_with_new_file() -> App {
-        let dir = tempfile::tempdir().unwrap();
-        let state = AppState::load(&dir.path().join("config"));
-        database_file::open(
-            &state,
-            &dir.path().join("elevgennemgang.sqlite"),
-            OpenMode::Create,
-        )
-        .unwrap();
+        let (dir, state) = test_support::app_with_new_file();
         App { dir, state }
     }
 
@@ -392,7 +385,7 @@ mod tests {
         // The app closes without saving anything else.
         drop(state);
 
-        let reopened = AppState::load(&dir.path().join("config"));
+        let reopened = AppState::load(&test_support::config_dir(dir.path()));
 
         assert!(matches!(
             database_file::open_remembered(&reopened),
@@ -562,42 +555,12 @@ mod tests {
         assert_eq!(typed.start, january(2026));
     }
 
-    /// Makes every write to the students table fail until dropped, with a
-    /// trigger added through a second connection. Works on every platform,
-    /// so these tests also run in CI on Windows.
-    struct FailingWrites {
-        conn: rusqlite::Connection,
-    }
-
-    impl FailingWrites {
-        fn start(app: &App) -> Self {
-            let conn =
-                rusqlite::Connection::open(app.dir.path().join("elevgennemgang.sqlite")).unwrap();
-            conn.execute_batch(
-                "CREATE TRIGGER fail_insert BEFORE INSERT ON students
-                     BEGIN SELECT RAISE(ABORT, 'writes fail in this test'); END;
-                 CREATE TRIGGER fail_update BEFORE UPDATE ON students
-                     BEGIN SELECT RAISE(ABORT, 'writes fail in this test'); END;",
-            )
-            .unwrap();
-            Self { conn }
-        }
-    }
-
-    impl Drop for FailingWrites {
-        fn drop(&mut self) {
-            let _ = self
-                .conn
-                .execute_batch("DROP TRIGGER fail_insert; DROP TRIGGER fail_update;");
-        }
-    }
-
     #[test]
     fn a_failed_save_is_reported_and_changes_nothing() {
         let app = app_with_new_file();
         app.add("Mads Hansen", august(2025));
 
-        let failing = FailingWrites::start(&app);
+        let failing = FailingWrites::start(app.dir.path(), &["students"]);
         let result = add(
             &app.state,
             &input("Peter Jensen", august(2025)),
@@ -622,7 +585,7 @@ mod tests {
         archive(&app.state, 1, TODAY).unwrap();
         restore(&app.state, 1, TODAY).unwrap();
         {
-            let _failing = FailingWrites::start(&app);
+            let _failing = FailingWrites::start(app.dir.path(), &["students"]);
             add(&app.state, &input(name, august(2025)), true, TODAY).unwrap_err();
             update(&app.state, 1, &input(name, august(2025)), true, TODAY).unwrap_err();
             archive(&app.state, 1, TODAY).unwrap_err();
