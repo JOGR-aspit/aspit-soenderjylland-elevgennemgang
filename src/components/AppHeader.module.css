@@ -13,6 +13,15 @@
   color: var(--primary-strong);
 }
 
+/* At the 1280 px minimum, the four screens and "Ikke gemt" leave no room
+   for the name; the AspIT mark stays, and the window's title names the
+   app. */
+@media (width < 1440px) {
+  .appName {
+    display: none;
+  }
+}
+
 .end {
   display: flex;
   align-items: center;
@@ -26,6 +35,8 @@
   gap: var(--stack-sm);
   font: var(--label-md);
   color: var(--on-surface-variant);
+  /* A wrapped status would change the header's height. */
+  white-space: nowrap;
 }
 
 .notSaved {
