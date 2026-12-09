@@ -508,70 +508,125 @@ mod tests {
         assert_eq!(typed.start, january(2026));
     }
 
+    /// Makes every write to the students table fail until dropped, with a
+    /// trigger added through a second connection. Works on every platform,
+    /// so these tests also run in CI on Windows.
+    struct FailingWrites {
+        conn: rusqlite::Connection,
+    }
+
+    impl FailingWrites {
+        fn start(app: &App) -> Self {
+            let conn =
+                rusqlite::Connection::open(app.dir.path().join("elevgennemgang.sqlite")).unwrap();
+            conn.execute_batch(
+                "CREATE TRIGGER fail_insert BEFORE INSERT ON students
+                     BEGIN SELECT RAISE(ABORT, 'writes fail in this test'); END;
+                 CREATE TRIGGER fail_update BEFORE UPDATE ON students
+                     BEGIN SELECT RAISE(ABORT, 'writes fail in this test'); END;",
+            )
+            .unwrap();
+            Self { conn }
+        }
+    }
+
+    impl Drop for FailingWrites {
+        fn drop(&mut self) {
+            let _ = self
+                .conn
+                .execute_batch("DROP TRIGGER fail_insert; DROP TRIGGER fail_update;");
+        }
+    }
+
+    #[test]
+    fn a_failed_save_is_reported_and_changes_nothing() {
+        let app = app_with_new_file();
+        app.add("Mads Hansen", august(2025));
+
+        let failing = FailingWrites::start(&app);
+        let result = add(
+            &app.state,
+            &input("Peter Jensen", august(2025)),
+            false,
+            TODAY,
+        );
+        drop(failing);
+
+        assert_eq!(result, Err(AppError::CannotWrite));
+        assert_eq!(App::names(&app.list().current), ["Mads Hansen"]);
+    }
+
+    #[test]
+    fn no_student_name_reaches_the_log() {
+        test_log::capture();
+        let app = app_with_new_file();
+        let name = "Zebulon Ærøskøbing";
+        let renamed = "Zebulon Ærøskøbing-Ølgod";
+
+        app.add(name, august(2025));
+        update(&app.state, 1, &input(renamed, august(2025)), false, TODAY).unwrap();
+        archive(&app.state, 1, TODAY).unwrap();
+        restore(&app.state, 1, TODAY).unwrap();
+        {
+            let _failing = FailingWrites::start(&app);
+            add(&app.state, &input(name, august(2025)), true, TODAY).unwrap_err();
+            update(&app.state, 1, &input(name, august(2025)), true, TODAY).unwrap_err();
+            archive(&app.state, 1, TODAY).unwrap_err();
+        }
+
+        let lines = test_log::lines_from_this_test();
+        assert!(!lines.is_empty(), "the failed saves were logged");
+        for line in lines {
+            assert!(
+                !line.contains("Zebulon") && !line.contains("Ærøskøbing"),
+                "a student name reached the log: {line}"
+            );
+        }
+    }
+
     #[cfg(unix)]
     mod locked_folder {
         use std::fs;
         use std::os::unix::fs::PermissionsExt;
-        use std::path::Path;
+        use std::path::{Path, PathBuf};
 
         use super::*;
 
-        fn set_folder_mode(path: &Path, mode: u32) {
-            fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+        /// Locks the folder until dropped, so it is unlocked again even when
+        /// the test fails and TempDir can remove it.
+        struct LockedFolder(PathBuf);
+
+        impl LockedFolder {
+            fn lock(path: &Path) -> Self {
+                fs::set_permissions(path, fs::Permissions::from_mode(0o555)).unwrap();
+                Self(path.to_path_buf())
+            }
         }
 
-        /// The rollback journal cannot be created next to the file, so every
-        /// write fails as it would on a folder that became read-only.
-        fn while_the_folder_is_locked<T>(app: &App, work: impl FnOnce() -> T) -> T {
-            set_folder_mode(app.dir.path(), 0o555);
-            let result = work();
-            set_folder_mode(app.dir.path(), 0o755);
-            result
+        impl Drop for LockedFolder {
+            fn drop(&mut self) {
+                let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(0o755));
+            }
         }
 
+        /// The rollback journal cannot be created next to the file, as on a
+        /// folder that became read-only while the app was open.
         #[test]
-        fn a_failed_save_is_reported_and_changes_nothing() {
+        fn a_save_in_a_folder_that_became_read_only_is_reported() {
             let app = app_with_new_file();
             app.add("Mads Hansen", august(2025));
 
-            let result = while_the_folder_is_locked(&app, || {
-                add(
-                    &app.state,
-                    &input("Peter Jensen", august(2025)),
-                    false,
-                    TODAY,
-                )
-            });
+            let locked = LockedFolder::lock(app.dir.path());
+            let result = add(
+                &app.state,
+                &input("Peter Jensen", august(2025)),
+                false,
+                TODAY,
+            );
+            drop(locked);
 
             assert_eq!(result, Err(AppError::CannotWrite));
             assert_eq!(App::names(&app.list().current), ["Mads Hansen"]);
-        }
-
-        #[test]
-        fn no_student_name_reaches_the_log() {
-            test_log::capture();
-            let app = app_with_new_file();
-            let name = "Zebulon Ærøskøbing";
-            let renamed = "Zebulon Ærøskøbing-Ølgod";
-
-            app.add(name, august(2025));
-            update(&app.state, 1, &input(renamed, august(2025)), false, TODAY).unwrap();
-            archive(&app.state, 1, TODAY).unwrap();
-            restore(&app.state, 1, TODAY).unwrap();
-            while_the_folder_is_locked(&app, || {
-                add(&app.state, &input(name, august(2025)), true, TODAY).unwrap_err();
-                update(&app.state, 1, &input(name, august(2025)), true, TODAY).unwrap_err();
-                archive(&app.state, 1, TODAY).unwrap_err();
-            });
-
-            let lines = test_log::lines_from_this_test();
-            assert!(!lines.is_empty(), "the failed saves were logged");
-            for line in lines {
-                assert!(
-                    !line.contains("Zebulon") && !line.contains("Ærøskøbing"),
-                    "a student name reached the log: {line}"
-                );
-            }
         }
     }
 }
