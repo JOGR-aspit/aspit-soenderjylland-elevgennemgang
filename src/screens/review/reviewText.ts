@@ -1,20 +1,7 @@
 // Danish text for the review screen (features/review.md).
 
-import type { Colour, DateProblem, Progress } from '../../api';
+import type { DateProblem, Progress } from '../../api';
 import { longDate } from '../../text/dates';
-
-export const COLOUR_NAMES: Record<Colour, string> = {
-  green: 'Grøn',
-  yellow: 'Gul',
-  red: 'Rød',
-};
-
-/** The accessible name of a status swatch: the colour and the date of the
- * review it is from (DESIGN.md Accessibility of Colour). */
-export function swatchLabel(colour: Colour | null, heldOn: string): string {
-  const name = colour ? COLOUR_NAMES[colour] : 'Ingen farve';
-  return `${name}, ${longDate(heldOn)}`;
-}
 
 export const NOT_STARTED_ON_REVIEW_DATE = 'Ikke startet på gennemgangens dato';
 

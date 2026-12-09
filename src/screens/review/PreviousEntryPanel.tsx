@@ -4,7 +4,7 @@ import type { PreviousEntry } from '../../api';
 import { StatusSwatch } from '../../components/StatusSwatch';
 import { longDate } from '../../text/dates';
 import styles from './PreviousEntryPanel.module.css';
-import { COLOUR_NAMES, swatchLabel } from './reviewText';
+import { COLOUR_NAMES, swatchLabel } from '../../text/colours';
 
 /** The student's most recent entry from an earlier review, read-only
  * (DESIGN.md Previous Entry). */

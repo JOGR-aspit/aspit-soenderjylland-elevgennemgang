@@ -3,7 +3,7 @@ import { useId } from 'react';
 import type { Colour } from '../../api';
 import { StatusSwatch } from '../../components/StatusSwatch';
 import styles from './ColourPicker.module.css';
-import { COLOUR_NAMES } from './reviewText';
+import { COLOUR_NAMES } from '../../text/colours';
 
 const OPTIONS: readonly { colour: Colour; shortcut: string }[] = [
   { colour: 'green', shortcut: 'Alt+1' },
