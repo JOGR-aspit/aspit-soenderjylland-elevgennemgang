@@ -20,6 +20,10 @@ export const NOT_STARTED_ON_REVIEW_DATE = 'Ikke startet på gennemgangens dato';
 
 export const LACKS_COLOUR = 'Mangler farve';
 
+/** Why a new review cannot start (features/review.md Empty States). */
+export const NO_STUDENTS_TO_REVIEW =
+  'Der er ingen elever at gennemgå. Tilføj elever under Elever.';
+
 export const NO_STUDENTS_IN_REVIEW = 'Der er ingen elever i denne gennemgang.';
 
 /** The progress line above the student list. It says when every student

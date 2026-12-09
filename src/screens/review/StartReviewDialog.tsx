@@ -10,6 +10,9 @@ import styles from './ReviewDialogs.module.css';
 import { ReviewDateField } from './ReviewDateField';
 import { MISSING_DATE, dateProblemText } from './reviewText';
 
+const UNSAVED_BEFORE =
+  'Noget af det, du har skrevet, er ikke gemt endnu. Vælg Annuller og derefter Prøv igen øverst, før du starter en ny gennemgang.';
+
 const NOT_SAVED =
   'Elevgennemgang kan ikke gemme i filen. Gennemgangen er ikke startet. Vælg Start gennemgangen for at prøve igen.';
 
@@ -19,6 +22,8 @@ interface StartReviewDialogProps {
   earliest: string | null;
   /** A review exists, and starting a new one makes it read-only. */
   replacesLatest: boolean;
+  /** Something typed could not be saved, so no new review may start. */
+  unsaved: boolean;
   save: Save;
   onStarted: (page: ReviewPage) => void;
   onClose: () => void;
@@ -30,6 +35,7 @@ export function StartReviewDialog({
   today,
   earliest,
   replacesLatest,
+  unsaved,
   save,
   onStarted,
   onClose,
@@ -41,7 +47,7 @@ export function StartReviewDialog({
   const starting = useRef(false);
 
   async function submit() {
-    if (starting.current) return;
+    if (starting.current || unsaved) return;
     if (!date) {
       setProblem(MISSING_DATE);
       return;
@@ -96,13 +102,18 @@ export function StartReviewDialog({
             </p>
           )}
         </div>
+        {unsaved && (
+          <Notice tone="problem">
+            <p>{UNSAVED_BEFORE}</p>
+          </Notice>
+        )}
         {failed && (
           <Notice tone="problem">
             <p>{NOT_SAVED}</p>
           </Notice>
         )}
         <div className={styles.buttons}>
-          <Button type="submit" variant="primary">
+          <Button type="submit" variant="primary" disabled={unsaved}>
             Start gennemgangen
           </Button>
           <Button
