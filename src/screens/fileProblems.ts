@@ -11,6 +11,7 @@ interface ProblemText {
 }
 
 const RETRY = { action: 'retry', label: 'Prøv igen' } as const;
+const FIND_FILE = { action: 'findFile', label: 'Find filen' } as const;
 const CHOOSE_AGAIN = {
   action: 'chooseAgain',
   label: 'Vælg en anden fil',
@@ -20,7 +21,7 @@ export const FILE_PROBLEMS: Record<ErrorKind, ProblemText> = {
   notFound: {
     message:
       'Elevgennemgang kan ikke finde filen med jeres elever og gennemgange. Den kan være flyttet, omdøbt eller ligge på et USB-stik, der ikke er sat i.',
-    actions: [RETRY, { action: 'findFile', label: 'Find filen' }],
+    actions: [RETRY, FIND_FILE],
   },
   notElevgennemgang: {
     message: 'Den valgte fil er ikke fra Elevgennemgang. Filen er ikke ændret.',
@@ -43,12 +44,12 @@ export const FILE_PROBLEMS: Record<ErrorKind, ProblemText> = {
   },
   cannotOpen: {
     message:
-      'Elevgennemgang kan ikke åbne filen. Filen er ikke ændret. Prøv igen, eller vælg en anden fil.',
-    actions: [RETRY, CHOOSE_AGAIN],
+      'Elevgennemgang kan ikke åbne filen. Filen er ikke ændret. Prøv igen, eller find filen.',
+    actions: [RETRY, FIND_FILE],
   },
   unexpected: {
     message:
-      'Der skete en uventet fejl. Filen er ikke ændret. Prøv igen, eller vælg en anden fil.',
-    actions: [RETRY, CHOOSE_AGAIN],
+      'Der skete en uventet fejl. Filen er ikke ændret. Prøv igen, eller find filen.',
+    actions: [RETRY, FIND_FILE],
   },
 };

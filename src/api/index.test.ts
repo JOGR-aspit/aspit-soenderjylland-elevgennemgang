@@ -47,6 +47,30 @@ describe('commands', () => {
     expect((error as ApiError).kind).toBe('notElevgennemgang');
   });
 
+  it("gives the remembered file's error as a checked kind", async () => {
+    vi.mocked(invoke).mockResolvedValue({
+      status: 'failed',
+      path,
+      error: { kind: 'notFound' },
+    });
+    await expect(openRememberedDatabase()).resolves.toEqual({
+      status: 'failed',
+      path,
+      error: 'notFound',
+    });
+
+    vi.mocked(invoke).mockResolvedValue({
+      status: 'failed',
+      path,
+      error: { kind: 'somethingNew' },
+    });
+    await expect(openRememberedDatabase()).resolves.toEqual({
+      status: 'failed',
+      path,
+      error: 'unexpected',
+    });
+  });
+
   it('reports anything else as an unexpected error', async () => {
     vi.mocked(invoke).mockRejectedValue('command open_database not allowed');
 
@@ -57,29 +81,31 @@ describe('commands', () => {
 });
 
 describe('file dialogs', () => {
-  it('suggests elevgennemgang.sqlite and shows only .sqlite files when creating', async () => {
+  it('shows the given title and name, and only .sqlite files, when creating', async () => {
     vi.mocked(save).mockResolvedValue(path);
 
-    await expect(pickNewDatabasePath()).resolves.toBe(path);
-    expect(save).toHaveBeenCalledWith(
-      expect.objectContaining({
-        defaultPath: 'elevgennemgang.sqlite',
-        filters: [expect.objectContaining({ extensions: ['sqlite'] })],
-      }),
-    );
+    await expect(
+      pickNewDatabasePath({ title: 'Opret', defaultName: 'ny.sqlite' }),
+    ).resolves.toBe(path);
+    expect(save).toHaveBeenCalledWith({
+      title: 'Opret',
+      defaultPath: 'ny.sqlite',
+      filters: [expect.objectContaining({ extensions: ['sqlite'] })],
+    });
   });
 
   it('shows only .sqlite files when opening, and gives null when cancelled', async () => {
     vi.mocked(open).mockResolvedValue(null);
 
-    await expect(pickExistingDatabasePath()).resolves.toBeNull();
-    expect(open).toHaveBeenCalledWith(
-      expect.objectContaining({
-        multiple: false,
-        directory: false,
-        filters: [expect.objectContaining({ extensions: ['sqlite'] })],
-      }),
-    );
+    await expect(
+      pickExistingDatabasePath({ title: 'Åbn' }),
+    ).resolves.toBeNull();
+    expect(open).toHaveBeenCalledWith({
+      title: 'Åbn',
+      multiple: false,
+      directory: false,
+      filters: [expect.objectContaining({ extensions: ['sqlite'] })],
+    });
   });
 });
 

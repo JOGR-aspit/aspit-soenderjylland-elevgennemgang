@@ -12,6 +12,7 @@ import {
 } from '../api';
 import { AspitMark } from '../components/AspitMark';
 import { Button } from '../components/Button';
+import { useFocusOnChange } from '../components/useFocusOnChange';
 import styles from './FileScreen.module.css';
 import { FILE_PROBLEMS, type ProblemAction } from './fileProblems';
 
@@ -32,6 +33,8 @@ interface FileScreenProps {
 
 const START_TEXT =
   'Elevgennemgang gemmer alle elever og gennemgange i én fil. Første gang opretter du filen. Bagefter åbner programmet den selv.';
+const CREATE_LABEL = 'Opret en ny fil';
+const OPEN_LABEL = 'Åbn en fil, I allerede har';
 
 /** Choosing the file: the start screen, "Brug en anden fil", and every
  * problem with opening a file. */
@@ -43,6 +46,7 @@ export function FileScreen({
 }: FileScreenProps) {
   const [problem, setProblem] = useState(initialProblem);
   const [busy, setBusy] = useState(false);
+  const headingRef = useFocusOnChange<HTMLHeadingElement>(problem);
 
   async function openFile(mode: FileProblem['mode'], path: string) {
     try {
@@ -54,9 +58,13 @@ export function FileScreen({
   }
 
   async function pickAndUse(mode: FileProblem['mode']) {
-    const pick =
-      mode === 'create' ? pickNewDatabasePath : pickExistingDatabasePath;
-    const path = await pick();
+    const path =
+      mode === 'create'
+        ? await pickNewDatabasePath({
+            title: CREATE_LABEL,
+            defaultName: 'elevgennemgang.sqlite',
+          })
+        : await pickExistingDatabasePath({ title: OPEN_LABEL });
     if (path !== null) await openFile(mode, path);
   }
 
@@ -91,7 +99,9 @@ export function FileScreen({
     <main className={styles.screen}>
       <div className={styles.column}>
         <AspitMark className={styles.mark} />
-        <h1 className={styles.title}>Elevgennemgang</h1>
+        <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
+          Elevgennemgang
+        </h1>
         {problem ? (
           <>
             <div role="alert" className={styles.problem}>
@@ -135,7 +145,7 @@ export function FileScreen({
                   run(() => pickAndUse('create'), 'create');
                 }}
               >
-                Opret en ny fil
+                {CREATE_LABEL}
               </Button>
               <Button
                 disabled={busy}
@@ -143,7 +153,7 @@ export function FileScreen({
                   run(() => pickAndUse('open'), 'open');
                 }}
               >
-                Åbn en fil, I allerede har
+                {OPEN_LABEL}
               </Button>
             </div>
           </>
