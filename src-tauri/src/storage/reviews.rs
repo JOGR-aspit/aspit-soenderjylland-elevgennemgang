@@ -29,6 +29,22 @@ pub struct PreviousEntryRecord {
     pub entry: Entry,
 }
 
+/// A student took part in a review, with this colour or none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ParticipationRecord {
+    pub review_id: i64,
+    pub student_id: i64,
+    /// `None` without an entry, or with an entry that has no colour.
+    pub colour: Option<Colour>,
+}
+
+/// A review a student took part in, with their entry if they have one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StudentReviewRecord {
+    pub review: ReviewRecord,
+    pub entry: Option<Entry>,
+}
+
 impl Database {
     /// Every review, oldest first: by date, and by creation for reviews on
     /// the same date.
@@ -155,6 +171,69 @@ impl Database {
                 held_on,
                 entry: entry_with_action_points(&self.conn, entry_id, colour, summary)?,
             })
+        })
+        .collect()
+    }
+
+    /// Who took part in each review, with their colour there.
+    pub fn participations(&self) -> Result<Vec<ParticipationRecord>, AppError> {
+        let mut statement = self
+            .conn
+            .prepare(
+                "SELECT p.review_id, p.student_id, e.colour
+                 FROM review_participants p
+                 LEFT JOIN entries e
+                     ON e.review_id = p.review_id AND e.student_id = p.student_id",
+            )
+            .map_err(on_read)?;
+        let rows = statement
+            .query_map([], |row| {
+                Ok(ParticipationRecord {
+                    review_id: row.get(0)?,
+                    student_id: row.get(1)?,
+                    colour: row.get(2)?,
+                })
+            })
+            .map_err(on_read)?;
+        rows.map(|row| row.map_err(on_read)).collect()
+    }
+
+    /// The reviews `student_id` took part in, oldest first as `reviews`
+    /// orders them, with their entry in each.
+    pub fn student_reviews(&self, student_id: i64) -> Result<Vec<StudentReviewRecord>, AppError> {
+        let mut statement = self
+            .conn
+            .prepare(
+                "SELECT r.id, r.held_on, e.id, e.colour, e.summary
+                 FROM review_participants p
+                 JOIN reviews r ON r.id = p.review_id
+                 LEFT JOIN entries e
+                     ON e.review_id = p.review_id AND e.student_id = p.student_id
+                 WHERE p.student_id = ?1
+                 ORDER BY r.held_on, r.id",
+            )
+            .map_err(on_read)?;
+        let rows = statement
+            .query_map([student_id], |row| {
+                Ok((
+                    ReviewRecord {
+                        id: row.get(0)?,
+                        held_on: row.get(1)?,
+                    },
+                    row.get::<_, Option<i64>>(2)?,
+                    row.get(3)?,
+                    row.get::<_, Option<String>>(4)?,
+                ))
+            })
+            .map_err(on_read)?;
+        rows.map(|row| {
+            let (review, entry_id, colour, summary) = row.map_err(on_read)?;
+            let entry = entry_id
+                .map(|id| {
+                    entry_with_action_points(&self.conn, id, colour, summary.unwrap_or_default())
+                })
+                .transpose()?;
+            Ok(StudentReviewRecord { review, entry })
         })
         .collect()
     }
@@ -333,6 +412,59 @@ mod tests {
         let ids: Vec<_> = database.reviews().unwrap().iter().map(|r| r.id).collect();
 
         assert_eq!(ids, [2, 3, 1]);
+    }
+
+    #[test]
+    fn lists_who_took_part_in_each_review_with_their_colour() {
+        let (_dir, database, first) = database_with_review();
+        database.insert_student("Åse Bøgh", august(2026)).unwrap();
+        let second = database.insert_review(date(2026, 12, 9), &[1, 3]).unwrap();
+        database
+            .save_entry(first, 1, Some(&entry(Some(Colour::Green), "", &[])))
+            .unwrap();
+        database
+            .save_entry(first, 2, Some(&entry(None, "Trives.", &[])))
+            .unwrap();
+        database
+            .save_entry(second, 3, Some(&entry(Some(Colour::Red), "", &[])))
+            .unwrap();
+
+        let mut taken_part: Vec<_> = database
+            .participations()
+            .unwrap()
+            .into_iter()
+            .map(|p| (p.review_id, p.student_id, p.colour))
+            .collect();
+        taken_part.sort_unstable_by_key(|&(review, student, _)| (review, student));
+
+        assert_eq!(
+            taken_part,
+            [
+                (first, 1, Some(Colour::Green)),
+                (first, 2, None),
+                (second, 1, None),
+                (second, 3, Some(Colour::Red)),
+            ]
+        );
+    }
+
+    #[test]
+    fn lists_the_reviews_a_student_took_part_in_oldest_first_with_their_entries() {
+        let (_dir, database, latest) = database_with_review();
+        let earlier = database.insert_review(date(2026, 8, 12), &[1]).unwrap();
+        let same_day = database.insert_review(date(2026, 8, 12), &[1, 2]).unwrap();
+        database.insert_review(date(2026, 10, 1), &[2]).unwrap();
+        let kept = entry(Some(Colour::Yellow), "Sover dårligt.", &["Ring til mor"]);
+        database.save_entry(earlier, 1, Some(&kept)).unwrap();
+
+        let reviews = database.student_reviews(1).unwrap();
+
+        let ids: Vec<_> = reviews.iter().map(|each| each.review.id).collect();
+        assert_eq!(ids, [earlier, same_day, latest]);
+        assert_eq!(reviews[0].review.held_on, date(2026, 8, 12));
+        assert_eq!(reviews[0].entry, Some(kept));
+        assert_eq!(reviews[1].entry, None);
+        assert!(database.student_reviews(7).unwrap().is_empty());
     }
 
     #[test]

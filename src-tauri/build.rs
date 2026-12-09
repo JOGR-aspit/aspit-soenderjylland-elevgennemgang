@@ -15,6 +15,8 @@ const COMMANDS: &[&str] = &[
     "start_review",
     "change_review_date",
     "save_entry",
+    "overview",
+    "student_history",
 ];
 
 fn main() {
