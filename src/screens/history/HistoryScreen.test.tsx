@@ -301,6 +301,22 @@ describe('opening a history from the overview', () => {
     ).toBeVisible();
   });
 
+  it('goes back with Escape from the navigation too', async () => {
+    const user = await showApp();
+    await user.click(screen.getByRole('button', { name: 'Overblik' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Mads Hansen' }),
+    );
+    await historyHeading('Mads Hansen');
+
+    screen.getByRole('button', { name: 'Elever' }).focus();
+    await user.keyboard('{Escape}');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Overblik' }),
+    ).toBeVisible();
+  });
+
   it('keeps the overview as the current place in the navigation', async () => {
     const user = await showApp();
     await user.click(screen.getByRole('button', { name: 'Overblik' }));
