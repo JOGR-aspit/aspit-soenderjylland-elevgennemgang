@@ -225,12 +225,14 @@ describe("a student's history", () => {
     );
     await historyHeading('Mads Hansen');
 
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
     await user.click(
       screen.getByRole('button', { name: 'Ingen farve, 12. august 2026' }),
     );
 
     const [, august] = screen.getAllByRole('article');
     expect(august).toHaveFocus();
+    expect(scrolled.mock.contexts).toContain(august);
   });
 
   it('says so when the student has not taken part in a review', async () => {
