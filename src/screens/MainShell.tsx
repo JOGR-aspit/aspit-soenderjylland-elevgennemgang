@@ -1,11 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 
-import {
-  closeWindow,
-  onWindowClose,
-  type DatabaseInfo,
-  type Theme,
-} from '../api';
+import { closeWindow, type DatabaseInfo, type Theme } from '../api';
 import { AppHeader } from '../components/AppHeader';
 import type { ScreenName } from '../components/MainNav';
 import { SaveBanner } from '../components/SaveBanner';
@@ -17,6 +12,7 @@ import type { ReviewMemory } from './review/reviewPlace';
 import { ReviewScreen } from './review/ReviewScreen';
 import { StudentsScreen } from './students/StudentsScreen';
 import { UnsavedDialog, type Leaving } from './UnsavedDialog';
+import { useCloseWhenSaved } from './useCloseWhenSaved';
 
 interface MainShellProps {
   database: DatabaseInfo;
@@ -46,26 +42,10 @@ export function MainShell({
   const [reviewMemory, setReviewMemory] = useState<ReviewMemory | null>(null);
   const [leaving, setLeaving] = useState<Leaving | null>(null);
 
-  useEffect(() => {
-    let stopListening: (() => void) | undefined;
-    let ended = false;
-    onWindowClose(async () => {
-      if (await flush()) return true;
-      setLeaving('close');
-      return false;
-    }).then(
-      (stop) => {
-        if (ended) stop();
-        else stopListening = stop;
-      },
-      // Without the listener the window closes as usual; nothing to show.
-      () => undefined,
-    );
-    return () => {
-      ended = true;
-      stopListening?.();
-    };
-  }, [flush]);
+  const askBeforeClosing = useCallback(() => {
+    setLeaving('close');
+  }, []);
+  useCloseWhenSaved(flush, askBeforeClosing);
 
   async function openAnotherFile() {
     if (await flush()) onUseAnotherFile();
