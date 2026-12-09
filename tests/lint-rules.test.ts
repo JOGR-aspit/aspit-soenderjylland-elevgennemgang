@@ -13,23 +13,30 @@ const eslint = new ESLint({
 async function restrictedImports(code: string, filePath: string) {
   const [result] = await eslint.lintText(code, { filePath });
   return (result?.messages ?? []).filter(
-    (message) => message.ruleId === 'no-restricted-imports',
+    (message) =>
+      message.ruleId === 'no-restricted-imports' ||
+      message.ruleId === 'no-restricted-syntax',
   );
 }
 
-describe('the rule that only src/api talks to the Rust core', () => {
-  it.each([
-    "import { invoke } from '@tauri-apps/api/core';\nvoid invoke('open_database');\n",
-    "import { core } from '@tauri-apps/api';\nvoid core.invoke('open_database');\n",
-    "import { open } from '@tauri-apps/plugin-dialog';\nvoid open();\n",
-  ])('fails outside src/api: %s', async (code) => {
-    expect(await restrictedImports(code, 'src/App.tsx')).toHaveLength(1);
-  });
+describe(
+  'the rule that only src/api talks to the Rust core',
+  { timeout: 60_000 },
+  () => {
+    it.each([
+      "import { invoke } from '@tauri-apps/api/core';\nvoid invoke('open_database');\n",
+      "import { core } from '@tauri-apps/api';\nvoid core.invoke('open_database');\n",
+      "import { open } from '@tauri-apps/plugin-dialog';\nvoid open();\n",
+      "export const load = () => import('@tauri-apps/api/core');\n",
+    ])('fails outside src/api: %s', async (code) => {
+      expect(await restrictedImports(code, 'src/App.tsx')).toHaveLength(1);
+    });
 
-  it('allows src/api to import invoke', async () => {
-    const code =
-      "import { invoke } from '@tauri-apps/api/core';\nexport const call = () => invoke('open_database');\n";
+    it('allows src/api to import invoke', async () => {
+      const code =
+        "import { invoke } from '@tauri-apps/api/core';\nexport const call = () => invoke('open_database');\n";
 
-    expect(await restrictedImports(code, 'src/api/index.ts')).toHaveLength(0);
-  });
-}, 60_000);
+      expect(await restrictedImports(code, 'src/api/index.ts')).toHaveLength(0);
+    });
+  },
+);
