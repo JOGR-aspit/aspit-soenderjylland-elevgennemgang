@@ -1,0 +1,45 @@
+/* Scrolls on its own beside the student list (ReviewView). */
+.student {
+  display: grid;
+  gap: var(--stack-lg);
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--stack-xs) var(--stack-md);
+}
+
+.name {
+  font: var(--headline-lg);
+  overflow-wrap: anywhere;
+}
+
+.semester {
+  font: var(--body-lg);
+  color: var(--on-surface-variant);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--stack-lg);
+}
+
+/* The new entry is a panel with the inputs (DESIGN.md Elevation, level 1). */
+.newEntry {
+  display: grid;
+  gap: var(--stack-md);
+  padding: var(--stack-lg);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--rounded);
+  background: var(--surface);
+}
+
+.columnTitle {
+  font: var(--headline-sm);
+}
