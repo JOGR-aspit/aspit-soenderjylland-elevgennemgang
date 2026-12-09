@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 
 import type { History, Student } from '../../api';
 import { ColourStrip } from '../../components/ColourStrip';
@@ -14,11 +14,14 @@ export function HistoryView({ history }: { history: History }) {
   const { student, reviews } = history;
   const nameRef = useFocusOnChange<HTMLHeadingElement>(student.id);
   const entriesRef = useRef<HTMLDivElement>(null);
+  /** The review whose swatch was chosen in the strip. */
+  const [chosen, setChosen] = useState<number | null>(null);
   const newestFirst = reviews.toReversed();
 
   function showEntry(index: number) {
     const review = reviews[index];
     if (!review) return;
+    setChosen(review.reviewId);
     const entry = entriesRef.current?.querySelector<HTMLElement>(
       `[data-review="${String(review.reviewId)}"]`,
     );
@@ -52,6 +55,7 @@ export function HistoryView({ history }: { history: History }) {
             <article
               key={reviewId}
               data-review={reviewId}
+              data-chosen={reviewId === chosen || undefined}
               tabIndex={-1}
               className={styles.entry}
             >

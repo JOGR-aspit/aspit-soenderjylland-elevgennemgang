@@ -22,8 +22,9 @@
   max-height: 100%;
   max-width: 60rem;
   overflow-y: auto;
-  /* Room for the focus ring of the chosen entry. */
-  padding: var(--stack-xs);
+  /* Room for the focus ring of the chosen entry, which the scrolling
+     column would otherwise cut off. */
+  padding: calc(var(--focus-ring-width) + var(--focus-ring-offset));
 }
 
 /* Recessed and read-only, as the previous entry (DESIGN.md Previous Entry). */
@@ -38,9 +39,10 @@
   scroll-margin-top: var(--stack-xs);
 }
 
-/* The chosen entry shows the focus ring, so the room sees which one it is,
-   also after a click. */
-.entry[tabindex]:focus {
+/* The entry chosen in the strip shows the focus ring, so the room sees
+   which one it is, also after a click on the swatch. A click in another
+   entry's text moves focus there without a ring. */
+.entry[data-chosen]:focus {
   outline: var(--focus-ring-width) solid var(--focus);
   outline-offset: var(--focus-ring-offset);
 }
