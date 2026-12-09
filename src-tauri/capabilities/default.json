@@ -19,6 +19,7 @@
     "allow-save-entry",
     "allow-overview",
     "allow-student-history",
+    "allow-action-point-list",
     "dialog:allow-open",
     "dialog:allow-save",
     "core:event:allow-listen",

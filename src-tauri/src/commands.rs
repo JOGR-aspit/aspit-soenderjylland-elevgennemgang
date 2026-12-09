@@ -8,6 +8,7 @@ use tauri::State;
 
 use crate::domain::reviews::Entry;
 use crate::error::AppError;
+use crate::services::action_points::{self, ActionPointList};
 use crate::services::database_file::{self, DatabaseInfo, DatabaseStatus};
 use crate::services::history::{self, History};
 use crate::services::overview::{self, Overview};
@@ -112,6 +113,11 @@ pub fn overview(state: State<'_, AppState>) -> Result<Overview, AppError> {
 #[tauri::command(async)]
 pub fn student_history(state: State<'_, AppState>, student_id: i64) -> Result<History, AppError> {
     history::history(&state, student_id, today())
+}
+
+#[tauri::command(async)]
+pub fn action_point_list(state: State<'_, AppState>) -> Result<Option<ActionPointList>, AppError> {
+    action_points::action_point_list(&state)
 }
 
 /// Today on the computer's calendar. Semesters, the day a student became a
