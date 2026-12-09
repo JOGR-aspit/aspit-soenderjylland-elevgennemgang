@@ -20,7 +20,7 @@ import { groupBySemester, sortByName } from '../semesterGroups';
 import { StudentDialog } from './StudentDialog';
 import styles from './StudentListView.module.css';
 import { StudentRow, type MoveAction, type RowAction } from './StudentRow';
-import { STARTS_LATER } from './studentText';
+import { STARTS_LATER } from '../../text/students';
 
 interface StudentListViewProps {
   list: StudentList;

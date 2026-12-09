@@ -1,26 +1,7 @@
-// Danish text about students, shared by the list and the form.
+// Danish text for the Elever screen's form.
 
-import type { StartTerm, Student, Term } from '../../api';
-import { shortDate } from '../../text/dates';
-
-const MONTHS: Record<Term, string> = { january: 'januar', august: 'august' };
-
-/** For example "august 2025". */
-export function termText({ term, year }: StartTerm): string {
-  return `${MONTHS[term]} ${String(year)}`;
-}
-
-export const STARTS_LATER = 'Starter senere';
-
-/** When the student started, or will start if they have no semester yet. */
-export function startText(student: Student): string {
-  const verb = student.semester === null ? 'Starter' : 'Startede';
-  return `${verb} ${termText(student.start)}`;
-}
-
-export function formerSinceText(archivedOn: string): string {
-  return `Tidligere elev siden ${shortDate(archivedOn)}`;
-}
+import type { Student } from '../../api';
+import { termText } from '../../text/students';
 
 const andList = new Intl.ListFormat('da', { type: 'conjunction' });
 

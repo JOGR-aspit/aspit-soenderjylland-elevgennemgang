@@ -4,7 +4,7 @@ import { useId } from 'react';
 import type { Student } from '../../api';
 import { Button } from '../../components/Button';
 import styles from './StudentRow.module.css';
-import { formerSinceText, startText } from './studentText';
+import { formerSinceText, startText } from '../../text/students';
 
 export type MoveAction = 'archive' | 'restore';
 export type RowAction = 'edit' | MoveAction;

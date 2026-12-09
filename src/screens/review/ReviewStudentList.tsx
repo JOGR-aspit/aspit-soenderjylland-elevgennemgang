@@ -5,7 +5,8 @@ import type { Review, ReviewStudent } from '../../api';
 import { StatusSwatch } from '../../components/StatusSwatch';
 import type { SemesterGroup } from '../semesterGroups';
 import styles from './ReviewStudentList.module.css';
-import { LACKS_COLOUR, progressText, swatchLabel } from './reviewText';
+import { swatchLabel } from '../../text/colours';
+import { LACKS_COLOUR, progressText } from './reviewText';
 
 interface ReviewStudentListProps {
   review: Review;
