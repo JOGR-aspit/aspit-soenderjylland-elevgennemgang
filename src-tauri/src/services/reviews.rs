@@ -1,0 +1,956 @@
+//! Running a review (features/review.md): starting one, changing its date,
+//! and saving each student's entry. Only the latest review can be changed.
+
+use std::collections::HashMap;
+
+use chrono::NaiveDate;
+use serde::Serialize;
+
+use crate::domain::reviews::{
+    self, Colour, DateProblem, Entry, MAX_ACTION_POINT_CHARS, MAX_SUMMARY_CHARS,
+};
+use crate::domain::semester::semester_on;
+use crate::error::AppError;
+use crate::state::AppState;
+use crate::storage::database::Database;
+use crate::storage::reviews::ReviewRecord;
+
+/// A participant as the review's student list shows them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewStudent {
+    pub id: i64,
+    pub name: String,
+    /// The semester on the review date, or `None` if the student's start
+    /// term was changed to after it.
+    pub semester: Option<u32>,
+    pub colour: Option<Colour>,
+    /// The entry has text but no colour ("Mangler farve").
+    pub lacks_colour: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Progress {
+    /// Students with a colour.
+    pub coloured: usize,
+    pub total: usize,
+    /// Every student has a colour, which is how a review shows as done.
+    pub complete: bool,
+}
+
+/// The latest review: what its student list and header show.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Review {
+    pub id: i64,
+    pub held_on: NaiveDate,
+    /// The earliest date the review can be moved to: the date of the review
+    /// before it, if any.
+    pub earliest_date: Option<NaiveDate>,
+    /// In the order they were added; the interface sorts names for display.
+    pub students: Vec<ReviewStudent>,
+    pub progress: Progress,
+}
+
+/// A student's entry from an earlier review, with that review's date.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PreviousEntry {
+    pub held_on: NaiveDate,
+    #[serde(flatten)]
+    pub entry: Entry,
+}
+
+/// What the review screen shows for one participant.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StudentEntries {
+    pub student_id: i64,
+    /// This review's entry, if one has been made.
+    pub entry: Option<Entry>,
+    pub previous: Option<PreviousEntry>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LatestReview {
+    pub review: Review,
+    /// One per participant.
+    pub entries: Vec<StudentEntries>,
+}
+
+/// The longest texts an entry can have, for the editor's fields.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EntryLimits {
+    pub summary_max_chars: usize,
+    pub action_point_max_chars: usize,
+}
+
+/// Everything the review screen needs when it opens.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewPage {
+    /// The default date of a new review and the latest date any review can
+    /// have.
+    pub today: NaiveDate,
+    /// `None` before the first review.
+    pub latest: Option<LatestReview>,
+    /// A review started today would have students.
+    pub can_start: bool,
+    pub limits: EntryLimits,
+}
+
+/// The result of starting a review. Only `Started` changed the file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(
+    tag = "outcome",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum StartOutcome {
+    Started {
+        page: ReviewPage,
+    },
+    InvalidDate {
+        problem: DateProblem,
+        /// The earliest date allowed, for the message about it.
+        earliest: Option<NaiveDate>,
+    },
+}
+
+/// The result of changing the latest review's date. Only `Changed` changed
+/// the file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(
+    tag = "outcome",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum DateOutcome {
+    Changed {
+        review: Review,
+    },
+    InvalidDate {
+        problem: DateProblem,
+        earliest: Option<NaiveDate>,
+    },
+}
+
+pub fn page(state: &AppState, today: NaiveDate) -> Result<ReviewPage, AppError> {
+    state.with_database(|database| page_in(database, today))
+}
+
+/// Starts a review on `date` with the current students who have started
+/// by then (FR-010, FR-011).
+pub fn start(
+    state: &AppState,
+    date: NaiveDate,
+    today: NaiveDate,
+) -> Result<StartOutcome, AppError> {
+    state.with_database(|database| {
+        let earliest = database.reviews()?.last().map(|latest| latest.held_on);
+        if let Some(problem) = reviews::date_problem(date, today, earliest) {
+            return Ok(StartOutcome::InvalidDate { problem, earliest });
+        }
+        let participants: Vec<i64> = database
+            .students()?
+            .into_iter()
+            .filter(|student| reviews::takes_part(student.start, student.archived_on, date))
+            .map(|student| student.id)
+            .collect();
+        if participants.is_empty() {
+            return Ok(StartOutcome::InvalidDate {
+                problem: DateProblem::NoStudents,
+                earliest,
+            });
+        }
+        database.insert_review(date, &participants)?;
+        Ok(StartOutcome::Started {
+            page: page_in(database, today)?,
+        })
+    })
+}
+
+/// Moves the latest review to `date`. Its students and entries stay; their
+/// semesters follow the new date.
+pub fn change_date(
+    state: &AppState,
+    review_id: i64,
+    date: NaiveDate,
+    today: NaiveDate,
+) -> Result<DateOutcome, AppError> {
+    state.with_database(|database| {
+        let (latest, earliest) = latest_to_change(database, review_id)?;
+        if let Some(problem) = reviews::date_problem(date, today, earliest) {
+            return Ok(DateOutcome::InvalidDate { problem, earliest });
+        }
+        database.set_review_date(latest.id, date)?;
+        let moved = ReviewRecord {
+            held_on: date,
+            ..latest
+        };
+        Ok(DateOutcome::Changed {
+            review: review_in(database, moved, earliest)?,
+        })
+    })
+}
+
+/// Replaces a student's entry in the latest review with what was typed, or
+/// deletes it when nothing is left (FR-012, FR-016). Gives the review's new
+/// student list.
+pub fn save_entry(
+    state: &AppState,
+    review_id: i64,
+    student_id: i64,
+    typed: Entry,
+) -> Result<Review, AppError> {
+    state.with_database(|database| {
+        let (latest, earliest) = latest_to_change(database, review_id)?;
+        let entry = typed.clean().map_err(|problem| {
+            log::warn!("an entry was refused: {problem:?}");
+            AppError::InvalidEntry
+        })?;
+        let takes_part = database
+            .participants(latest.id)?
+            .iter()
+            .any(|student| student.id == student_id);
+        if !takes_part {
+            return Err(AppError::StudentNotFound);
+        }
+        database.save_entry(latest.id, student_id, entry.as_ref())?;
+        review_in(database, latest, earliest)
+    })
+}
+
+/// The latest review, if it is `review_id`, and the date of the review
+/// before it. Older reviews cannot be changed (FR-017 is not built).
+fn latest_to_change(
+    database: &Database,
+    review_id: i64,
+) -> Result<(ReviewRecord, Option<NaiveDate>), AppError> {
+    match latest_in(database)? {
+        Some((latest, earliest)) if latest.id == review_id => Ok((latest, earliest)),
+        _ => Err(AppError::ReviewClosed),
+    }
+}
+
+/// The latest review and the date of the review before it.
+fn latest_in(database: &Database) -> Result<Option<(ReviewRecord, Option<NaiveDate>)>, AppError> {
+    let reviews = database.reviews()?;
+    Ok(match reviews.as_slice() {
+        [.., earlier, latest] => Some((*latest, Some(earlier.held_on))),
+        [latest] => Some((*latest, None)),
+        [] => None,
+    })
+}
+
+fn page_in(database: &Database, today: NaiveDate) -> Result<ReviewPage, AppError> {
+    let latest = match latest_in(database)? {
+        Some((latest, earliest)) => Some(latest_review_in(database, latest, earliest)?),
+        None => None,
+    };
+    let can_start = database
+        .students()?
+        .iter()
+        .any(|student| reviews::takes_part(student.start, student.archived_on, today));
+    Ok(ReviewPage {
+        today,
+        latest,
+        can_start,
+        limits: EntryLimits {
+            summary_max_chars: MAX_SUMMARY_CHARS,
+            action_point_max_chars: MAX_ACTION_POINT_CHARS,
+        },
+    })
+}
+
+fn latest_review_in(
+    database: &Database,
+    latest: ReviewRecord,
+    earliest: Option<NaiveDate>,
+) -> Result<LatestReview, AppError> {
+    let review = review_in(database, latest, earliest)?;
+    let mut entries = database.entries(latest.id)?;
+    let mut previous: HashMap<i64, PreviousEntry> = database
+        .previous_entries(latest)?
+        .into_iter()
+        .map(|record| {
+            let previous = PreviousEntry {
+                held_on: record.held_on,
+                entry: record.entry,
+            };
+            (record.student_id, previous)
+        })
+        .collect();
+    let entries = review
+        .students
+        .iter()
+        .map(|student| StudentEntries {
+            student_id: student.id,
+            entry: entries.remove(&student.id),
+            previous: previous.remove(&student.id),
+        })
+        .collect();
+    Ok(LatestReview { review, entries })
+}
+
+fn review_in(
+    database: &Database,
+    review: ReviewRecord,
+    earliest: Option<NaiveDate>,
+) -> Result<Review, AppError> {
+    let entries = database.entries(review.id)?;
+    let students: Vec<ReviewStudent> = database
+        .participants(review.id)?
+        .into_iter()
+        .map(|student| {
+            let entry = entries.get(&student.id);
+            ReviewStudent {
+                semester: semester_on(student.start, review.held_on),
+                id: student.id,
+                name: student.name,
+                colour: entry.and_then(|entry| entry.colour),
+                lacks_colour: entry.is_some_and(Entry::lacks_colour),
+            }
+        })
+        .collect();
+    let coloured = students
+        .iter()
+        .filter(|student| student.colour.is_some())
+        .count();
+    let total = students.len();
+    Ok(Review {
+        id: review.id,
+        held_on: review.held_on,
+        earliest_date: earliest,
+        students,
+        progress: Progress {
+            coloured,
+            total,
+            complete: coloured == total,
+        },
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::semester::StartTerm;
+    use crate::domain::semester::test_terms::{august, january};
+    use crate::services::database_file;
+    use crate::services::students::{self, StudentInput};
+    use crate::services::test_support::{self, FailingWrites};
+    use crate::test_log;
+
+    const TODAY: NaiveDate = NaiveDate::from_ymd_opt(2026, 12, 9).unwrap();
+
+    fn date(year: i32, month: u32, day: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(year, month, day).unwrap()
+    }
+
+    struct App {
+        dir: tempfile::TempDir,
+        state: AppState,
+    }
+
+    fn app_with_new_file() -> App {
+        let (dir, state) = test_support::app_with_new_file();
+        App { dir, state }
+    }
+
+    fn entry(colour: Option<Colour>, summary: &str, action_points: &[&str]) -> Entry {
+        Entry {
+            colour,
+            summary: summary.into(),
+            action_points: action_points.iter().map(|&point| point.into()).collect(),
+        }
+    }
+
+    impl App {
+        /// Adds a student. IDs count from 1 in the order students are added.
+        fn add_student(&self, name: &str, start: StartTerm) {
+            let input = StudentInput {
+                name: name.into(),
+                start,
+            };
+            students::add(&self.state, &input, true, TODAY).unwrap();
+        }
+
+        fn page(&self) -> ReviewPage {
+            page(&self.state, TODAY).unwrap()
+        }
+
+        fn start(&self, date: NaiveDate) -> ReviewPage {
+            match start(&self.state, date, TODAY).unwrap() {
+                StartOutcome::Started { page } => page,
+                other => panic!("expected the review to start, got {other:?}"),
+            }
+        }
+
+        fn latest(&self) -> LatestReview {
+            self.page().latest.expect("a review has started")
+        }
+
+        fn save(&self, review: i64, student: i64, typed: Entry) -> Review {
+            save_entry(&self.state, review, student, typed).unwrap()
+        }
+
+        /// The entries in the latest review, by student ID.
+        fn entries(&self) -> HashMap<i64, StudentEntries> {
+            self.latest()
+                .entries
+                .into_iter()
+                .map(|entries| (entries.student_id, entries))
+                .collect()
+        }
+    }
+
+    fn names(review: &Review) -> Vec<&str> {
+        review
+            .students
+            .iter()
+            .map(|student| student.name.as_str())
+            .collect()
+    }
+
+    #[test]
+    fn a_review_can_start_once_a_current_student_has_started() {
+        let app = app_with_new_file();
+        assert_eq!(
+            app.page(),
+            ReviewPage {
+                today: TODAY,
+                latest: None,
+                can_start: false,
+                limits: EntryLimits {
+                    summary_max_chars: 2000,
+                    action_point_max_chars: 300,
+                },
+            }
+        );
+
+        app.add_student("Mads Hansen", january(2027));
+        assert!(!app.page().can_start, "the only student starts later");
+
+        app.add_student("Peter Jensen", august(2025));
+        assert!(app.page().can_start);
+    }
+
+    #[test]
+    fn a_new_review_has_the_current_students_who_have_started() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.add_student("Peter Jensen", january(2026));
+        app.add_student("Starter Senere", august(2027));
+        app.add_student("Tidligere Elev", august(2024));
+        students::archive(&app.state, 4, TODAY).unwrap();
+
+        let latest = app.start(TODAY).latest.unwrap();
+
+        assert_eq!(latest.review.held_on, TODAY);
+        assert_eq!(latest.review.earliest_date, None);
+        assert_eq!(names(&latest.review), ["Mads Hansen", "Peter Jensen"]);
+        assert_eq!(latest.review.students[0].semester, Some(3));
+        assert_eq!(latest.review.students[1].semester, Some(2));
+        assert_eq!(
+            latest.review.progress,
+            Progress {
+                coloured: 0,
+                total: 2,
+                complete: false,
+            }
+        );
+        assert!(
+            latest
+                .entries
+                .iter()
+                .all(|student| student.entry.is_none() && student.previous.is_none())
+        );
+    }
+
+    #[test]
+    fn a_review_on_an_earlier_date_has_the_students_who_had_started_then() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.add_student("Peter Jensen", august(2026));
+
+        let latest = app.start(date(2026, 7, 31)).latest.unwrap();
+
+        assert_eq!(names(&latest.review), ["Mads Hansen"]);
+        assert_eq!(latest.review.students[0].semester, Some(2));
+    }
+
+    #[test]
+    fn a_review_date_is_not_after_today_nor_before_the_latest_review() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+
+        assert_eq!(
+            start(&app.state, date(2026, 12, 10), TODAY),
+            Ok(StartOutcome::InvalidDate {
+                problem: DateProblem::AfterToday,
+                earliest: None,
+            })
+        );
+        app.start(date(2026, 8, 12));
+        assert_eq!(
+            start(&app.state, date(2026, 8, 11), TODAY),
+            Ok(StartOutcome::InvalidDate {
+                problem: DateProblem::BeforeEarlier,
+                earliest: Some(date(2026, 8, 12)),
+            })
+        );
+        assert_eq!(app.latest().review.held_on, date(2026, 8, 12));
+
+        // Two reviews can share a date; the one started last is the latest.
+        let second = app.start(date(2026, 8, 12)).latest.unwrap().review;
+        assert_eq!(second.id, 2);
+        assert_eq!(second.earliest_date, Some(date(2026, 8, 12)));
+    }
+
+    #[test]
+    fn a_review_is_not_started_on_a_date_no_student_had_started_by() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2026));
+
+        assert_eq!(
+            start(&app.state, date(2026, 7, 1), TODAY),
+            Ok(StartOutcome::InvalidDate {
+                problem: DateProblem::NoStudents,
+                earliest: None,
+            })
+        );
+        assert_eq!(app.page().latest, None);
+    }
+
+    #[test]
+    fn later_changes_to_the_student_list_do_not_change_who_takes_part() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.add_student("Peter Jensen", august(2025));
+        app.add_student("Tidligere Elev", august(2024));
+        students::archive(&app.state, 3, TODAY).unwrap();
+        app.start(TODAY);
+
+        app.add_student("Ny Elev", august(2025));
+        students::restore(&app.state, 3, TODAY).unwrap();
+        students::archive(&app.state, 2, TODAY).unwrap();
+
+        // A student moved to the former students can still be recorded.
+        let review = app.save(1, 2, entry(Some(Colour::Green), "", &[]));
+        assert_eq!(names(&review), ["Mads Hansen", "Peter Jensen"]);
+    }
+
+    #[test]
+    fn a_renamed_student_shows_their_new_name_and_semester() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.start(TODAY);
+        let change = |start| StudentInput {
+            name: "Mads Hansen-Bø".into(),
+            start,
+        };
+
+        students::update(&app.state, 1, &change(january(2026)), false, TODAY).unwrap();
+        let review = app.latest().review;
+        assert_eq!(names(&review), ["Mads Hansen-Bø"]);
+        assert_eq!(review.students[0].semester, Some(2));
+
+        // A start after the review date keeps them in it, without a semester.
+        students::update(&app.state, 1, &change(january(2027)), false, TODAY).unwrap();
+        assert_eq!(app.latest().review.students[0].semester, None);
+    }
+
+    #[test]
+    fn records_a_colour_a_summary_and_action_points() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.add_student("Peter Jensen", august(2025));
+        app.start(TODAY);
+
+        let review = app.save(
+            1,
+            2,
+            entry(
+                Some(Colour::Yellow),
+                "Sover dårligt.\nTrives i klassen.",
+                &[" Ring til mor ", "", "Tal med Søren"],
+            ),
+        );
+
+        assert_eq!(review.students[1].colour, Some(Colour::Yellow));
+        assert!(!review.students[1].lacks_colour);
+        assert_eq!(
+            review.progress,
+            Progress {
+                coloured: 1,
+                total: 2,
+                complete: false,
+            }
+        );
+        assert_eq!(
+            app.entries()[&2].entry,
+            Some(entry(
+                Some(Colour::Yellow),
+                "Sover dårligt.\nTrives i klassen.",
+                &["Ring til mor", "Tal med Søren"],
+            ))
+        );
+        assert_eq!(app.latest().review, review);
+    }
+
+    #[test]
+    fn the_review_is_complete_when_every_student_has_a_colour() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.add_student("Peter Jensen", august(2025));
+        app.start(TODAY);
+
+        app.save(1, 1, entry(Some(Colour::Green), "", &[]));
+        let review = app.save(1, 2, entry(Some(Colour::Red), "", &[]));
+
+        assert!(review.progress.complete);
+    }
+
+    #[test]
+    fn an_entry_with_text_and_no_colour_is_kept_and_lacks_a_colour() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.start(TODAY);
+
+        let review = app.save(1, 1, entry(None, "Ikke drøftet færdig.", &[]));
+
+        assert_eq!(review.students[0].colour, None);
+        assert!(review.students[0].lacks_colour);
+        assert_eq!(review.progress.coloured, 0);
+        assert!(app.entries()[&1].entry.is_some());
+    }
+
+    #[test]
+    fn a_student_left_without_colour_summary_or_action_points_has_no_entry() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.start(TODAY);
+        app.save(
+            1,
+            1,
+            entry(Some(Colour::Red), "Sover dårligt.", &["Følg op"]),
+        );
+
+        let review = app.save(1, 1, entry(None, "  ", &[""]));
+
+        assert_eq!(review.students[0].colour, None);
+        assert!(!review.students[0].lacks_colour);
+        assert_eq!(app.entries()[&1].entry, None);
+    }
+
+    #[test]
+    fn the_previous_entry_is_the_most_recent_one_from_an_earlier_review() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.add_student("Peter Jensen", august(2025));
+        app.start(date(2026, 3, 2));
+        app.save(1, 1, entry(Some(Colour::Red), "Marts.", &["Ring til mor"]));
+        app.save(1, 2, entry(Some(Colour::Red), "Marts.", &[]));
+        // Mads has no entry in the review just before this one.
+        app.start(date(2026, 8, 12));
+        app.save(2, 2, entry(Some(Colour::Yellow), "August.", &[]));
+        app.start(TODAY);
+        app.save(3, 1, entry(Some(Colour::Green), "December.", &[]));
+
+        let entries = app.entries();
+
+        assert_eq!(
+            entries[&1].previous,
+            Some(PreviousEntry {
+                held_on: date(2026, 3, 2),
+                entry: entry(Some(Colour::Red), "Marts.", &["Ring til mor"]),
+            })
+        );
+        assert_eq!(
+            entries[&2].previous,
+            Some(PreviousEntry {
+                held_on: date(2026, 8, 12),
+                entry: entry(Some(Colour::Yellow), "August.", &[]),
+            })
+        );
+    }
+
+    #[test]
+    fn of_two_reviews_on_one_date_the_one_started_last_is_the_more_recent() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.start(date(2026, 8, 12));
+        app.save(1, 1, entry(Some(Colour::Red), "Første.", &[]));
+        app.start(date(2026, 8, 12));
+        app.save(2, 1, entry(Some(Colour::Green), "Anden.", &[]));
+        app.start(TODAY);
+
+        let previous = app.entries()[&1].previous.clone().unwrap();
+
+        assert_eq!(previous.entry.summary, "Anden.");
+    }
+
+    #[test]
+    fn the_latest_review_date_can_be_changed_under_the_same_rules() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.start(date(2026, 7, 1));
+        app.start(TODAY);
+        app.save(2, 1, entry(Some(Colour::Green), "Trives.", &[]));
+        let change = |to| change_date(&app.state, 2, to, TODAY).unwrap();
+
+        assert_eq!(
+            change(date(2026, 6, 30)),
+            DateOutcome::InvalidDate {
+                problem: DateProblem::BeforeEarlier,
+                earliest: Some(date(2026, 7, 1)),
+            }
+        );
+        assert_eq!(
+            change(date(2026, 12, 10)),
+            DateOutcome::InvalidDate {
+                problem: DateProblem::AfterToday,
+                earliest: Some(date(2026, 7, 1)),
+            }
+        );
+        assert_eq!(app.latest().review.held_on, TODAY);
+
+        let DateOutcome::Changed { review } = change(date(2026, 7, 31)) else {
+            panic!("expected the date to change");
+        };
+        assert_eq!(review.held_on, date(2026, 7, 31));
+        assert_eq!(review.students[0].semester, Some(2), "follows the new date");
+        assert_eq!(review.students[0].colour, Some(Colour::Green));
+        assert_eq!(app.latest().review, review);
+    }
+
+    #[test]
+    fn an_older_review_cannot_be_changed() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.start(date(2026, 8, 12));
+        app.start(TODAY);
+
+        assert_eq!(
+            save_entry(&app.state, 1, 1, entry(Some(Colour::Red), "", &[])),
+            Err(AppError::ReviewClosed)
+        );
+        assert_eq!(
+            change_date(&app.state, 1, date(2026, 8, 13), TODAY),
+            Err(AppError::ReviewClosed)
+        );
+        assert_eq!(
+            save_entry(&app.state, 7, 1, entry(Some(Colour::Red), "", &[])),
+            Err(AppError::ReviewClosed)
+        );
+    }
+
+    #[test]
+    fn only_a_student_in_the_review_can_get_an_entry() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.start(TODAY);
+        app.add_student("Ny Elev", august(2025));
+
+        assert_eq!(
+            save_entry(&app.state, 1, 2, entry(Some(Colour::Red), "", &[])),
+            Err(AppError::StudentNotFound)
+        );
+    }
+
+    #[test]
+    fn text_over_the_limits_is_refused_and_nothing_is_saved() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.start(TODAY);
+
+        assert_eq!(
+            save_entry(&app.state, 1, 1, entry(None, &"x".repeat(2001), &[])),
+            Err(AppError::InvalidEntry)
+        );
+        assert_eq!(app.entries()[&1].entry, None);
+    }
+
+    #[test]
+    fn without_an_open_file_nothing_is_shown_or_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = AppState::load(dir.path());
+
+        assert_eq!(page(&state, TODAY), Err(AppError::NoFileOpen));
+        assert_eq!(start(&state, TODAY, TODAY), Err(AppError::NoFileOpen));
+    }
+
+    #[test]
+    fn a_failed_save_is_reported_and_changes_nothing() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.start(TODAY);
+        app.save(
+            1,
+            1,
+            entry(Some(Colour::Red), "Sover dårligt.", &["Følg op"]),
+        );
+
+        let failing = FailingWrites::start(app.dir.path(), &["entries", "action_points"]);
+        let changed = save_entry(&app.state, 1, 1, entry(None, "Sover bedre.", &[]));
+        let cleared = save_entry(&app.state, 1, 1, entry(None, "", &[]));
+        drop(failing);
+
+        assert_eq!(changed, Err(AppError::CannotWrite));
+        assert_eq!(cleared, Err(AppError::CannotWrite));
+        assert_eq!(
+            app.entries()[&1].entry,
+            Some(entry(Some(Colour::Red), "Sover dårligt.", &["Følg op"]))
+        );
+    }
+
+    #[test]
+    fn a_review_is_kept_when_the_app_closes() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.start(TODAY);
+        app.save(1, 1, entry(Some(Colour::Yellow), "Trives.", &["Følg op"]));
+        let App { dir, state } = app;
+        drop(state);
+
+        let reopened = AppState::load(&test_support::config_dir(dir.path()));
+
+        assert!(matches!(
+            database_file::open_remembered(&reopened),
+            database_file::DatabaseStatus::Open(_)
+        ));
+        let latest = page(&reopened, TODAY).unwrap().latest.unwrap();
+        assert_eq!(
+            latest.entries[0].entry,
+            Some(entry(Some(Colour::Yellow), "Trives.", &["Følg op"]))
+        );
+    }
+
+    fn json(value: impl Serialize) -> serde_json::Value {
+        serde_json::to_value(value).unwrap()
+    }
+
+    /// The JSON the interface reads and sends, as typed in src/api/types.ts.
+    #[test]
+    fn the_interface_gets_the_shape_its_types_describe() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.start(date(2026, 8, 12));
+        app.save(1, 1, entry(Some(Colour::Red), "August.", &["Følg op"]));
+
+        assert_eq!(
+            json(start(&app.state, TODAY, TODAY).unwrap()),
+            serde_json::json!({
+                "outcome": "started",
+                "page": {
+                    "today": "2026-12-09",
+                    "latest": {
+                        "review": {
+                            "id": 2,
+                            "heldOn": "2026-12-09",
+                            "earliestDate": "2026-08-12",
+                            "students": [{
+                                "id": 1,
+                                "name": "Mads Hansen",
+                                "semester": 3,
+                                "colour": null,
+                                "lacksColour": false,
+                            }],
+                            "progress": { "coloured": 0, "total": 1, "complete": false },
+                        },
+                        "entries": [{
+                            "studentId": 1,
+                            "entry": null,
+                            "previous": {
+                                "heldOn": "2026-08-12",
+                                "colour": "red",
+                                "summary": "August.",
+                                "actionPoints": ["Følg op"],
+                            },
+                        }],
+                    },
+                    "canStart": true,
+                    "limits": { "summaryMaxChars": 2000, "actionPointMaxChars": 300 },
+                },
+            })
+        );
+        assert_eq!(
+            json(start(&app.state, date(2026, 12, 10), TODAY).unwrap()),
+            serde_json::json!({
+                "outcome": "invalidDate",
+                "problem": "afterToday",
+                "earliest": "2026-12-09",
+            })
+        );
+        assert_eq!(
+            json(change_date(&app.state, 2, date(2026, 8, 1), TODAY).unwrap()),
+            serde_json::json!({
+                "outcome": "invalidDate",
+                "problem": "beforeEarlier",
+                "earliest": "2026-08-12",
+            })
+        );
+        assert_eq!(
+            json(change_date(&app.state, 2, TODAY, TODAY).unwrap())["outcome"],
+            "changed"
+        );
+
+        let typed: Entry = serde_json::from_value(serde_json::json!({
+            "colour": "yellow",
+            "summary": "Trives.",
+            "actionPoints": ["Følg op", ""],
+        }))
+        .unwrap();
+        assert_eq!(
+            typed,
+            entry(Some(Colour::Yellow), "Trives.", &["Følg op", ""])
+        );
+        let typed: Entry = serde_json::from_value(serde_json::json!({
+            "colour": null,
+            "summary": "",
+            "actionPoints": [],
+        }))
+        .unwrap();
+        assert_eq!(typed.colour, None);
+    }
+
+    #[test]
+    fn no_summary_or_action_point_reaches_the_log() {
+        test_log::capture();
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        let summary = "Zebulon sover på Ærøskøbing";
+        let action_point = "Qvortrup ringer til Ølgod";
+        let typed = || entry(Some(Colour::Red), summary, &[action_point]);
+
+        app.start(date(2026, 8, 12));
+        app.save(1, 1, typed());
+        app.start(TODAY);
+        app.page();
+        app.save(2, 1, typed());
+        change_date(&app.state, 2, date(2026, 12, 1), TODAY).unwrap();
+        save_entry(&app.state, 2, 1, entry(None, &summary.repeat(100), &[])).unwrap_err();
+        {
+            let _failing = FailingWrites::start(app.dir.path(), &["entries", "action_points"]);
+            save_entry(&app.state, 2, 1, typed()).unwrap_err();
+            save_entry(&app.state, 2, 1, entry(None, "", &[])).unwrap_err();
+        }
+
+        let lines = test_log::lines_from_this_test();
+        assert!(
+            !lines.is_empty(),
+            "the refused and failed saves were logged"
+        );
+        for line in lines {
+            for word in ["Zebulon", "Ærøskøbing", "Qvortrup", "Ølgod"] {
+                assert!(
+                    !line.contains(word),
+                    "text from an entry reached the log: {line}"
+                );
+            }
+        }
+    }
+}

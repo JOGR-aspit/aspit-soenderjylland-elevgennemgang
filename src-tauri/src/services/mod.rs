@@ -2,6 +2,7 @@
 //! tested without starting Tauri.
 
 pub mod database_file;
+pub mod reviews;
 pub mod settings;
 pub mod students;
 #[cfg(test)]

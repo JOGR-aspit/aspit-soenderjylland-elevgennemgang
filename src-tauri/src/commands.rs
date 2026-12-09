@@ -6,8 +6,10 @@ use std::path::PathBuf;
 use chrono::NaiveDate;
 use tauri::State;
 
+use crate::domain::reviews::Entry;
 use crate::error::AppError;
 use crate::services::database_file::{self, DatabaseInfo, DatabaseStatus};
+use crate::services::reviews::{self, DateOutcome, Review, ReviewPage, StartOutcome};
 use crate::services::settings;
 use crate::services::students::{self, SaveOutcome, StudentInput, StudentList};
 use crate::state::AppState;
@@ -71,8 +73,37 @@ pub fn restore_student(state: State<'_, AppState>, id: i64) -> Result<StudentLis
     students::restore(&state, id, today())
 }
 
-/// Today on the computer's calendar. Semesters and the day a student became
-/// a former student follow the local date, not UTC.
+#[tauri::command(async)]
+pub fn review_page(state: State<'_, AppState>) -> Result<ReviewPage, AppError> {
+    reviews::page(&state, today())
+}
+
+#[tauri::command(async)]
+pub fn start_review(state: State<'_, AppState>, date: NaiveDate) -> Result<StartOutcome, AppError> {
+    reviews::start(&state, date, today())
+}
+
+#[tauri::command(async)]
+pub fn change_review_date(
+    state: State<'_, AppState>,
+    review_id: i64,
+    date: NaiveDate,
+) -> Result<DateOutcome, AppError> {
+    reviews::change_date(&state, review_id, date, today())
+}
+
+#[tauri::command(async)]
+pub fn save_entry(
+    state: State<'_, AppState>,
+    review_id: i64,
+    student_id: i64,
+    entry: Entry,
+) -> Result<Review, AppError> {
+    reviews::save_entry(&state, review_id, student_id, entry)
+}
+
+/// Today on the computer's calendar. Semesters, the day a student became a
+/// former student and the latest review date follow the local date, not UTC.
 fn today() -> NaiveDate {
     chrono::Local::now().date_naive()
 }

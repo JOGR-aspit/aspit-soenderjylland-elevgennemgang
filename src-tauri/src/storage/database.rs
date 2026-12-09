@@ -257,15 +257,46 @@ mod tests {
     }
 
     #[test]
-    fn a_file_from_milestone_1_gets_the_students_table() {
+    fn a_file_from_milestone_1_gets_every_table() {
         let (_dir, path) = temp_path("elevgennemgang.sqlite");
         // Milestone 1 shipped without migrations.
         drop(Database::open_with_migrations(&path, OpenMode::Create, &[]).unwrap());
 
         let database = Database::open(&path, OpenMode::Existing).unwrap();
 
-        assert_eq!(schema_version(database.connection()), 1);
+        assert_eq!(
+            schema_version(database.connection()),
+            latest_version(MIGRATIONS)
+        );
         assert!(table_exists(database.connection(), "students"));
+        assert!(table_exists(database.connection(), "reviews"));
+    }
+
+    #[test]
+    fn a_file_from_milestone_2_gets_the_review_tables_and_keeps_its_students() {
+        let (_dir, path) = temp_path("elevgennemgang.sqlite");
+        let database =
+            Database::open_with_migrations(&path, OpenMode::Create, &MIGRATIONS[..1]).unwrap();
+        database
+            .connection()
+            .execute(
+                "INSERT INTO students (name, start_month) VALUES ('Mads Hansen', '2025-08-01')",
+                [],
+            )
+            .unwrap();
+        drop(database);
+
+        let database = Database::open(&path, OpenMode::Existing).unwrap();
+
+        let conn = database.connection();
+        assert_eq!(schema_version(conn), 2);
+        for table in ["reviews", "review_participants", "entries", "action_points"] {
+            assert!(table_exists(conn, table), "{table} exists");
+        }
+        let students: i64 = conn
+            .query_row("SELECT count(*) FROM students", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(students, 1);
     }
 
     #[test]
