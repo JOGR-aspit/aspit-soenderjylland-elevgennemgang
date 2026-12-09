@@ -1,15 +1,16 @@
 import { Plus } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useCallback, useId, useState } from 'react';
 
+import { reviewPage } from '../../api';
 import { Button } from '../../components/Button';
 import { Notice } from '../../components/Notice';
+import { useLoaded } from '../../components/useLoaded';
 import type { Saver } from '../../components/useSaver';
 import type { ReviewMemory } from './reviewPlace';
 import styles from './ReviewScreen.module.css';
 import { ReviewView } from './ReviewView';
 import { NO_STUDENTS_TO_REVIEW } from './reviewText';
 import { StartReviewDialog } from './StartReviewDialog';
-import { useReviewPage } from './useReviewPage';
 
 const CANNOT_READ =
   'Elevgennemgang kan ikke læse gennemgangen fra filen. Filen er ikke ændret. Prøv igen, eller brug en anden fil.';
@@ -30,7 +31,11 @@ export function ReviewScreen({
   onLeave,
   onUseAnotherFile,
 }: ReviewScreenProps) {
-  const page = useReviewPage(saver.flush);
+  const { flush } = saver;
+  // Read after `flush`, so changes made just before the screen opened are
+  // in it.
+  const read = useCallback(() => flush().then(reviewPage), [flush]);
+  const page = useLoaded(read);
   /** The start dialog, and whether something typed was still unsaved when
    * it opened. */
   const [starting, setStarting] = useState<{ unsaved: boolean } | null>(null);
@@ -56,7 +61,7 @@ export function ReviewScreen({
     );
   }
 
-  const { latest, today, limits, canStart, earliestStartDate } = page.page;
+  const { latest, today, limits, canStart, earliestStartDate } = page.data;
   // What was typed in the current review is saved before a new review can
   // make it read-only.
   const openStart = () => {
@@ -110,7 +115,7 @@ export function ReviewScreen({
           replacesLatest={latest !== null}
           unsaved={starting.unsaved}
           save={saver.save}
-          onStarted={page.setPage}
+          onStarted={page.set}
           onClose={() => {
             setStarting(null);
           }}

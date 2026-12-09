@@ -1,11 +1,12 @@
 import { useRef } from 'react';
 
+import { listStudents } from '../../api';
 import { Button } from '../../components/Button';
 import { Notice } from '../../components/Notice';
+import { useLoaded } from '../../components/useLoaded';
 import type { Save } from '../../components/useSaver';
 import { StudentListView } from './StudentListView';
 import styles from './StudentsScreen.module.css';
-import { useStudentList } from './useStudentList';
 
 const CANNOT_READ =
   'Elevgennemgang kan ikke læse elevlisten fra filen. Filen er ikke ændret. Prøv igen, eller brug en anden fil.';
@@ -20,7 +21,7 @@ export function StudentsScreen({
   save,
   onUseAnotherFile,
 }: StudentsScreenProps) {
-  const students = useStudentList();
+  const students = useLoaded(listStudents);
   const headingRef = useRef<HTMLHeadingElement>(null);
   return (
     <div className={styles.screen}>
@@ -42,8 +43,8 @@ export function StudentsScreen({
       )}
       {students.state === 'loaded' && (
         <StudentListView
-          list={students.list}
-          onListChange={students.setList}
+          list={students.data}
+          onListChange={students.set}
           save={save}
           headingRef={headingRef}
         />
