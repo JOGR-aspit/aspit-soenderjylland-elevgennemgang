@@ -1,4 +1,3 @@
-import { CalendarDays } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import {
@@ -7,9 +6,7 @@ import {
   type LatestReview,
   type Review,
 } from '../../api';
-import { Button } from '../../components/Button';
 import type { Saver } from '../../components/useSaver';
-import { longDate } from '../../text/dates';
 import { semesterTitle } from '../../text/semesters';
 import { groupBySemester } from '../semesterGroups';
 import { draftFor, entryFrom, type Draft } from './drafts';
@@ -22,6 +19,7 @@ import {
   NOT_STARTED_ON_REVIEW_DATE,
   NO_STUDENTS_IN_REVIEW,
 } from './reviewText';
+import { ReviewToolbar } from './ReviewToolbar';
 import styles from './ReviewView.module.css';
 import { useReviewShortcuts } from './useReviewShortcuts';
 
@@ -34,6 +32,8 @@ interface ReviewViewProps {
   memory: ReviewMemory | null;
   /** Called when the user leaves the screen, with what to keep. */
   onLeave: (memory: ReviewMemory) => void;
+  /** A review started today would have students. */
+  canStart: boolean;
   onStartNew: () => void;
 }
 
@@ -48,6 +48,7 @@ export function ReviewView({
   saver,
   memory,
   onLeave,
+  canStart,
   onStartNew,
 }: ReviewViewProps) {
   const [review, setReview] = useState<Review>(latest.review);
@@ -129,21 +130,14 @@ export function ReviewView({
 
   return (
     <div className={styles.view}>
-      <div className={styles.toolbar}>
-        <h1 className={styles.title}>Gennemgang {longDate(review.heldOn)}</h1>
-        <Button
-          variant="quiet"
-          icon={<CalendarDays aria-hidden="true" />}
-          onClick={() => {
-            setChangingDate(true);
-          }}
-        >
-          Ret dato
-        </Button>
-        <Button className={styles.startNew} onClick={onStartNew}>
-          Start ny gennemgang
-        </Button>
-      </div>
+      <ReviewToolbar
+        heldOn={review.heldOn}
+        canStart={canStart}
+        onChangeDate={() => {
+          setChangingDate(true);
+        }}
+        onStartNew={onStartNew}
+      />
       <ReviewStudentList
         review={review}
         groups={groups}

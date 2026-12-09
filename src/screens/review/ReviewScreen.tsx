@@ -7,6 +7,7 @@ import type { Saver } from '../../components/useSaver';
 import type { ReviewMemory } from './reviewPlace';
 import styles from './ReviewScreen.module.css';
 import { ReviewView } from './ReviewView';
+import { NO_STUDENTS_TO_REVIEW } from './reviewText';
 import { StartReviewDialog } from './StartReviewDialog';
 import { useReviewPage } from './useReviewPage';
 
@@ -30,7 +31,9 @@ export function ReviewScreen({
   onUseAnotherFile,
 }: ReviewScreenProps) {
   const page = useReviewPage(saver.flush);
-  const [starting, setStarting] = useState(false);
+  /** The start dialog, and whether something typed was still unsaved when
+   * it opened. */
+  const [starting, setStarting] = useState<{ unsaved: boolean } | null>(null);
   const noStudentsId = useId();
 
   if (page.state === 'loading') return null;
@@ -54,8 +57,12 @@ export function ReviewScreen({
   }
 
   const { latest, today, limits, canStart, earliestStartDate } = page.page;
+  // What was typed in the current review is saved before a new review can
+  // make it read-only.
   const openStart = () => {
-    setStarting(true);
+    void saver.flush().then((saved) => {
+      setStarting({ unsaved: !saved });
+    });
   };
   return (
     <>
@@ -68,6 +75,7 @@ export function ReviewScreen({
           saver={saver}
           memory={memory}
           onLeave={onLeave}
+          canStart={canStart}
           onStartNew={openStart}
         />
       ) : (
@@ -89,7 +97,7 @@ export function ReviewScreen({
             </Button>
             {!canStart && (
               <p id={noStudentsId} className={styles.emptyHint}>
-                Der er ingen elever at gennemgå. Tilføj elever under Elever.
+                {NO_STUDENTS_TO_REVIEW}
               </p>
             )}
           </div>
@@ -100,10 +108,11 @@ export function ReviewScreen({
           today={today}
           earliest={earliestStartDate}
           replacesLatest={latest !== null}
+          unsaved={starting.unsaved}
           save={saver.save}
           onStarted={page.setPage}
           onClose={() => {
-            setStarting(false);
+            setStarting(null);
           }}
         />
       )}

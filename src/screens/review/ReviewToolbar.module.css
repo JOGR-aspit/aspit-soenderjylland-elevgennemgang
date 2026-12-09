@@ -1,0 +1,24 @@
+/* Spans both columns of the review view's grid. */
+.toolbar {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--stack-md);
+}
+
+.title {
+  font: var(--headline-md);
+}
+
+.startNew {
+  display: flex;
+  align-items: center;
+  gap: var(--stack-md);
+  margin-left: auto;
+}
+
+.noStudents {
+  font: var(--body-sm);
+  color: var(--on-surface-variant);
+}

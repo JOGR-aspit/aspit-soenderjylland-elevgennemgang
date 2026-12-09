@@ -268,6 +268,53 @@ describe('starting a review', () => {
   });
 });
 
+describe('starting a new review while one is open', () => {
+  it('saves what was typed in the open review first', async () => {
+    const user = await showReview(pageWith(reviewOf([mads])));
+
+    await user.type(summary(), 'Trives.');
+    await user.click(
+      screen.getByRole('button', { name: 'Start ny gennemgang' }),
+    );
+
+    await screen.findByRole('dialog', { name: 'Start ny gennemgang' });
+    expect(savedFor(1)).toEqual([
+      { colour: null, summary: 'Trives.', actionPoints: [] },
+    ]);
+  });
+
+  it('does not start while something typed is not saved', async () => {
+    const user = await showReview(pageWith(reviewOf([mads])));
+    vi.mocked(api.saveEntry).mockRejectedValue(new api.ApiError('cannotWrite'));
+
+    await user.type(summary(), 'Trives.');
+    await user.click(
+      screen.getByRole('button', { name: 'Start ny gennemgang' }),
+    );
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Start ny gennemgang',
+    });
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'Noget af det, du har skrevet, er ikke gemt endnu.',
+    );
+    expect(
+      within(dialog).getByRole('button', { name: 'Start gennemgangen' }),
+    ).toBeDisabled();
+    expect(api.startReview).not.toHaveBeenCalled();
+  });
+
+  it('cannot start when no student can take part', async () => {
+    await showReview(pageWith(reviewOf([mads]), {}, false));
+
+    const start = screen.getByRole('button', { name: 'Start ny gennemgang' });
+    expect(start).toBeDisabled();
+    expect(start).toHaveAccessibleDescription(
+      'Der er ingen elever at gennemgå. Tilføj elever under Elever.',
+    );
+  });
+});
+
 describe('the review screen', () => {
   it('groups the students by semester on the review date and opens the first without a colour', async () => {
     const later = participant(5, 'Ny Elev', null);
