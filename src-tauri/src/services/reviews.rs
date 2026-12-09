@@ -6,11 +6,13 @@ use std::collections::HashMap;
 use chrono::NaiveDate;
 use serde::Serialize;
 
+use crate::domain::history;
 use crate::domain::reviews::{
     self, Colour, DateProblem, Entry, MAX_ACTION_POINT_CHARS, MAX_SUMMARY_CHARS, Progress,
 };
 use crate::domain::semester::semester_on;
 use crate::error::AppError;
+use crate::services::strips::{Colours, Strip};
 use crate::state::AppState;
 use crate::storage::database::Database;
 use crate::storage::reviews::ReviewRecord;
@@ -60,6 +62,9 @@ pub struct StudentEntries {
     /// This review's entry, if one has been made.
     pub entry: Option<Entry>,
     pub previous: Option<PreviousEntry>,
+    /// The student's colours in the most recent reviews before this one;
+    /// the interface adds this review's colour as it is typed.
+    pub strip: Strip,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -280,6 +285,11 @@ fn latest_review_in(
             (record.student_id, previous)
         })
         .collect();
+    let colours = Colours::read(database)?;
+    // The latest review is the last of the most recent.
+    let earlier = history::most_recent(&colours.reviews)
+        .split_last()
+        .map_or(&[][..], |(_, earlier)| earlier);
     let entries = review
         .students
         .iter()
@@ -287,6 +297,7 @@ fn latest_review_in(
             student_id: student.id,
             entry: entries.remove(&student.id),
             previous: previous.remove(&student.id),
+            strip: colours.strip(student.id, earlier),
         })
         .collect();
     Ok(LatestReview { review, entries })
@@ -327,6 +338,7 @@ mod tests {
     use super::*;
     use crate::domain::semester::test_terms::{august, january};
     use crate::services::database_file;
+    use crate::services::strips::Swatch;
     use crate::services::students::{self, StudentInput};
     use crate::services::test_support::{
         self, App, FailingWrites, TODAY, app_with_new_file, date, entry,
@@ -627,6 +639,39 @@ mod tests {
     }
 
     #[test]
+    fn each_student_has_their_colours_in_the_recent_reviews_before_this_one() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        let held_on: Vec<_> = (1..=6).map(|month| date(2026, month, 10)).collect();
+        for (id, &day) in (1..).zip(&held_on) {
+            app.start(day);
+            app.save(id, 1, entry(Some(Colour::Green), "", &[]));
+        }
+        app.add_student("Åse Bøgh", august(2026));
+
+        let page = app.start(TODAY);
+
+        let strips: HashMap<_, _> = page
+            .latest
+            .unwrap()
+            .entries
+            .into_iter()
+            .map(|entries| (entries.student_id, entries.strip))
+            .collect();
+        let earlier: Vec<_> = held_on[1..]
+            .iter()
+            .map(|&held_on| {
+                Some(Swatch {
+                    held_on,
+                    colour: Some(Colour::Green),
+                })
+            })
+            .collect();
+        assert_eq!(strips[&1], earlier, "the five before this one");
+        assert_eq!(strips[&2], [None; 5], "joined with this review");
+    }
+
+    #[test]
     fn of_two_reviews_on_one_date_the_one_started_last_is_the_more_recent() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
@@ -818,6 +863,7 @@ mod tests {
                                 "summary": "August.",
                                 "actionPoints": ["Følg op"],
                             },
+                            "strip": [{ "heldOn": "2026-08-12", "colour": "red" }],
                         }],
                     },
                     "earliestStartDate": "2026-12-09",
