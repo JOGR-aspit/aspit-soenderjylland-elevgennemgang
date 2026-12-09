@@ -4,7 +4,6 @@ import { actionPointList } from '../../api';
 import { EmptyState } from '../../components/EmptyState';
 import { ReadProblem } from '../../components/ReadProblem';
 import { useLoaded } from '../../components/useLoaded';
-import type { StudentInReview } from '../review/reviewPlace';
 import { ActionPointGroups } from './ActionPointGroups';
 import styles from './ActionPointsScreen.module.css';
 import { countText, TITLE, titleText } from './actionPointText';
@@ -16,7 +15,7 @@ interface ActionPointsScreenProps {
   flush: () => Promise<boolean>;
   /** Opens the review screen at a student, to correct their action
    * points. */
-  onOpenStudent: (chosen: StudentInReview) => void;
+  onOpenStudent: (reviewId: number, studentId: number) => void;
   onUseAnotherFile: () => void;
 }
 
@@ -71,7 +70,7 @@ export function ActionPointsScreen({
         <ActionPointGroups
           list={list}
           onOpenStudent={(studentId) => {
-            onOpenStudent({ reviewId: list.reviewId, studentId });
+            onOpenStudent(list.reviewId, studentId);
           }}
         />
       ) : (
