@@ -44,7 +44,11 @@ pub struct StudentInput {
 
 /// The result of saving the form. Only `Saved` changed the file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "outcome", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "outcome",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum SaveOutcome {
     Saved {
         list: StudentList,
@@ -357,6 +361,47 @@ mod tests {
         assert_eq!(list.current[0].name, "Mads Hansen-Bø");
         assert_eq!(list.current[0].start, january(2026));
         assert_eq!(list.current[0].semester, Some(2));
+    }
+
+    #[test]
+    fn a_change_to_a_later_term_makes_the_student_start_later() {
+        let app = app_with_new_file();
+        app.add("Mads Hansen", august(2025));
+
+        let list = saved_list(
+            update(
+                &app.state,
+                1,
+                &input("Mads Hansen", january(2027)),
+                false,
+                TODAY,
+            )
+            .unwrap(),
+        );
+
+        assert_eq!(list.current[0].semester, None);
+        assert!(list.current[0].current);
+    }
+
+    #[test]
+    fn saved_students_are_kept_when_the_app_closes() {
+        let app = app_with_new_file();
+        app.add("Mads Hansen", august(2025));
+        app.add("Peter Jensen", january(2026));
+        let App { dir, state } = app;
+        // The app closes without saving anything else.
+        drop(state);
+
+        let reopened = AppState::load(&dir.path().join("config"));
+
+        assert!(matches!(
+            database_file::open_remembered(&reopened),
+            database_file::DatabaseStatus::Open(_)
+        ));
+        assert_eq!(
+            App::names(&list(&reopened, TODAY).unwrap().current),
+            ["Mads Hansen", "Peter Jensen"]
+        );
     }
 
     #[test]
