@@ -1,0 +1,14 @@
+.mark {
+  display: inline-flex;
+  height: 48px;
+}
+
+.mark img {
+  height: 100%;
+  width: auto;
+}
+
+:global(:root[data-theme='light']) .forDark,
+:global(:root[data-theme='dark']) .forLight {
+  display: none;
+}

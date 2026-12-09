@@ -12,3 +12,9 @@
 
 # Claude Code project folder (settings, rules, worktrees): kept local, not tracked
 .claude/
+
+# Interface dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo

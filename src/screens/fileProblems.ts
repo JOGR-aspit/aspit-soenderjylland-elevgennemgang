@@ -1,0 +1,54 @@
+import type { ErrorKind } from '../api';
+
+/** What the user can do about a file problem. */
+export type ProblemAction = 'retry' | 'findFile' | 'chooseAgain';
+
+interface ProblemText {
+  /** What happened, whether the data is safe, and what to do (DESIGN.md). */
+  message: string;
+  /** The first action is the main one. */
+  actions: readonly { action: ProblemAction; label: string }[];
+}
+
+const RETRY = { action: 'retry', label: 'Prøv igen' } as const;
+const CHOOSE_AGAIN = {
+  action: 'chooseAgain',
+  label: 'Vælg en anden fil',
+} as const;
+
+export const FILE_PROBLEMS: Record<ErrorKind, ProblemText> = {
+  notFound: {
+    message:
+      'Elevgennemgang kan ikke finde filen med jeres elever og gennemgange. Den kan være flyttet, omdøbt eller ligge på et USB-stik, der ikke er sat i.',
+    actions: [RETRY, { action: 'findFile', label: 'Find filen' }],
+  },
+  notElevgennemgang: {
+    message: 'Den valgte fil er ikke fra Elevgennemgang. Filen er ikke ændret.',
+    actions: [CHOOSE_AGAIN],
+  },
+  newerVersion: {
+    message:
+      'Filen er lavet med en nyere udgave af Elevgennemgang. Installer den nyeste udgave for at åbne den. Filen er ikke ændret.',
+    actions: [CHOOSE_AGAIN],
+  },
+  migrationFailed: {
+    message:
+      'Filen kunne ikke gøres klar til denne udgave af Elevgennemgang. Jeres elever og gennemgange er ikke ændret.',
+    actions: [RETRY, CHOOSE_AGAIN],
+  },
+  cannotWrite: {
+    message:
+      'Elevgennemgang kan ikke gemme i filen. Måske er filen skrivebeskyttet, eller mappen er låst. Intet er ændret.',
+    actions: [{ action: 'chooseAgain', label: 'Brug en anden fil' }],
+  },
+  cannotOpen: {
+    message:
+      'Elevgennemgang kan ikke åbne filen. Filen er ikke ændret. Prøv igen, eller vælg en anden fil.',
+    actions: [RETRY, CHOOSE_AGAIN],
+  },
+  unexpected: {
+    message:
+      'Der skete en uventet fejl. Filen er ikke ændret. Prøv igen, eller vælg en anden fil.',
+    actions: [RETRY, CHOOSE_AGAIN],
+  },
+};

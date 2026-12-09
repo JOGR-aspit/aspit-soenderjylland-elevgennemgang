@@ -1,0 +1,32 @@
+.panel {
+  /* Below the button, right edges aligned; the button is the implicit anchor. */
+  position-area: block-end span-inline-start;
+  position-try-fallbacks: flip-block;
+  inset: auto;
+  margin: var(--stack-sm) 0 0;
+  min-width: 320px;
+  max-width: 560px;
+  padding: var(--stack-lg);
+  border: 1px solid var(--outline);
+  border-radius: var(--rounded);
+  background: var(--surface);
+  color: var(--on-surface);
+}
+
+.panel:popover-open {
+  display: grid;
+  justify-items: start;
+  gap: var(--stack-sm);
+}
+
+.label {
+  font: var(--label-md);
+  color: var(--on-surface-variant);
+}
+
+.fileName {
+  max-width: 100%;
+  margin-bottom: var(--stack-sm);
+  font: var(--body-md);
+  overflow-wrap: anywhere;
+}
