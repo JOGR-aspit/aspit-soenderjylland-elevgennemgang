@@ -8,7 +8,7 @@ import {
   type DatabaseStatus,
   type Theme,
 } from './api';
-import { FileScreen, type FileProblem } from './screens/FileScreen';
+import { FileScreen, type FileProblem } from './screens/file/FileScreen';
 import { MainShell } from './screens/MainShell';
 
 type View =

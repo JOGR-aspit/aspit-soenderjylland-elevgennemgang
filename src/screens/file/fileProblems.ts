@@ -1,4 +1,4 @@
-import type { ErrorKind } from '../api';
+import type { ErrorKind } from '../../api';
 
 /** What the user can do about a file problem. */
 export type ProblemAction = 'retry' | 'findFile' | 'chooseAgain';

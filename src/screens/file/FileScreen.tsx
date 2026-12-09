@@ -9,10 +9,10 @@ import {
   pickNewDatabasePath,
   type DatabaseInfo,
   type ErrorKind,
-} from '../api';
-import { AspitMark } from '../components/AspitMark';
-import { Button } from '../components/Button';
-import { useFocusOnChange } from '../components/useFocusOnChange';
+} from '../../api';
+import { AspitMark } from '../../components/AspitMark';
+import { Button } from '../../components/Button';
+import { useFocusOnChange } from '../../components/useFocusOnChange';
 import styles from './FileScreen.module.css';
 import { FILE_PROBLEMS, type ProblemAction } from './fileProblems';
 
