@@ -41,6 +41,12 @@ button {
   outline-offset: var(--focus-ring-offset);
 }
 
+/* Headings take focus only to place the keyboard at the start of a new
+   screen (useFocusOnChange); they are not controls, so no ring. */
+[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
