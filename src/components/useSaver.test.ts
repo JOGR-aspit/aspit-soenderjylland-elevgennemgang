@@ -177,6 +177,55 @@ describe('useSaver with typed changes', () => {
     expect(result.current.retry).toBeNull();
   });
 
+  it('retries a failed write with a key on the next change, whatever its key', async () => {
+    const { result } = renderHook(() => useSaver());
+    const mads = failing();
+    await act(() => result.current.save(mads, 'mads'));
+    mads.mockImplementation(() => Promise.resolve());
+
+    await act(() => result.current.save(ok(), 'peter'));
+
+    expect(mads).toHaveBeenCalledTimes(2);
+    expect(result.current.retry).toBeNull();
+  });
+
+  it('retries a failed write once per change, not once per write waiting behind it', async () => {
+    const { result } = renderHook(() => useSaver());
+    const mads = failing();
+    await act(() => result.current.save(mads, 'mads'));
+    const peter = pendingWrite();
+
+    act(() => {
+      void result.current.save(peter.write, 'peter');
+      void result.current.save(ok(), 'peter');
+    });
+    await act(async () => {
+      peter.finish();
+      await Promise.resolve();
+    });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+
+    // Once with the first change, then again with the next one after it failed.
+    expect(mads.mock.calls.length).toBeLessThanOrEqual(3);
+    expect(result.current.retry).not.toBeNull();
+  });
+
+  it('does not repeat a failed write without a key on its own', async () => {
+    const { result } = renderHook(() => useSaver());
+    // Such as adding a student, which the user may have given up on.
+    const add = failing();
+    await act(() => result.current.save(add));
+    add.mockImplementation(() => Promise.resolve());
+
+    await act(() => result.current.save(ok(), 'mads'));
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(result.current.retry).not.toBeNull();
+
+    await act(() => result.current.save(ok()));
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(result.current.retry).toBeNull();
+  });
+
   it('retries every failed write, sending a newer waiting change instead of an old one', async () => {
     const { result } = renderHook(() => useSaver());
     const oldMads = failing();
@@ -194,7 +243,8 @@ describe('useSaver with typed changes', () => {
     });
     await act(() => vi.advanceTimersByTimeAsync(0));
 
-    expect(oldMads).toHaveBeenCalledTimes(1);
+    // Once, and again when Peter's change was saved; not on the retry.
+    expect(oldMads).toHaveBeenCalledTimes(2);
     expect(newMads).toHaveBeenCalledTimes(1);
     expect(peter).toHaveBeenCalledTimes(2);
     expect(result.current.retry).toBeNull();

@@ -606,7 +606,7 @@ describe('saving', () => {
 });
 
 describe('a save that fails', () => {
-  it('keeps the typed text and shows Ikke gemt until the entry is saved', async () => {
+  it('keeps the typed text, shows Ikke gemt, and retries on the next change', async () => {
     const user = await showReview(pageWith(reviewOf([mads, zenia])));
     const answer = vi.mocked(api.saveEntry).getMockImplementation();
     vi.mocked(api.saveEntry).mockRejectedValue(new api.ApiError('cannotWrite'));
@@ -618,16 +618,14 @@ describe('a save that fails', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Elevgennemgang kan ikke gemme i filen.',
     );
+    await user.keyboard(alt('{ArrowUp}'));
+    expect(summary()).toHaveValue('Trives.');
 
-    // Saving the next student does not count as saving Mads.
+    // The file can be written again: the next change, here for another
+    // student, also sends Mads's entry.
     if (answer) vi.mocked(api.saveEntry).mockImplementation(answer);
+    await user.keyboard(alt('{ArrowDown}'));
     await user.keyboard(alt('1'));
-    await waitFor(() => {
-      expect(savedFor(4)).toHaveLength(1);
-    });
-    expect(screen.getByText('Ikke gemt')).toBeVisible();
-
-    await user.click(screen.getByRole('button', { name: 'Prøv igen' }));
 
     await waitFor(() => {
       expect(screen.queryByText('Ikke gemt')).toBeNull();
@@ -637,8 +635,23 @@ describe('a save that fails', () => {
       summary: 'Trives.',
       actionPoints: [],
     });
-    await user.keyboard(alt('{ArrowUp}'));
-    expect(summary()).toHaveValue('Trives.');
+    expect(savedFor(4).at(-1)?.colour).toBe('green');
+  });
+
+  it('tries again from the banner', async () => {
+    const user = await showReview(pageWith(reviewOf([mads])));
+    const answer = vi.mocked(api.saveEntry).getMockImplementation();
+    vi.mocked(api.saveEntry).mockRejectedValue(new api.ApiError('cannotWrite'));
+    await user.keyboard(alt('2'));
+    expect(await screen.findByText('Ikke gemt')).toBeVisible();
+
+    if (answer) vi.mocked(api.saveEntry).mockImplementation(answer);
+    await user.click(screen.getByRole('button', { name: 'Prøv igen' }));
+
+    await waitFor(() => {
+      expect(screen.queryByText('Ikke gemt')).toBeNull();
+    });
+    expect(savedFor(1).at(-1)?.colour).toBe('yellow');
   });
 });
 

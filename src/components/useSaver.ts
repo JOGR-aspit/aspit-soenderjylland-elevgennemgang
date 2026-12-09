@@ -25,7 +25,8 @@ export interface Saver {
   flush: () => Promise<boolean>;
   /** A write is waiting to be sent or running. */
   saving: boolean;
-  /** Runs every failed write again; null when nothing is unsaved. */
+  /** Runs every failed write again, also those without a key; null when
+   * nothing is unsaved. */
   retry: (() => void) | null;
 }
 
@@ -39,7 +40,8 @@ interface Waiting {
 /** Tracks the writes in the main window for the save status and the error
  * banner (DESIGN.md Save Status). A failure stays until a write with the
  * same key succeeds, so a failed save of one student's entry is not
- * forgotten when the next student's entry is saved.
+ * forgotten when the next student's entry is saved; the next change sends
+ * it again (features/review.md Saving).
  *
  * Writes run one at a time, in the order they were made. Each write answers
  * with what the screen shows next, so answers that arrived out of order
@@ -49,9 +51,9 @@ export function useSaver(): Saver {
   const [waitingCount, setWaitingCount] = useState(0);
   const [failed, setFailed] = useState<ReadonlyMap<string, Write>>(new Map());
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const runningNow = useRef(0);
   const failedNow = useRef<ReadonlyMap<string, Write>>(new Map());
   const waiting = useRef(new Map<string, Waiting>());
+  const retrying = useRef(new Set<string>());
 
   const markFailed = useCallback((key: string, write: Write | null) => {
     const next = new Map(failedNow.current);
@@ -69,10 +71,9 @@ export function useSaver(): Saver {
     setWaitingCount(waiting.current.size);
   }, []);
 
-  const save = useCallback<Save>(
-    (write, key = NO_KEY) => {
-      stopWaiting(key);
-      runningNow.current += 1;
+  /** Puts a write in the queue. */
+  const run = useCallback(
+    (write: Write, key: string) => {
       setRunning((count) => count + 1);
       const done = queue.current.then(async () => {
         try {
@@ -83,14 +84,41 @@ export function useSaver(): Saver {
           markFailed(key, write);
           return false;
         } finally {
-          runningNow.current -= 1;
+          retrying.current.delete(key);
           setRunning((count) => count - 1);
         }
       });
       queue.current = done;
       return done;
     },
-    [markFailed, stopWaiting],
+    [markFailed],
+  );
+
+  /** Runs failed writes again, each once until it has run, sending a newer
+   * waiting change for the same key instead of the failed one. */
+  const runFailed = useCallback(
+    (which: (key: string) => boolean) => {
+      for (const [key, write] of failedNow.current) {
+        if (!which(key) || retrying.current.has(key)) continue;
+        retrying.current.add(key);
+        const newer = waiting.current.get(key)?.write;
+        stopWaiting(key);
+        void run(newer ?? write, key);
+      }
+    },
+    [run, stopWaiting],
+  );
+
+  const save = useCallback<Save>(
+    (write, key = NO_KEY) => {
+      stopWaiting(key);
+      // The next change retries a failed write that has a key: it carries
+      // a whole entry, so sending it again is safe. A write without a key,
+      // such as adding a student, is repeated only when the user asks.
+      runFailed((failedKey) => failedKey !== key && failedKey !== NO_KEY);
+      return run(write, key);
+    },
+    [run, runFailed, stopWaiting],
   );
 
   const saveSoon = useCallback(
@@ -133,14 +161,11 @@ export function useSaver(): Saver {
     saveSoon,
     flush,
     saving: running > 0 || waitingCount > 0,
+    // A second press while a retry runs does not save the same thing twice.
     retry:
       failed.size > 0
         ? () => {
-            // A second press while the retry runs would save the same thing twice.
-            if (runningNow.current > 0) return;
-            for (const [key, write] of failedNow.current) {
-              void save(waiting.current.get(key)?.write ?? write, key);
-            }
+            runFailed(() => true);
           }
         : null,
   };
