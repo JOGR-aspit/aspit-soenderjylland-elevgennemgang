@@ -3,6 +3,7 @@ import { useCallback, useId, useState } from 'react';
 
 import { reviewPage } from '../../api';
 import { Button } from '../../components/Button';
+import { EmptyNote, EmptyState } from '../../components/EmptyState';
 import { ReadProblem } from '../../components/ReadProblem';
 import { useLoaded } from '../../components/useLoaded';
 import type { Saver } from '../../components/useSaver';
@@ -80,11 +81,10 @@ export function ReviewScreen({
       ) : (
         <div className={styles.screen}>
           <h1 className={styles.title}>Gennemgang</h1>
-          <div className={styles.empty}>
-            <h2 className={styles.emptyTitle}>Ingen gennemgange endnu</h2>
-            <p className={styles.emptyHint}>
-              Vælg Start ny gennemgang, når I er klar til at gennemgå eleverne.
-            </p>
+          <EmptyState
+            title="Ingen gennemgange endnu"
+            hint="Vælg Start ny gennemgang, når I er klar til at gennemgå eleverne."
+          >
             <Button
               variant="primary"
               icon={<Plus aria-hidden="true" />}
@@ -95,11 +95,9 @@ export function ReviewScreen({
               Start ny gennemgang
             </Button>
             {!canStart && (
-              <p id={noStudentsId} className={styles.emptyHint}>
-                {NO_STUDENTS_TO_REVIEW}
-              </p>
+              <EmptyNote id={noStudentsId}>{NO_STUDENTS_TO_REVIEW}</EmptyNote>
             )}
-          </div>
+          </EmptyState>
         </div>
       )}
       {starting && (
