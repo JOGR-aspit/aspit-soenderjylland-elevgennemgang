@@ -24,8 +24,12 @@ pub enum AppError {
     CannotOpen,
     #[error("no file is open")]
     NoFileOpen,
-    #[error("the student does not exist")]
+    #[error("the student does not exist or does not take part in the review")]
     StudentNotFound,
+    #[error("the review does not exist or a newer review has started")]
+    ReviewClosed,
+    #[error("the entry is longer than the limits allow")]
+    InvalidEntry,
 }
 
 #[cfg(test)]

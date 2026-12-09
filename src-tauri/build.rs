@@ -11,6 +11,10 @@ const COMMANDS: &[&str] = &[
     "update_student",
     "archive_student",
     "restore_student",
+    "review_page",
+    "start_review",
+    "change_review_date",
+    "save_entry",
 ];
 
 fn main() {

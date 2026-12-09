@@ -3,6 +3,7 @@
 pub mod config;
 pub mod database;
 pub mod migrations;
+pub mod reviews;
 mod sqlite_errors;
 pub mod students;
 

@@ -13,6 +13,10 @@
     "allow-update-student",
     "allow-archive-student",
     "allow-restore-student",
+    "allow-review-page",
+    "allow-start-review",
+    "allow-change-review-date",
+    "allow-save-entry",
     "dialog:allow-open",
     "dialog:allow-save"
   ]
