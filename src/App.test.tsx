@@ -284,7 +284,7 @@ describe('using another file', () => {
     expect(screen.getByText('elevgennemgang.sqlite')).toBeInTheDocument();
   });
 
-  it('moves keyboard focus to the heading of each new screen', async () => {
+  it('moves keyboard focus to the file screen, just before its choices', async () => {
     const user = startApp({ status: 'open', ...current });
 
     await openSettings(user);
@@ -293,9 +293,9 @@ describe('using another file', () => {
       screen.getByRole('heading', { name: 'Elevgennemgang' }),
     ).toHaveFocus();
 
-    await user.click(screen.getByRole('button', { name: 'Annuller' }));
+    await user.tab();
     expect(
-      screen.getByRole('heading', { name: 'Filen er åben' }),
+      screen.getByRole('button', { name: 'Opret en ny fil' }),
     ).toHaveFocus();
   });
 });
