@@ -1,7 +1,6 @@
 import { useId } from 'react';
 
 import type { Colour, EntryLimits } from '../../api';
-import { useFocusOnChange } from '../../components/useFocusOnChange';
 import { ActionPointList } from './ActionPointList';
 import { ColourPicker } from './ColourPicker';
 import type { Draft } from './drafts';
@@ -9,7 +8,6 @@ import styles from './EntryEditor.module.css';
 import { limitText } from './reviewText';
 
 interface EntryEditorProps {
-  studentId: number;
   draft: Draft;
   limits: EntryLimits;
   /** `now` asks for the change to be saved at once instead of within the
@@ -18,16 +16,11 @@ interface EntryEditorProps {
 }
 
 /** The new entry: colour, summary and action points (DESIGN.md Entry
- * Editor). The summary has the cursor whenever another student opens. */
-export function EntryEditor({
-  studentId,
-  draft,
-  limits,
-  onChange,
-}: EntryEditorProps) {
+ * Editor). The editor is made anew for each student, and the summary gets
+ * the cursor as it opens. */
+export function EntryEditor({ draft, limits, onChange }: EntryEditorProps) {
   const summaryId = useId();
   const limitId = useId();
-  const summaryRef = useFocusOnChange<HTMLTextAreaElement>(studentId);
   const summaryFull = draft.summary.length >= limits.summaryMaxChars;
 
   return (
@@ -50,8 +43,8 @@ export function EntryEditor({
           )}
         </div>
         <textarea
-          ref={summaryRef}
           id={summaryId}
+          autoFocus
           rows={6}
           maxLength={limits.summaryMaxChars}
           aria-describedby={summaryFull ? limitId : undefined}

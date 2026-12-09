@@ -64,7 +64,6 @@ export function CurrentStudent({
               student, such as the undo history, can reach another. */}
           <EntryEditor
             key={student.id}
-            studentId={student.id}
             draft={draft}
             limits={limits}
             onChange={onChange}
