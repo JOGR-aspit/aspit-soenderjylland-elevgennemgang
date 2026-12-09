@@ -34,6 +34,8 @@
   background: var(--status-red);
 }
 
+/* on-surface-variant rather than outline: outline reaches only 2.4:1 on
+   the current row in the dark theme, and a ring must reach 3:1. */
 .empty {
-  border-color: var(--outline);
+  border-color: var(--on-surface-variant);
 }
