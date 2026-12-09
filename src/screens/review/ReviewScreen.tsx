@@ -4,7 +4,7 @@ import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Notice } from '../../components/Notice';
 import type { Saver } from '../../components/useSaver';
-import type { ReviewPlace } from './reviewPlace';
+import type { ReviewMemory } from './reviewPlace';
 import styles from './ReviewScreen.module.css';
 import { ReviewView } from './ReviewView';
 import { StartReviewDialog } from './StartReviewDialog';
@@ -15,9 +15,9 @@ const CANNOT_READ =
 
 interface ReviewScreenProps {
   saver: Pick<Saver, 'save' | 'saveSoon' | 'flush'>;
-  /** The student who was open when the user last left the screen. */
-  place: ReviewPlace | null;
-  onPlaceChange: (place: ReviewPlace) => void;
+  /** What the screen kept when the user last left it. */
+  memory: ReviewMemory | null;
+  onLeave: (memory: ReviewMemory) => void;
   onUseAnotherFile: () => void;
 }
 
@@ -25,8 +25,8 @@ interface ReviewScreenProps {
  * latest review, ready to continue, or the way to start the first one. */
 export function ReviewScreen({
   saver,
-  place,
-  onPlaceChange,
+  memory,
+  onLeave,
   onUseAnotherFile,
 }: ReviewScreenProps) {
   const page = useReviewPage(saver.flush);
@@ -66,8 +66,8 @@ export function ReviewScreen({
           today={today}
           limits={limits}
           saver={saver}
-          place={place}
-          onPlaceChange={onPlaceChange}
+          memory={memory}
+          onLeave={onLeave}
           onStartNew={openStart}
         />
       ) : (

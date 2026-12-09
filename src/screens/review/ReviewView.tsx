@@ -1,5 +1,5 @@
 import { CalendarDays } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import {
   saveEntry,
@@ -16,7 +16,7 @@ import { draftFor, entryFrom, type Draft } from './drafts';
 import { EntryEditor } from './EntryEditor';
 import { PreviousEntryPanel } from './PreviousEntryPanel';
 import { ReviewDateDialog } from './ReviewDateDialog';
-import { studentToOpen, type ReviewPlace } from './reviewPlace';
+import { studentToOpen, type ReviewMemory } from './reviewPlace';
 import { ReviewStudentList } from './ReviewStudentList';
 import {
   NOT_STARTED_ON_REVIEW_DATE,
@@ -30,8 +30,10 @@ interface ReviewViewProps {
   today: string;
   limits: EntryLimits;
   saver: Pick<Saver, 'save' | 'saveSoon' | 'flush'>;
-  place: ReviewPlace | null;
-  onPlaceChange: (place: ReviewPlace) => void;
+  /** What the screen kept when the user last left it. */
+  memory: ReviewMemory | null;
+  /** Called when the user leaves the screen, with what to keep. */
+  onLeave: (memory: ReviewMemory) => void;
   onStartNew: () => void;
 }
 
@@ -44,15 +46,23 @@ export function ReviewView({
   today,
   limits,
   saver,
-  place,
-  onPlaceChange,
+  memory,
+  onLeave,
   onStartNew,
 }: ReviewViewProps) {
   const [review, setReview] = useState<Review>(latest.review);
+  const [remembered] = useState(() =>
+    memory?.reviewId === latest.review.id ? memory : null,
+  );
+  // What was typed comes before the core's copy, which lacks any change
+  // that could not be saved.
   const [drafts, setDrafts] = useState(
     () =>
       new Map(
-        latest.entries.map((each) => [each.studentId, draftFor(each.entry)]),
+        latest.entries.map((each) => [
+          each.studentId,
+          remembered?.drafts.get(each.studentId) ?? draftFor(each.entry),
+        ]),
       ),
   );
   const [previous] = useState(
@@ -62,7 +72,7 @@ export function ReviewView({
   const groups = groupBySemester(review.students, NOT_STARTED_ON_REVIEW_DATE);
   const ordered = groups.flatMap((group) => group.students);
   const [currentId, setCurrentId] = useState(
-    () => studentToOpen(ordered, review.id, place)?.id,
+    () => studentToOpen(ordered, review.id, remembered)?.id,
   );
   const [changingDate, setChangingDate] = useState(false);
   const nameId = useId();
@@ -71,11 +81,19 @@ export function ReviewView({
   const current = ordered[index];
   const draft = current ? (drafts.get(current.id) ?? draftFor(null)) : null;
 
+  const kept = useRef<ReviewMemory | null>(null);
   useEffect(() => {
-    if (currentId !== undefined) {
-      onPlaceChange({ reviewId: review.id, studentId: currentId, index });
-    }
-  }, [onPlaceChange, review.id, currentId, index]);
+    kept.current =
+      currentId === undefined
+        ? null
+        : { reviewId: review.id, studentId: currentId, index, drafts };
+  }, [review.id, currentId, index, drafts]);
+  useEffect(
+    () => () => {
+      if (kept.current) onLeave(kept.current);
+    },
+    [onLeave],
+  );
 
   function open(studentId: number | undefined) {
     if (studentId === undefined || studentId === currentId) return;
