@@ -1,0 +1,51 @@
+.header {
+  display: grid;
+  justify-items: start;
+  gap: var(--stack-sm);
+}
+
+.name {
+  font: var(--headline-lg);
+  overflow-wrap: anywhere;
+}
+
+.details {
+  font: var(--body-lg);
+  color: var(--on-surface-variant);
+}
+
+/* A readable measure for the summaries on a wide projector. */
+.entries {
+  display: grid;
+  gap: var(--stack-md);
+  align-self: stretch;
+  max-height: 100%;
+  max-width: 60rem;
+  overflow-y: auto;
+  /* Room for the focus ring of the chosen entry. */
+  padding: var(--stack-xs);
+}
+
+/* Recessed and read-only, as the previous entry (DESIGN.md Previous Entry). */
+.entry {
+  display: grid;
+  align-content: start;
+  gap: var(--stack-md);
+  padding: var(--stack-lg);
+  border-radius: var(--rounded);
+  background: var(--surface-container);
+  color: var(--on-surface);
+  scroll-margin-top: var(--stack-xs);
+}
+
+/* The chosen entry shows the focus ring, so the room sees which one it is,
+   also after a click. */
+.entry[tabindex]:focus {
+  outline: var(--focus-ring-width) solid var(--focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.none {
+  font: var(--body-md);
+  color: var(--on-surface-variant);
+}

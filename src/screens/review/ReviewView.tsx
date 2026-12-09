@@ -14,8 +14,8 @@ import { ReviewDateDialog } from './ReviewDateDialog';
 import { studentToOpen, type ReviewMemory } from './reviewPlace';
 import { ReviewStudentList } from './ReviewStudentList';
 import {
-  NOT_STARTED_ON_REVIEW_DATE,
   NO_STUDENTS_IN_REVIEW,
+  NOT_STARTED_ON_REVIEW_DATE,
 } from './reviewText';
 import { ReviewToolbar } from './ReviewToolbar';
 import styles from './ReviewView.module.css';
@@ -30,6 +30,7 @@ interface ReviewViewProps {
   memory: ReviewMemory | null;
   /** Called when the user leaves the screen, with what to keep. */
   onLeave: (memory: ReviewMemory) => void;
+  onShowHistory: (studentId: number) => void;
   /** A review started today would have students. */
   canStart: boolean;
   onStartNew: () => void;
@@ -46,6 +47,7 @@ export function ReviewView({
   saver,
   memory,
   onLeave,
+  onShowHistory,
   canStart,
   onStartNew,
 }: ReviewViewProps) {
@@ -64,9 +66,14 @@ export function ReviewView({
         ]),
       ),
   );
-  const [previous] = useState(
+  const [earlier] = useState(
     () =>
-      new Map(latest.entries.map((each) => [each.studentId, each.previous])),
+      new Map(
+        latest.entries.map((each) => [
+          each.studentId,
+          { previous: each.previous, strip: each.strip },
+        ]),
+      ),
   );
   const groups = groupBySemester(review.students, NOT_STARTED_ON_REVIEW_DATE);
   const ordered = groups.flatMap((group) => group.students);
@@ -123,6 +130,9 @@ export function ReviewView({
     onPrevious: () => {
       open(index > 0 ? ordered[index - 1]?.id : undefined);
     },
+    onHistory: () => {
+      if (current) onShowHistory(current.id);
+    },
   });
 
   return (
@@ -144,11 +154,15 @@ export function ReviewView({
       {current && draft ? (
         <CurrentStudent
           student={current}
+          heldOn={review.heldOn}
           draft={draft}
-          previous={previous.get(current.id) ?? null}
+          earlier={earlier.get(current.id)}
           limits={limits}
           onChange={(next, now) => {
             change(current.id, next, now);
+          }}
+          onShowHistory={() => {
+            onShowHistory(current.id);
           }}
         />
       ) : (

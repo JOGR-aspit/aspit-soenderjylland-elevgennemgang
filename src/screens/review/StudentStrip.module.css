@@ -1,0 +1,18 @@
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--stack-sm) var(--stack-lg);
+}
+
+.history {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--stack-xs);
+}
+
+/* As beside the colours (DESIGN.md Colour Picker). */
+.shortcut {
+  font: var(--body-sm);
+  color: var(--on-surface-variant);
+}

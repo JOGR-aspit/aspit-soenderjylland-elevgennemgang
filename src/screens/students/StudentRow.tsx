@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, Pencil } from 'lucide-react';
+import { Archive, ArchiveRestore, History, Pencil } from 'lucide-react';
 import { useId } from 'react';
 
 import type { Student } from '../../api';
@@ -7,17 +7,24 @@ import styles from './StudentRow.module.css';
 import { formerSinceText, startText } from '../../text/students';
 
 export type MoveAction = 'archive' | 'restore';
-export type RowAction = 'edit' | MoveAction;
+export type RowAction = 'history' | 'edit' | MoveAction;
 
 interface StudentRowProps {
   student: Student;
   onEdit: (student: Student) => void;
   onMove: (student: Student, action: MoveAction) => void;
+  onShowHistory: (studentId: number) => void;
 }
 
-/** One student: name, start term and the row's actions. The buttons are
+/** One student: name, start term and the row's actions: their history,
+ * changing them and moving them. The buttons are
  * described by the name, so a screen reader says whose row they act on. */
-export function StudentRow({ student, onEdit, onMove }: StudentRowProps) {
+export function StudentRow({
+  student,
+  onEdit,
+  onMove,
+  onShowHistory,
+}: StudentRowProps) {
   const nameId = useId();
   const action: MoveAction = student.current ? 'archive' : 'restore';
   return (
@@ -32,6 +39,17 @@ export function StudentRow({ student, onEdit, onMove }: StudentRowProps) {
         )}
       </span>
       <span className={styles.actions}>
+        <Button
+          variant="quiet"
+          icon={<History aria-hidden="true" />}
+          aria-describedby={nameId}
+          data-action="history"
+          onClick={() => {
+            onShowHistory(student.id);
+          }}
+        >
+          Se historik
+        </Button>
         <Button
           variant="quiet"
           icon={<Pencil aria-hidden="true" />}

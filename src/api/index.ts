@@ -13,7 +13,9 @@ import type {
   DialogText,
   Entry,
   ErrorKind,
+  History,
   NewFileDialogText,
+  Overview,
   Review,
   ReviewPage,
   SaveStudentResult,
@@ -26,6 +28,7 @@ import type {
 export type {
   ChangeDateResult,
   Colour,
+  ColourDrop,
   DatabaseInfo,
   DatabaseStatus,
   DateProblem,
@@ -34,9 +37,13 @@ export type {
   EntryLimits,
   ErrorKind,
   FileErrorKind,
+  History,
+  HistoryReview,
   LatestReview,
   NameProblem,
   NewFileDialogText,
+  Overview,
+  OverviewStudent,
   PreviousEntry,
   Progress,
   Review,
@@ -46,10 +53,12 @@ export type {
   StartReviewResult,
   StartTerm,
   StartTermChoices,
+  Strip,
   Student,
   StudentEntries,
   StudentInput,
   StudentList,
+  Swatch,
   Term,
   Theme,
 } from './types';
@@ -189,6 +198,16 @@ export function saveEntry(
   entry: Entry,
 ): Promise<Review> {
   return call('save_entry', { reviewId, studentId, entry });
+}
+
+/** Every current student with their recent colours and drops. */
+export function overview(): Promise<Overview> {
+  return call('overview');
+}
+
+/** Every review a student, current or former, took part in. */
+export function studentHistory(studentId: number): Promise<History> {
+  return call('student_history', { studentId });
 }
 
 /** Calls `beforeClose` when the user closes the window. The window closes

@@ -29,6 +29,10 @@ interface StudentListViewProps {
   save: Save;
   /** Takes focus when the row it would otherwise go to is gone. */
   headingRef: RefObject<HTMLHeadingElement | null>;
+  /** The student whose history was just closed: their "Se historik" gets
+   * focus, with the former students shown if they are one. */
+  returnTo: number | null;
+  onShowHistory: (studentId: number) => void;
 }
 
 /** Where focus goes once the list has changed. */
@@ -44,15 +48,23 @@ export function StudentListView({
   onListChange,
   save,
   headingRef,
+  returnTo,
+  onShowHistory,
 }: StudentListViewProps) {
-  const [showFormer, setShowFormer] = useState(false);
+  const [showFormer, setShowFormer] = useState(() =>
+    list.former.some(({ id }) => id === returnTo),
+  );
   const [dialog, setDialog] = useState<{ student: Student | null } | null>(
     null,
   );
   const [message, setMessage] = useState('');
   const viewRef = useRef<HTMLDivElement>(null);
   const formerRef = useRef<HTMLElement>(null);
-  const focusTarget = useRef<FocusTarget | null>(null);
+  const focusTarget = useRef<FocusTarget | null>(
+    returnTo === null ? null : { studentId: returnTo, action: 'history' },
+  );
+  /** The user just ticked "Vis tidligere elever". */
+  const formerShown = useRef(false);
 
   const groups = groupBySemester(list.current, STARTS_LATER);
   const former = sortByName(list.former);
@@ -75,7 +87,10 @@ export function StudentListView({
 
   // The former students are below the current ones, often out of sight.
   useEffect(() => {
-    if (showFormer) formerRef.current?.scrollIntoView({ block: 'nearest' });
+    if (showFormer && formerShown.current) {
+      formerShown.current = false;
+      formerRef.current?.scrollIntoView({ block: 'nearest' });
+    }
   }, [showFormer]);
 
   function move(student: Student, action: MoveAction) {
@@ -105,6 +120,7 @@ export function StudentListView({
               setDialog({ student: edited });
             }}
             onMove={move}
+            onShowHistory={onShowHistory}
           />
         ))}
       </ul>
@@ -131,6 +147,7 @@ export function StudentListView({
             type="checkbox"
             checked={showFormer}
             onChange={(event) => {
+              formerShown.current = event.target.checked;
               setShowFormer(event.target.checked);
             }}
             className={styles.checkbox}

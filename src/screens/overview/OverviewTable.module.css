@@ -1,0 +1,117 @@
+.view {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-items: start;
+  align-self: stretch;
+  gap: var(--stack-md);
+  min-height: 0;
+}
+
+.noReviews {
+  font: var(--body-md);
+  color: var(--on-surface-variant);
+}
+
+/* Level 1 panel that scrolls on its own, so the dates stay in view. */
+.panel {
+  max-height: 100%;
+  overflow: auto;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--rounded);
+  background: var(--surface);
+}
+
+/* Separate borders, so each line belongs to its cell: the line under the
+   sticky dates then stays with them while the rows scroll. */
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+/* The dates stay above their columns while the students scroll. */
+thead th,
+thead td {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  padding: var(--stack-md) var(--stack-sm);
+  border-bottom: 1px solid var(--outline-variant);
+  background: var(--surface);
+  font: var(--label-md);
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+}
+
+/* A fixed share for the name, so the columns line up in every group. */
+.nameHeader {
+  width: 30%;
+  min-width: 14rem;
+  padding-left: var(--stack-lg);
+  text-align: left;
+}
+
+.dateHeader {
+  width: 7rem;
+  text-align: center;
+}
+
+.group {
+  padding: var(--stack-lg) var(--stack-lg) var(--stack-sm);
+  text-align: left;
+}
+
+.groupTitle {
+  font: var(--label-lg);
+}
+
+.row {
+  cursor: pointer;
+  transition: background-color var(--transition);
+}
+
+.row:hover {
+  background: var(--surface-container);
+}
+
+.row + .row > * {
+  border-top: 1px solid var(--outline-variant);
+}
+
+.nameCell {
+  height: var(--row-height);
+  padding: var(--stack-xs) var(--stack-sm) var(--stack-xs) var(--stack-lg);
+  text-align: left;
+  font-weight: normal;
+}
+
+/* The name reads as the row's text; the row shows it can be chosen. */
+.name {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: var(--body-md);
+  color: var(--on-surface);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.swatchCell {
+  padding: var(--stack-xs) var(--stack-sm);
+  text-align: center;
+  vertical-align: middle;
+}
+
+.swatchCell > * {
+  vertical-align: middle;
+}
+
+.dropCell {
+  padding: var(--stack-xs) var(--stack-lg) var(--stack-xs) var(--stack-md);
+  text-align: left;
+}
+
+.dropCell > * {
+  vertical-align: middle;
+}

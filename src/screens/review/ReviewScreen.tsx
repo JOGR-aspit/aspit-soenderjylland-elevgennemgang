@@ -21,6 +21,7 @@ interface ReviewScreenProps {
   /** What the screen kept when the user last left it. */
   memory: ReviewMemory | null;
   onLeave: (memory: ReviewMemory) => void;
+  onShowHistory: (studentId: number) => void;
   onUseAnotherFile: () => void;
 }
 
@@ -30,6 +31,7 @@ export function ReviewScreen({
   saver,
   memory,
   onLeave,
+  onShowHistory,
   onUseAnotherFile,
 }: ReviewScreenProps) {
   const { flush } = saver;
@@ -75,6 +77,7 @@ export function ReviewScreen({
           saver={saver}
           memory={memory}
           onLeave={onLeave}
+          onShowHistory={onShowHistory}
           canStart={canStart}
           onStartNew={openStart}
         />
