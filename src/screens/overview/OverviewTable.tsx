@@ -56,7 +56,7 @@ export function OverviewTable({
                   {shortDate(date)}
                 </th>
               ))}
-              <td className={styles.dropHeader} />
+              <td />
             </tr>
           </thead>
           {groups.map((group) => (

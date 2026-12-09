@@ -30,8 +30,8 @@
 }
 
 /* The dates stay above their columns while the students scroll. */
-thead th,
-thead td {
+.table thead th,
+.table thead td {
   position: sticky;
   top: 0;
   z-index: var(--z-sticky);
