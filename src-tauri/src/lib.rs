@@ -1,0 +1,45 @@
+mod commands;
+mod error;
+mod services;
+mod state;
+mod storage;
+mod window;
+
+use tauri::Manager;
+use tauri_plugin_log::{Target, TargetKind};
+
+use crate::state::AppState;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        // Registered first, so a second start hands over to the running app
+        // before anything else happens. Two running apps could write to the
+        // same file at once.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            window::bring_to_front(app);
+        }))
+        .plugin(
+            tauri_plugin_log::Builder::new()
+                .clear_targets()
+                .target(Target::new(TargetKind::LogDir { file_name: None }))
+                .level(log::LevelFilter::Info)
+                .build(),
+        )
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let state = AppState::load(&app.path().app_config_dir()?);
+            let theme = services::settings::theme(&state);
+            app.manage(state);
+            window::create_main_window(app.handle(), theme)?;
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::open_remembered_database,
+            commands::create_database,
+            commands::open_database,
+            commands::set_theme,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running the app");
+}

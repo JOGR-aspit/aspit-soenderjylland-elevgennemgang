@@ -1,0 +1,46 @@
+[package]
+name = "elevgennemgang"
+version = "0.1.0"
+description = "Elevgennemgang: elevgennemgange for AspIT Sønderjylland"
+authors = ["AspIT Sønderjylland"]
+edition = "2024"
+
+[lib]
+# The `_lib` suffix keeps the library name apart from the binary name, which
+# Cargo needs on Windows (https://github.com/rust-lang/cargo/issues/8519).
+name = "elevgennemgang_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+log = "0.4.35"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-log = "2"
+tauri-plugin-single-instance = "2"
+thiserror = "2.0.21"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
+
+[lints.rust]
+unsafe_code = "forbid"
+unused = { level = "deny", priority = -1 }
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+# Size and complexity are warnings with high limits, so only outliers show up.
+too_many_lines = "warn"
+cognitive_complexity = "warn"

@@ -1,0 +1,17 @@
+/// The app's own commands. Listing them here makes Tauri require an explicit
+/// `allow-<command>` permission in the capabilities file for each one, so the
+/// capabilities file is the single list of what the interface may call.
+const COMMANDS: &[&str] = &[
+    "open_remembered_database",
+    "create_database",
+    "open_database",
+    "set_theme",
+];
+
+fn main() {
+    tauri_build::try_build(
+        tauri_build::Attributes::new()
+            .app_manifest(tauri_build::AppManifest::new().commands(COMMANDS)),
+    )
+    .expect("failed to run the Tauri build script");
+}
