@@ -86,7 +86,7 @@ function viewAtStart(status: DatabaseStatus): View {
       return {
         name: 'file',
         current: null,
-        problem: { error: status.error.kind, path: status.path, mode: 'open' },
+        problem: { error: status.error, path: status.path, mode: 'open' },
       };
   }
 }

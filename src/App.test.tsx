@@ -151,7 +151,7 @@ describe('later starts', () => {
     const user = startApp({
       status: 'failed',
       path: current.path,
-      error: { kind: 'notFound' },
+      error: 'notFound',
     });
     vi.mocked(api.openDatabase).mockResolvedValue(current);
 
@@ -170,11 +170,42 @@ describe('later starts', () => {
     expect(await screen.findByText('Gemt')).toBeInTheDocument();
   });
 
+  it('offers to retry or find a remembered file that cannot be opened', async () => {
+    startApp({ status: 'failed', path: current.path, error: 'cannotOpen' });
+
+    expect(
+      await screen.findByText(
+        'Elevgennemgang kan ikke åbne filen. Filen er ikke ændret. Prøv igen, eller find filen.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Prøv igen' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Find filen' })).toBeVisible();
+  });
+
+  it('explains a failed migration and retries it', async () => {
+    const user = startApp({
+      status: 'failed',
+      path: current.path,
+      error: 'migrationFailed',
+    });
+    vi.mocked(api.openDatabase).mockResolvedValue(current);
+
+    expect(
+      await screen.findByText(
+        'Filen kunne ikke gøres klar til denne udgave af Elevgennemgang. Jeres elever og gennemgange er ikke ændret.',
+      ),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Prøv igen' }));
+
+    expect(api.openDatabase).toHaveBeenCalledWith(current.path);
+    expect(await screen.findByText('Gemt')).toBeInTheDocument();
+  });
+
   it('lets the user find a missing file', async () => {
     const user = startApp({
       status: 'failed',
       path: current.path,
-      error: { kind: 'notFound' },
+      error: 'notFound',
     });
     vi.mocked(api.pickExistingDatabasePath).mockResolvedValue(other.path);
     vi.mocked(api.openDatabase).mockResolvedValue(other);
@@ -183,6 +214,31 @@ describe('later starts', () => {
 
     expect(api.openDatabase).toHaveBeenCalledWith(other.path);
     expect(await screen.findByText('Gemt')).toBeInTheDocument();
+  });
+});
+
+describe('a file that cannot be written', () => {
+  it('explains it and lets the user use another file', async () => {
+    const user = startApp({ status: 'none' });
+    vi.mocked(api.pickNewDatabasePath).mockResolvedValue(current.path);
+    vi.mocked(api.createDatabase).mockRejectedValue(
+      new api.ApiError('cannotWrite'),
+    );
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Opret en ny fil' }),
+    );
+    expect(
+      await screen.findByText(
+        'Elevgennemgang kan ikke gemme i filen. Måske er filen skrivebeskyttet, eller mappen er låst. Intet er ændret.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(current.path)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Brug en anden fil' }));
+
+    expect(
+      screen.getByRole('button', { name: 'Opret en ny fil' }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -226,6 +282,21 @@ describe('using another file', () => {
 
     await openSettings(user);
     expect(screen.getByText('elevgennemgang.sqlite')).toBeInTheDocument();
+  });
+
+  it('moves keyboard focus to the heading of each new screen', async () => {
+    const user = startApp({ status: 'open', ...current });
+
+    await openSettings(user);
+    await user.click(anotherFileButton());
+    expect(
+      screen.getByRole('heading', { name: 'Elevgennemgang' }),
+    ).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Annuller' }));
+    expect(
+      screen.getByRole('heading', { name: 'Filen er åben' }),
+    ).toHaveFocus();
   });
 });
 

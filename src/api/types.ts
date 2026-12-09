@@ -22,4 +22,19 @@ export interface DatabaseInfo {
 export type DatabaseStatus =
   | { status: 'none' }
   | ({ status: 'open' } & DatabaseInfo)
-  | { status: 'failed'; path: string; error: { kind: ErrorKind } };
+  | { status: 'failed'; path: string; error: ErrorKind };
+
+/** How the core sends `DatabaseStatus`: the error as `{ kind }`, unchecked. */
+export type DatabaseStatusFromCore =
+  | Exclude<DatabaseStatus, { status: 'failed' }>
+  | { status: 'failed'; path: string; error: unknown };
+
+/** Text the person picking a file sees in the file dialog. */
+export interface DialogText {
+  title: string;
+}
+
+export interface NewFileDialogText extends DialogText {
+  /** The file name the dialog suggests. */
+  defaultName: string;
+}

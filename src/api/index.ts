@@ -4,9 +4,24 @@
 import { invoke } from '@tauri-apps/api/core';
 import { open, save } from '@tauri-apps/plugin-dialog';
 
-import type { DatabaseInfo, DatabaseStatus, ErrorKind, Theme } from './types';
+import type {
+  DatabaseInfo,
+  DatabaseStatus,
+  DatabaseStatusFromCore,
+  DialogText,
+  ErrorKind,
+  NewFileDialogText,
+  Theme,
+} from './types';
 
-export type { DatabaseInfo, DatabaseStatus, ErrorKind, Theme } from './types';
+export type {
+  DatabaseInfo,
+  DatabaseStatus,
+  DialogText,
+  ErrorKind,
+  NewFileDialogText,
+  Theme,
+} from './types';
 
 export class ApiError extends Error {
   readonly kind: ErrorKind;
@@ -27,12 +42,17 @@ const ERROR_KINDS: readonly ErrorKind[] = [
   'cannotOpen',
 ];
 
-function toApiError(error: unknown): ApiError {
+/** The kind of an error from the core, or `unexpected` for anything else. */
+function errorKind(error: unknown): ErrorKind {
   if (typeof error === 'object' && error !== null && 'kind' in error) {
     const kind = ERROR_KINDS.find((known) => known === error.kind);
-    if (kind) return new ApiError(kind);
+    if (kind) return kind;
   }
-  return new ApiError('unexpected');
+  return 'unexpected';
+}
+
+function toApiError(error: unknown): ApiError {
+  return new ApiError(errorKind(error));
 }
 
 async function call<T>(
@@ -54,8 +74,11 @@ export function initialTheme(): Theme {
   return handedOver?.theme === 'dark' ? 'dark' : 'light';
 }
 
-export function openRememberedDatabase(): Promise<DatabaseStatus> {
-  return call('open_remembered_database');
+export async function openRememberedDatabase(): Promise<DatabaseStatus> {
+  const status = await call<DatabaseStatusFromCore>('open_remembered_database');
+  return status.status === 'failed'
+    ? { ...status, error: errorKind(status.error) }
+    : status;
 }
 
 export function createDatabase(path: string): Promise<DatabaseInfo> {
@@ -73,11 +96,14 @@ export function setTheme(theme: Theme): Promise<void> {
 const FILE_FILTERS = [{ name: 'Elevgennemgang', extensions: ['sqlite'] }];
 
 /** Asks where to create a new file. Gives null when the user cancels. */
-export async function pickNewDatabasePath(): Promise<string | null> {
+export async function pickNewDatabasePath({
+  title,
+  defaultName,
+}: NewFileDialogText): Promise<string | null> {
   try {
     return await save({
-      title: 'Opret en ny fil',
-      defaultPath: 'elevgennemgang.sqlite',
+      title,
+      defaultPath: defaultName,
       filters: FILE_FILTERS,
     });
   } catch (error) {
@@ -86,10 +112,12 @@ export async function pickNewDatabasePath(): Promise<string | null> {
 }
 
 /** Asks for an existing file. Gives null when the user cancels. */
-export async function pickExistingDatabasePath(): Promise<string | null> {
+export async function pickExistingDatabasePath({
+  title,
+}: DialogText): Promise<string | null> {
   try {
     return await open({
-      title: 'Åbn en fil, I allerede har',
+      title,
       multiple: false,
       directory: false,
       filters: FILE_FILTERS,

@@ -8,6 +8,7 @@
 }
 
 .option {
+  position: relative;
   display: inline-flex;
   align-items: center;
   min-height: calc(var(--control-height) - 8px);
