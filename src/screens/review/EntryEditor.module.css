@@ -1,0 +1,65 @@
+.editor {
+  display: grid;
+  gap: var(--stack-lg);
+}
+
+.field {
+  display: grid;
+  gap: var(--stack-sm);
+}
+
+/* The limit note sits beside the label, in space that is there anyway, so
+   nothing moves under the typist when a field is full. */
+.labelRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--stack-md);
+}
+
+.label {
+  font: var(--label-md);
+  color: var(--on-surface);
+}
+
+.limit {
+  font: var(--body-sm);
+  color: var(--on-surface-variant);
+}
+
+/* A fixed height that scrolls, so the action points below never move
+   while the summary is typed. */
+.summary {
+  width: 100%;
+  height: calc(var(--summary-rows) * 1.5em + 26px);
+  padding: 12px;
+  border: 1px solid var(--outline);
+  border-radius: var(--rounded-sm);
+  background: var(--surface);
+  color: var(--on-surface);
+  font: var(--body-lg);
+  resize: none;
+}
+
+.actionPoints {
+  display: grid;
+  gap: var(--stack-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.actionPoint {
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 12px;
+  border: 1px solid var(--outline);
+  border-radius: var(--rounded-sm);
+  background: var(--surface);
+  color: var(--on-surface);
+  font: var(--body-md);
+}
+
+.actionPoint::placeholder {
+  color: var(--on-surface-variant);
+}

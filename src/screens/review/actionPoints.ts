@@ -1,0 +1,64 @@
+// The action point fields of the entry editor (DESIGN.md Entry Editor): the
+// action points in the order typed, then always one empty field, so Tab from
+// the summary always reaches a field to type the next action point in.
+
+export interface ActionPointField {
+  /** Stays with the field while fields before it come and go, so the field
+   * keeps its focus and React keeps its input. */
+  id: number;
+  text: string;
+}
+
+let lastId = 0;
+
+function field(text: string): ActionPointField {
+  lastId += 1;
+  return { id: lastId, text };
+}
+
+const isLast = (fields: readonly ActionPointField[], id: number) =>
+  fields.at(-1)?.id === id;
+
+const isEmpty = (text: string) => text.trim() === '';
+
+/** The fields for saved action points. */
+export function fieldsFor(actionPoints: readonly string[]): ActionPointField[] {
+  return [...actionPoints.map(field), field('')];
+}
+
+/** Typing in the last, empty field turns it into an action point and adds
+ * a new empty field below it. */
+export function typeInField(
+  fields: readonly ActionPointField[],
+  id: number,
+  text: string,
+): ActionPointField[] {
+  const typed = fields.map((each) =>
+    each.id === id ? { ...each, text } : each,
+  );
+  return isLast(fields, id) && text !== '' ? [...typed, field('')] : typed;
+}
+
+/** An empty field other than the last is removed when the user leaves it. */
+export function leaveField(
+  fields: readonly ActionPointField[],
+  id: number,
+): readonly ActionPointField[] {
+  const left = fields.find((each) => each.id === id);
+  return left && !isLast(fields, id) && isEmpty(left.text)
+    ? removeField(fields, id)
+    : fields;
+}
+
+/** Removes a field, except the last one, which is always there. */
+export function removeField(
+  fields: readonly ActionPointField[],
+  id: number,
+): readonly ActionPointField[] {
+  return isLast(fields, id) ? fields : fields.filter((each) => each.id !== id);
+}
+
+/** The action points to save. */
+export function texts(fields: readonly ActionPointField[]): string[] {
+  return fields.map(({ text }) => text).filter((text) => !isEmpty(text));
+}

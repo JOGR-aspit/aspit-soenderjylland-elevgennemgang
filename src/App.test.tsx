@@ -16,6 +16,15 @@ vi.mock('./api', async (importOriginal) => {
     setTheme: vi.fn(() => Promise.resolve()),
     pickNewDatabasePath: vi.fn(),
     pickExistingDatabasePath: vi.fn(),
+    reviewPage: vi.fn(() =>
+      Promise.resolve({
+        today: '2026-12-09',
+        latest: null,
+        canStart: false,
+        limits: { summaryMaxChars: 2000, actionPointMaxChars: 300 },
+      }),
+    ),
+    onWindowClose: vi.fn(() => Promise.resolve(() => undefined)),
     listStudents: vi.fn(() =>
       Promise.resolve({
         current: [],
@@ -92,7 +101,7 @@ describe('first start', () => {
     expect(api.createDatabase).toHaveBeenCalledWith(current.path);
     expect(await screen.findByText('Gemt')).toBeInTheDocument();
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Elever' }),
+      await screen.findByRole('heading', { level: 1, name: 'Gennemgang' }),
     ).toBeVisible();
     await openSettings(user);
     expect(screen.getByText('elevgennemgang.sqlite')).toHaveAttribute(

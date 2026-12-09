@@ -1,6 +1,6 @@
 //! Checks the security settings in the Tauri configuration files (NFR-03):
-//! the interface may call only the app's own commands and the file dialog,
-//! and may load only the app's own resources.
+//! the interface may call only the app's own commands, the file dialog and
+//! what closing its window needs, and may load only the app's own resources.
 
 use std::fs;
 use std::path::Path;
@@ -12,15 +12,26 @@ fn read_json(relative: &str) -> Value {
     serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap()
 }
 
+/// The permissions beyond the app's own commands: the two file dialogs, and
+/// hearing that the user closes the window and closing it once every change
+/// is saved (features/review.md Saving).
+const OTHER_PERMISSIONS: &[&str] = &[
+    "dialog:allow-open",
+    "dialog:allow-save",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-destroy",
+];
+
 /// An app command permission (`allow-<command>`, no plugin prefix) or one
-/// of the two file dialogs.
+/// of `OTHER_PERMISSIONS`.
 fn is_allowed_permission(permission: &str) -> bool {
     let app_command = permission.starts_with("allow-") && !permission.contains(':');
-    app_command || permission == "dialog:allow-open" || permission == "dialog:allow-save"
+    app_command || OTHER_PERMISSIONS.contains(&permission)
 }
 
 #[test]
-fn capabilities_allow_only_app_commands_and_the_file_dialog() {
+fn capabilities_allow_only_app_commands_the_file_dialog_and_closing_the_window() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities");
     let files: Vec<_> = fs::read_dir(&dir).unwrap().map(|e| e.unwrap()).collect();
     assert_eq!(files.len(), 1, "one capability file, for the main window");

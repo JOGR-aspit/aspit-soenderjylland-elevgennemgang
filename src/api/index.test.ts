@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,19 +7,26 @@ import {
   addStudent,
   ApiError,
   archiveStudent,
+  changeReviewDate,
+  closeWindow,
   createDatabase,
   initialTheme,
+  onWindowClose,
   openDatabase,
   openRememberedDatabase,
   pickExistingDatabasePath,
   pickNewDatabasePath,
   listStudents,
   restoreStudent,
+  reviewPage,
+  saveEntry,
   setTheme,
+  startReview,
   updateStudent,
 } from '.';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
+vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: vi.fn() }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn(), save: vi.fn() }));
 
 const path = 'C:\\Data\\Gennemgange på Sønderjylland\\elevgennemgang.sqlite';
@@ -94,6 +102,44 @@ describe('commands', () => {
     vi.mocked(invoke).mockRejectedValue({ kind: 'noFileOpen' });
     const noFile: unknown = await listStudents().catch((e: unknown) => e);
     expect((noFile as ApiError).kind).toBe('noFileOpen');
+  });
+
+  it('calls the review commands with their arguments', async () => {
+    vi.mocked(invoke).mockResolvedValue({ outcome: 'changed' });
+
+    await reviewPage();
+    expect(invoke).toHaveBeenLastCalledWith('review_page', {});
+
+    await startReview('2026-12-09');
+    expect(invoke).toHaveBeenLastCalledWith('start_review', {
+      date: '2026-12-09',
+    });
+
+    await changeReviewDate(2, '2026-12-01');
+    expect(invoke).toHaveBeenLastCalledWith('change_review_date', {
+      reviewId: 2,
+      date: '2026-12-01',
+    });
+
+    const entry = {
+      colour: 'yellow',
+      summary: 'Trives.',
+      actionPoints: ['Ring til mor'],
+    } as const;
+    await saveEntry(2, 5, { ...entry, actionPoints: [...entry.actionPoints] });
+    expect(invoke).toHaveBeenLastCalledWith('save_entry', {
+      reviewId: 2,
+      studentId: 5,
+      entry,
+    });
+  });
+
+  it('knows the review error kinds', async () => {
+    for (const kind of ['reviewClosed', 'invalidEntry'] as const) {
+      vi.mocked(invoke).mockRejectedValue({ kind });
+      const error: unknown = await reviewPage().catch((e: unknown) => e);
+      expect((error as ApiError).kind).toBe(kind);
+    }
   });
 
   it('turns an error from the core into an ApiError with its kind', async () => {
@@ -182,5 +228,57 @@ describe('initialTheme', () => {
 
   it('is light when the core handed over nothing', () => {
     expect(initialTheme()).toBe('light');
+  });
+});
+
+describe('closing the window', () => {
+  type Handler = (event: { preventDefault: () => void }) => Promise<void>;
+
+  function fakeWindow() {
+    let handler: Handler = () => Promise.resolve();
+    const window = {
+      onCloseRequested: vi.fn((next: Handler) => {
+        handler = next;
+        return Promise.resolve(() => undefined);
+      }),
+      destroy: vi.fn(() => Promise.resolve()),
+    };
+    vi.mocked(getCurrentWindow).mockReturnValue(
+      window as unknown as ReturnType<typeof getCurrentWindow>,
+    );
+    return {
+      window,
+      close: (event: { preventDefault: () => void }) => handler(event),
+    };
+  }
+
+  it('keeps the window open when the check before closing says so', async () => {
+    const { close } = fakeWindow();
+    const beforeClose = vi.fn(() => Promise.resolve(false));
+    await onWindowClose(beforeClose);
+
+    const event = { preventDefault: vi.fn() };
+    await close(event);
+
+    expect(beforeClose).toHaveBeenCalled();
+    expect(event.preventDefault).toHaveBeenCalled();
+  });
+
+  it('lets the window close when the check before closing allows it', async () => {
+    const { close } = fakeWindow();
+    await onWindowClose(() => Promise.resolve(true));
+
+    const event = { preventDefault: vi.fn() };
+    await close(event);
+
+    expect(event.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it('closes the window without asking again', async () => {
+    const { window } = fakeWindow();
+
+    await closeWindow();
+
+    expect(window.destroy).toHaveBeenCalled();
   });
 });

@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+
+import type { Colour, ReviewStudent } from '../../api';
+import { studentToOpen } from './reviewPlace';
+
+function student(id: number, colour: Colour | null = null): ReviewStudent {
+  return {
+    id,
+    name: `Elev ${String(id)}`,
+    semester: 1,
+    colour,
+    lacksColour: false,
+  };
+}
+
+describe('the student the review screen opens at', () => {
+  const students = [
+    student(1, 'green'),
+    student(2),
+    student(3, 'red'),
+    student(4),
+  ];
+
+  it('is the first student without a colour when the review is opened anew', () => {
+    expect(studentToOpen(students, 7, null)?.id).toBe(2);
+  });
+
+  it('is the first student when every student has a colour', () => {
+    const done = [student(1, 'green'), student(2, 'yellow')];
+    expect(studentToOpen(done, 7, null)?.id).toBe(1);
+  });
+
+  it('is the student who was open when the user left the screen', () => {
+    expect(
+      studentToOpen(students, 7, { reviewId: 7, studentId: 3, index: 2 })?.id,
+    ).toBe(3);
+  });
+
+  it('is the next student if the one who was open is gone, or the previous one at the end', () => {
+    const withoutThird = students.filter(({ id }) => id !== 3);
+    expect(
+      studentToOpen(withoutThird, 7, { reviewId: 7, studentId: 3, index: 2 })
+        ?.id,
+    ).toBe(4);
+
+    const withoutLast = students.filter(({ id }) => id !== 4);
+    expect(
+      studentToOpen(withoutLast, 7, { reviewId: 7, studentId: 4, index: 3 })
+        ?.id,
+    ).toBe(3);
+  });
+
+  it('ignores a place in another review', () => {
+    expect(
+      studentToOpen(students, 8, { reviewId: 7, studentId: 3, index: 2 })?.id,
+    ).toBe(2);
+  });
+});

@@ -1,0 +1,72 @@
+.picker {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  margin-bottom: var(--stack-sm);
+  font: var(--label-md);
+  color: var(--on-surface);
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--stack-md) var(--stack-lg);
+}
+
+/* The swatch on top, the word under it and the shortcut beside the word. */
+.option {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-items: start;
+  align-items: baseline;
+  gap: var(--stack-sm) var(--stack-sm);
+  padding: var(--stack-sm);
+  border-radius: var(--rounded-sm);
+  cursor: pointer;
+  transition: background-color var(--transition);
+}
+
+.option:hover {
+  background: var(--surface-container);
+}
+
+.option > span:first-of-type {
+  grid-column: 1 / -1;
+}
+
+/* The chosen swatch gets a ring with a gap, so it stands out from the two
+   others without changing their colour. */
+.option:has(.input:checked) > span:first-of-type {
+  outline: 3px solid var(--on-surface);
+  outline-offset: 3px;
+}
+
+.option:has(.input:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Hidden visually, still focusable and announced. */
+.input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.name {
+  font: var(--label-lg);
+  color: var(--on-surface);
+}
+
+.shortcut {
+  font: var(--body-sm);
+  color: var(--on-surface-variant);
+}

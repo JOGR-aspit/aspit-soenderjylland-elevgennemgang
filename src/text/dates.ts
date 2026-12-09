@@ -7,3 +7,28 @@ export function shortDate(isoDate: string): string {
   const [, year, month, day] = parts;
   return `${day ?? ''}-${month ?? ''}-${year ?? ''}`;
 }
+
+const MONTHS = [
+  'januar',
+  'februar',
+  'marts',
+  'april',
+  'maj',
+  'juni',
+  'juli',
+  'august',
+  'september',
+  'oktober',
+  'november',
+  'december',
+];
+
+/** A date from the core (YYYY-MM-DD) in the long Danish format for
+ * headings, for example 9. december 2026 (DESIGN.md). */
+export function longDate(isoDate: string): string {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  const month = MONTHS[Number(parts?.[2]) - 1];
+  if (!parts || !month) return isoDate;
+  const [, year, , day] = parts;
+  return `${String(Number(day))}. ${month} ${year ?? ''}`;
+}

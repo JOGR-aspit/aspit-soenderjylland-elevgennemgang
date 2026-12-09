@@ -1,0 +1,39 @@
+/* The circle is reserved for status (DESIGN.md Shapes). */
+.swatch {
+  display: inline-block;
+  flex: none;
+  border: 2px solid transparent;
+  border-radius: var(--rounded-full);
+  transition:
+    background-color var(--transition),
+    border-color var(--transition);
+}
+
+.small {
+  width: var(--status-swatch);
+  height: var(--status-swatch);
+}
+
+.large {
+  width: var(--status-swatch-large);
+  height: var(--status-swatch-large);
+}
+
+.green {
+  border-color: var(--status-green);
+  background: var(--status-green);
+}
+
+.yellow {
+  border-color: var(--status-yellow-edge);
+  background: var(--status-yellow);
+}
+
+.red {
+  border-color: var(--status-red);
+  background: var(--status-red);
+}
+
+.empty {
+  border-color: var(--outline);
+}
