@@ -14,7 +14,7 @@ import { Button } from '../../components/Button';
 import { Notice } from '../../components/Notice';
 import { useFocusOnChange } from '../../components/useFocusOnChange';
 import styles from './FileScreen.module.css';
-import { FILE_PROBLEMS, type ProblemAction } from './fileProblems';
+import { fileProblem, type ProblemAction } from './fileProblems';
 
 export interface FileProblem {
   error: ErrorKind;
@@ -105,13 +105,13 @@ export function FileScreen({
         {problem ? (
           <>
             <Notice tone="problem" className={styles.problem}>
-              <p>{FILE_PROBLEMS[problem.error].message}</p>
+              <p>{fileProblem(problem.error).message}</p>
               {problem.path !== null && (
                 <p className={styles.path}>{problem.path}</p>
               )}
             </Notice>
             <div className={styles.actions}>
-              {FILE_PROBLEMS[problem.error].actions.map(
+              {fileProblem(problem.error).actions.map(
                 ({ action, label }, index) => (
                   <Button
                     key={action}

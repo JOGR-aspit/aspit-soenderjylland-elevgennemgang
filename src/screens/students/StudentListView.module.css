@@ -1,0 +1,80 @@
+.view {
+  display: grid;
+  gap: var(--stack-xl);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--stack-md) var(--stack-xl);
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--stack-sm);
+  min-height: var(--control-height);
+  font: var(--label-lg);
+  color: var(--on-surface);
+  cursor: pointer;
+}
+
+.checkbox {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+/* Reserved width on the right, so a message never moves the buttons. */
+.message {
+  flex: 1;
+  min-width: 20rem;
+  font: var(--body-md);
+  color: var(--on-surface-variant);
+  text-align: right;
+}
+
+.group {
+  display: grid;
+  gap: var(--stack-sm);
+}
+
+.groupTitle {
+  font: var(--label-lg);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--rounded);
+  background: var(--surface);
+}
+
+.empty,
+.noFormer {
+  padding: var(--stack-xl) var(--stack-lg);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--rounded);
+  background: var(--surface);
+}
+
+.empty {
+  display: grid;
+  gap: var(--stack-sm);
+}
+
+.emptyTitle {
+  font: var(--headline-sm);
+  color: var(--on-surface);
+}
+
+.emptyHint,
+.noFormer {
+  font: var(--body-md);
+  color: var(--on-surface-variant);
+}

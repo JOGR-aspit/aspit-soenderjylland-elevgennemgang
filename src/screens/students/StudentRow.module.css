@@ -1,0 +1,52 @@
+.row {
+  display: grid;
+  /* A fixed share for the name, so the columns line up in every group
+     whatever the row's buttons say. */
+  grid-template-columns: minmax(14rem, 30%) 1fr auto;
+  align-items: center;
+  gap: var(--stack-lg);
+  min-height: var(--row-height);
+  padding: var(--stack-xs) var(--stack-sm) var(--stack-xs) var(--stack-lg);
+}
+
+.row + .row {
+  border-top: 1px solid var(--outline-variant);
+}
+
+/* Shows which student a button acts on; the buttons are far from the name
+   on a wide screen. */
+.row:hover {
+  background: var(--surface-container);
+}
+
+.row:first-child {
+  border-radius: var(--rounded) var(--rounded) 0 0;
+}
+
+.row:last-child {
+  border-radius: 0 0 var(--rounded) var(--rounded);
+}
+
+.row:only-child {
+  border-radius: var(--rounded);
+}
+
+.name {
+  font: var(--body-md);
+  color: var(--on-surface);
+  overflow-wrap: anywhere;
+}
+
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--stack-lg);
+  font: var(--body-sm);
+  color: var(--on-surface-variant);
+}
+
+.actions {
+  display: flex;
+  justify-content: end;
+  gap: var(--stack-xs);
+}

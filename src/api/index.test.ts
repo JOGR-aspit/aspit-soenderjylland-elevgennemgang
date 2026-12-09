@@ -3,14 +3,19 @@ import { open, save } from '@tauri-apps/plugin-dialog';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  addStudent,
   ApiError,
+  archiveStudent,
   createDatabase,
   initialTheme,
   openDatabase,
   openRememberedDatabase,
   pickExistingDatabasePath,
   pickNewDatabasePath,
+  listStudents,
+  restoreStudent,
   setTheme,
+  updateStudent,
 } from '.';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
@@ -36,6 +41,59 @@ describe('commands', () => {
     vi.mocked(invoke).mockResolvedValue(null);
     await setTheme('dark');
     expect(invoke).toHaveBeenLastCalledWith('set_theme', { theme: 'dark' });
+  });
+
+  it('calls the student commands with their arguments', async () => {
+    const list = {
+      current: [],
+      former: [],
+      startTerms: {
+        suggested: { term: 'august', year: 2026 },
+        firstYear: 2000,
+        lastYear: 2027,
+      },
+    };
+    const student = {
+      name: 'Ærø Østergård',
+      start: { term: 'january', year: 2026 },
+    } as const;
+    vi.mocked(invoke).mockResolvedValue(list);
+
+    await expect(listStudents()).resolves.toEqual(list);
+    expect(invoke).toHaveBeenLastCalledWith('list_students', {});
+
+    await archiveStudent(3);
+    expect(invoke).toHaveBeenLastCalledWith('archive_student', { id: 3 });
+
+    await restoreStudent(3);
+    expect(invoke).toHaveBeenLastCalledWith('restore_student', { id: 3 });
+
+    const saved = { outcome: 'saved', list };
+    vi.mocked(invoke).mockResolvedValue(saved);
+    await expect(
+      addStudent(student, { allowSameName: false }),
+    ).resolves.toEqual(saved);
+    expect(invoke).toHaveBeenLastCalledWith('add_student', {
+      student,
+      allowSameName: false,
+    });
+
+    await updateStudent(3, student, { allowSameName: true });
+    expect(invoke).toHaveBeenLastCalledWith('update_student', {
+      id: 3,
+      student,
+      allowSameName: true,
+    });
+  });
+
+  it('knows the student error kinds', async () => {
+    vi.mocked(invoke).mockRejectedValue({ kind: 'studentNotFound' });
+    const error: unknown = await archiveStudent(3).catch((e: unknown) => e);
+    expect((error as ApiError).kind).toBe('studentNotFound');
+
+    vi.mocked(invoke).mockRejectedValue({ kind: 'noFileOpen' });
+    const noFile: unknown = await listStudents().catch((e: unknown) => e);
+    expect((noFile as ApiError).kind).toBe('noFileOpen');
   });
 
   it('turns an error from the core into an ApiError with its kind', async () => {

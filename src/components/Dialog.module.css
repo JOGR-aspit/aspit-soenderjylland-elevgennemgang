@@ -1,0 +1,21 @@
+.dialog {
+  width: min(40rem, calc(100vw - 2 * var(--gutter)));
+  padding: var(--stack-xl);
+  border: 1px solid var(--outline);
+  border-radius: var(--rounded);
+  background: var(--surface);
+  color: var(--on-surface);
+}
+
+.dialog[open] {
+  display: grid;
+  gap: var(--stack-lg);
+}
+
+.dialog::backdrop {
+  background: color-mix(in srgb, var(--on-background) 40%, transparent);
+}
+
+.title {
+  font: var(--headline-sm);
+}

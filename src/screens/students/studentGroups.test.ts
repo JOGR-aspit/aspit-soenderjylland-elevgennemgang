@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+
+import type { Student } from '../../api';
+import { groupBySemester, sortByName } from './studentGroups';
+
+function student(name: string, semester: number | null): Student {
+  return {
+    id: 0,
+    name,
+    start: { term: 'august', year: 2025 },
+    semester,
+    archivedOn: null,
+  };
+}
+
+const names = (students: Student[]) => students.map(({ name }) => name);
+
+describe('student groups', () => {
+  it('sorts names with Danish rules, so Æ, Ø and Å come after Z', () => {
+    const sorted = sortByName([
+      student('Åse', 1),
+      student('Øjvind', 1),
+      student('Zenia', 1),
+      student('Ærø', 1),
+      student('anders', 1),
+      student('Bo', 1),
+    ]);
+
+    expect(names(sorted)).toEqual([
+      'anders',
+      'Bo',
+      'Zenia',
+      'Ærø',
+      'Øjvind',
+      'Åse',
+    ]);
+  });
+
+  it('puts semester 1 first and the students who start later last', () => {
+    const groups = groupBySemester([
+      student('Cecilie', 10),
+      student('Ny', null),
+      student('Bo', 2),
+      student('Anna', 2),
+      student('Dorte', 1),
+    ]);
+
+    expect(groups.map(({ title }) => title)).toEqual([
+      '1. semester',
+      '2. semester',
+      '10. semester',
+      'Starter senere',
+    ]);
+    expect(names(groups[1]?.students ?? [])).toEqual(['Anna', 'Bo']);
+  });
+});

@@ -1,0 +1,43 @@
+.nav {
+  align-self: stretch;
+  margin-left: var(--stack-xl);
+}
+
+.items {
+  display: flex;
+  height: 100%;
+  gap: var(--stack-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The current screen is marked by a bar along the bottom edge as well as
+   by colour, so colour is never the only sign. */
+.item {
+  height: 100%;
+  padding: 0 var(--stack-md);
+  border: 0;
+  border-bottom: 4px solid transparent;
+  background: transparent;
+  font: var(--label-lg);
+  color: var(--on-surface-variant);
+  cursor: pointer;
+  transition:
+    background-color var(--transition),
+    border-color var(--transition),
+    color var(--transition);
+}
+
+.item:hover {
+  background: var(--surface-container);
+}
+
+.item[aria-current='page'] {
+  border-bottom-color: var(--primary);
+  color: var(--primary-strong);
+}
+
+.item:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}

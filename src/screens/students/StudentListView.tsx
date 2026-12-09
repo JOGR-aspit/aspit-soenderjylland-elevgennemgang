@@ -1,0 +1,219 @@
+import { Plus } from 'lucide-react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+
+import {
+  archiveStudent,
+  restoreStudent,
+  type Student,
+  type StudentList,
+} from '../../api';
+import { Button } from '../../components/Button';
+import type { Save } from '../../components/useSaver';
+import { StudentDialog } from './StudentDialog';
+import { groupBySemester, sortByName } from './studentGroups';
+import styles from './StudentListView.module.css';
+import { StudentRow, type MoveAction, type RowAction } from './StudentRow';
+
+interface StudentListViewProps {
+  list: StudentList;
+  onListChange: (list: StudentList) => void;
+  save: Save;
+  /** Takes focus when the row it would otherwise go to is gone. */
+  headingRef: RefObject<HTMLHeadingElement | null>;
+}
+
+/** Where focus goes once the list has changed. */
+type FocusTarget = { studentId: number; action: RowAction } | 'heading';
+
+const MOVED: Record<MoveAction, (name: string) => string> = {
+  archive: (name) => `${name} er flyttet til tidligere elever.`,
+  restore: (name) => `${name} er flyttet tilbage til de nuværende elever.`,
+};
+
+export function StudentListView({
+  list,
+  onListChange,
+  save,
+  headingRef,
+}: StudentListViewProps) {
+  const [showFormer, setShowFormer] = useState(false);
+  const [dialog, setDialog] = useState<{ student: Student | null } | null>(
+    null,
+  );
+  const [message, setMessage] = useState('');
+  const viewRef = useRef<HTMLDivElement>(null);
+  const formerRef = useRef<HTMLElement>(null);
+  const focusTarget = useRef<FocusTarget | null>(null);
+
+  const groups = groupBySemester(list.current);
+  const former = sortByName(list.former);
+
+  // A moved or changed row is rendered anew, so focus would fall back to
+  // the start of the page. Put it where the user was instead.
+  useEffect(() => {
+    const target = focusTarget.current;
+    focusTarget.current = null;
+    if (target === 'heading') {
+      headingRef.current?.focus();
+    } else if (target) {
+      viewRef.current
+        ?.querySelector<HTMLElement>(
+          `[data-student="${String(target.studentId)}"] [data-action="${target.action}"]`,
+        )
+        ?.focus();
+    }
+  }, [list, headingRef]);
+
+  // The former students are below the current ones, often out of sight.
+  useEffect(() => {
+    if (showFormer) formerRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [showFormer]);
+
+  function move(student: Student, action: MoveAction) {
+    const shown =
+      action === 'archive' ? groups.flatMap((group) => group.students) : former;
+    const next = neighbour(shown, student);
+    setMessage('');
+    void save(async () => {
+      const changed = await (action === 'archive'
+        ? archiveStudent(student.id)
+        : restoreStudent(student.id));
+      focusTarget.current = next ? { studentId: next.id, action } : 'heading';
+      setMessage(MOVED[action](student.name));
+      onListChange(changed);
+    });
+  }
+
+  function rows(students: readonly Student[]) {
+    return (
+      <ul className={styles.rows}>
+        {students.map((student) => (
+          <StudentRow
+            key={student.id}
+            student={student}
+            onEdit={(edited) => {
+              setMessage('');
+              setDialog({ student: edited });
+            }}
+            onMove={move}
+          />
+        ))}
+      </ul>
+    );
+  }
+
+  const noStudents = list.current.length === 0 && list.former.length === 0;
+
+  return (
+    <div ref={viewRef} className={styles.view}>
+      <div className={styles.toolbar}>
+        <Button
+          variant="primary"
+          icon={<Plus aria-hidden="true" />}
+          onClick={() => {
+            setMessage('');
+            setDialog({ student: null });
+          }}
+        >
+          Tilføj elev
+        </Button>
+        <label className={styles.toggle}>
+          <input
+            type="checkbox"
+            checked={showFormer}
+            onChange={(event) => {
+              setShowFormer(event.target.checked);
+            }}
+            className={styles.checkbox}
+          />
+          Vis tidligere elever
+        </label>
+        <p role="status" className={styles.message}>
+          {message}
+        </p>
+      </div>
+
+      {list.current.length === 0 ? (
+        <div className={styles.empty}>
+          <p className={styles.emptyTitle}>
+            {noStudents ? 'Ingen elever endnu' : 'Ingen nuværende elever'}
+          </p>
+          {noStudents && (
+            <p className={styles.emptyHint}>
+              Vælg Tilføj elev for at komme i gang.
+            </p>
+          )}
+        </div>
+      ) : (
+        groups.map((group) => (
+          <Group key={group.title} title={group.title}>
+            {rows(group.students)}
+          </Group>
+        ))
+      )}
+
+      {showFormer && (
+        <Group title="Tidligere elever" ref={formerRef}>
+          {former.length === 0 ? (
+            <p className={styles.noFormer}>Ingen tidligere elever</p>
+          ) : (
+            rows(former)
+          )}
+        </Group>
+      )}
+
+      {dialog && (
+        <StudentDialog
+          student={dialog.student}
+          startTerms={list.startTerms}
+          save={save}
+          onSaved={(changed) => {
+            if (dialog.student) {
+              focusTarget.current = {
+                studentId: dialog.student.id,
+                action: 'edit',
+              };
+            }
+            onListChange(changed);
+          }}
+          onClose={() => {
+            setDialog(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+interface GroupProps {
+  title: string;
+  ref?: RefObject<HTMLElement | null>;
+  children: ReactNode;
+}
+
+/** A titled part of the list, announced as a region with its title. */
+function Group({ title, ref, children }: GroupProps) {
+  const titleId = useId();
+  return (
+    <section ref={ref} aria-labelledby={titleId} className={styles.group}>
+      <h2 id={titleId} className={styles.groupTitle}>
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+/** The student after `student` in the shown order, or before it if it is
+ * the last one. */
+function neighbour(shown: readonly Student[], student: Student) {
+  const index = shown.findIndex(({ id }) => id === student.id);
+  return shown[index + 1] ?? shown[index - 1] ?? null;
+}

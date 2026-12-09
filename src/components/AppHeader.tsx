@@ -1,11 +1,17 @@
+import { CircleAlert } from 'lucide-react';
+
 import type { DatabaseInfo, Theme } from '../api';
 import { AspitMark } from './AspitMark';
 import styles from './AppHeader.module.css';
+import { MainNav } from './MainNav';
 import { SettingsMenu } from './SettingsMenu';
 import { ThemeSwitch } from './ThemeSwitch';
 
 interface AppHeaderProps {
   database: DatabaseInfo;
+  saving: boolean;
+  /** The last save failed and has not been made since. */
+  notSaved: boolean;
   theme: Theme;
   onThemeChange: (theme: Theme) => void;
   onUseAnotherFile: () => void;
@@ -13,6 +19,8 @@ interface AppHeaderProps {
 
 export function AppHeader({
   database,
+  saving,
+  notSaved,
   theme,
   onThemeChange,
   onUseAnotherFile,
@@ -21,14 +29,45 @@ export function AppHeader({
     <header className={styles.header}>
       <AspitMark />
       <span className={styles.appName}>Elevgennemgang</span>
-      {/* The main navigation goes here once the features that need it exist. */}
+      <MainNav />
       <div className={styles.end}>
-        <p role="status" className={styles.saveStatus}>
-          Gemt
-        </p>
+        <SaveStatus saving={saving} notSaved={notSaved} />
         <ThemeSwitch theme={theme} onChange={onThemeChange} />
         <SettingsMenu database={database} onUseAnotherFile={onUseAnotherFile} />
       </div>
     </header>
+  );
+}
+
+/** Steady text, no animation: "Gemt", "Gemmer …" or "Ikke gemt". */
+function SaveStatus({
+  saving,
+  notSaved,
+}: {
+  saving: boolean;
+  notSaved: boolean;
+}) {
+  if (saving) {
+    return (
+      <p role="status" className={styles.saveStatus}>
+        Gemmer …
+      </p>
+    );
+  }
+  if (notSaved) {
+    return (
+      <p
+        role="status"
+        className={[styles.saveStatus, styles.notSaved].join(' ')}
+      >
+        <CircleAlert aria-hidden="true" className={styles.statusIcon} />
+        Ikke gemt
+      </p>
+    );
+  }
+  return (
+    <p role="status" className={styles.saveStatus}>
+      Gemt
+    </p>
   );
 }

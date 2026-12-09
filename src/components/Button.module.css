@@ -44,3 +44,14 @@
 .secondary:hover:not(:disabled) {
   background: var(--surface-container);
 }
+
+.quiet {
+  padding: 0 var(--stack-md);
+  background: transparent;
+  color: var(--primary);
+}
+
+.quiet:hover:not(:disabled) {
+  background: var(--surface-container-high);
+  color: var(--primary-strong);
+}
