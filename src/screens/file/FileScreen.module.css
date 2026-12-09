@@ -34,29 +34,7 @@
 }
 
 .problem {
-  display: flex;
-  gap: var(--stack-md);
   width: 100%;
-  padding: var(--stack-lg);
-  border: 1px solid var(--error);
-  border-radius: var(--rounded);
-  background: var(--surface);
-  text-align: left;
-}
-
-.problemIcon {
-  flex: none;
-  width: var(--icon-size);
-  height: var(--icon-size);
-  margin-top: 4px;
-  color: var(--error);
-}
-
-.problemText {
-  display: grid;
-  gap: var(--stack-sm);
-  font: var(--body-md);
-  color: var(--on-surface);
 }
 
 .path {
