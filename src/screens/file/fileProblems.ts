@@ -1,4 +1,4 @@
-import type { ErrorKind } from '../../api';
+import type { ErrorKind, FileErrorKind } from '../../api';
 
 /** What the user can do about a file problem. */
 export type ProblemAction = 'retry' | 'findFile' | 'chooseAgain';
@@ -17,7 +17,7 @@ const CHOOSE_AGAIN = {
   label: 'Vælg en anden fil',
 } as const;
 
-export const FILE_PROBLEMS: Record<ErrorKind, ProblemText> = {
+const FILE_PROBLEMS: Record<FileErrorKind, ProblemText> = {
   notFound: {
     message:
       'Elevgennemgang kan ikke finde filen med jeres elever og gennemgange. Den kan være flyttet, omdøbt eller ligge på et USB-stik, der ikke er sat i.',
@@ -53,3 +53,13 @@ export const FILE_PROBLEMS: Record<ErrorKind, ProblemText> = {
     actions: [RETRY, FIND_FILE],
   },
 };
+
+/** What to tell the user about a file problem. Opening a file gives only
+ * file error kinds; any other kind is shown as unexpected. */
+export function fileProblem(kind: ErrorKind): ProblemText {
+  return isFileErrorKind(kind) ? FILE_PROBLEMS[kind] : FILE_PROBLEMS.unexpected;
+}
+
+function isFileErrorKind(kind: ErrorKind): kind is FileErrorKind {
+  return Object.hasOwn(FILE_PROBLEMS, kind);
+}

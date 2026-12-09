@@ -1,0 +1,21 @@
+.banner {
+  display: flex;
+  align-items: center;
+  gap: var(--stack-md);
+  padding: var(--stack-md) var(--gutter);
+  border-bottom: 1px solid var(--error);
+  background: var(--surface);
+}
+
+.icon {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  color: var(--error);
+}
+
+.text {
+  flex: 1;
+  font: var(--body-md);
+  color: var(--on-surface);
+}

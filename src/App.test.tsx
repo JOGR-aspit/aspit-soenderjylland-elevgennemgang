@@ -16,6 +16,17 @@ vi.mock('./api', async (importOriginal) => {
     setTheme: vi.fn(() => Promise.resolve()),
     pickNewDatabasePath: vi.fn(),
     pickExistingDatabasePath: vi.fn(),
+    listStudents: vi.fn(() =>
+      Promise.resolve({
+        current: [],
+        former: [],
+        startTerms: {
+          suggested: { term: 'august', year: 2026 },
+          firstYear: 2000,
+          lastYear: 2027,
+        },
+      }),
+    ),
   };
 });
 
@@ -81,7 +92,7 @@ describe('first start', () => {
     expect(api.createDatabase).toHaveBeenCalledWith(current.path);
     expect(await screen.findByText('Gemt')).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: 'Filen er åben' }),
+      await screen.findByRole('heading', { level: 1, name: 'Elever' }),
     ).toBeVisible();
     await openSettings(user);
     expect(screen.getByText('elevgennemgang.sqlite')).toHaveAttribute(

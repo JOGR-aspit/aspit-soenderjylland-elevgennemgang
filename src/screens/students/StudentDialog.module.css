@@ -1,0 +1,61 @@
+.form {
+  display: grid;
+  gap: var(--stack-lg);
+}
+
+.start {
+  display: grid;
+  gap: var(--stack-sm);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  margin-bottom: var(--stack-sm);
+  font: var(--label-md);
+  color: var(--on-surface);
+}
+
+.startControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--stack-md);
+}
+
+/* Looks like a text input (DESIGN.md Text Inputs). */
+.year {
+  min-height: var(--control-height);
+  padding: 0 12px;
+  border: 1px solid var(--outline);
+  border-radius: var(--rounded-sm);
+  background: var(--surface);
+  color: var(--on-surface);
+  font: var(--body-md);
+  cursor: pointer;
+}
+
+/* Next to the buttons, where the eye is after pressing Gem, and in a place
+   that is there anyway, so nothing moves when it appears. */
+.added {
+  display: flex;
+  align-items: center;
+  gap: var(--stack-sm);
+  margin-left: var(--stack-sm);
+  font: var(--body-md);
+  color: var(--on-surface);
+}
+
+.addedIcon {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  color: var(--primary);
+}
+
+.buttons {
+  display: flex;
+  align-items: center;
+  gap: var(--stack-md);
+}

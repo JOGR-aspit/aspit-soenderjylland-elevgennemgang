@@ -11,6 +11,9 @@ import type {
   DialogText,
   ErrorKind,
   NewFileDialogText,
+  SaveStudentResult,
+  StudentInput,
+  StudentList,
   Theme,
 } from './types';
 
@@ -19,7 +22,16 @@ export type {
   DatabaseStatus,
   DialogText,
   ErrorKind,
+  FileErrorKind,
+  NameProblem,
   NewFileDialogText,
+  SaveStudentResult,
+  StartTerm,
+  StartTermChoices,
+  Student,
+  StudentInput,
+  StudentList,
+  Term,
   Theme,
 } from './types';
 
@@ -40,6 +52,8 @@ const ERROR_KINDS: readonly ErrorKind[] = [
   'migrationFailed',
   'cannotWrite',
   'cannotOpen',
+  'noFileOpen',
+  'studentNotFound',
 ];
 
 /** The kind of an error from the core, or `unexpected` for anything else. */
@@ -91,6 +105,40 @@ export function openDatabase(path: string): Promise<DatabaseInfo> {
 
 export function setTheme(theme: Theme): Promise<void> {
   return call('set_theme', { theme });
+}
+
+export function listStudents(): Promise<StudentList> {
+  return call('list_students');
+}
+
+interface SaveOptions {
+  /** Save even if another student has the same name. */
+  allowSameName: boolean;
+}
+
+export function addStudent(
+  student: StudentInput,
+  { allowSameName }: SaveOptions,
+): Promise<SaveStudentResult> {
+  return call('add_student', { student, allowSameName });
+}
+
+export function updateStudent(
+  id: number,
+  student: StudentInput,
+  { allowSameName }: SaveOptions,
+): Promise<SaveStudentResult> {
+  return call('update_student', { id, student, allowSameName });
+}
+
+/** Moves a student to the former students. Gives the new list. */
+export function archiveStudent(id: number): Promise<StudentList> {
+  return call('archive_student', { id });
+}
+
+/** Moves a former student back. Gives the new list. */
+export function restoreStudent(id: number): Promise<StudentList> {
+  return call('restore_student', { id });
 }
 
 const FILE_FILTERS = [{ name: 'Elevgennemgang', extensions: ['sqlite'] }];

@@ -4,25 +4,15 @@
   min-height: 100%;
 }
 
+/* The header and the save banner stay in view while the content scrolls,
+   so a failed save is never out of sight. */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+}
+
 .content {
   flex: 1;
-  display: grid;
-  place-items: center;
   padding: var(--stack-xl) var(--gutter);
-}
-
-.empty {
-  display: grid;
-  gap: var(--stack-md);
-  max-width: 40rem;
-  text-align: center;
-}
-
-.heading {
-  font: var(--headline-md);
-}
-
-.text {
-  font: var(--body-md);
-  color: var(--on-surface-variant);
 }

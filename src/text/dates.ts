@@ -1,0 +1,9 @@
+/** A date from the core (YYYY-MM-DD) in the short Danish format for lists,
+ * for example 09-12-2026 (DESIGN.md). Built from the parts, so no time zone
+ * can move it to another day. */
+export function shortDate(isoDate: string): string {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (!parts) return isoDate;
+  const [, year, month, day] = parts;
+  return `${day ?? ''}-${month ?? ''}-${year ?? ''}`;
+}
