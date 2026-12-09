@@ -1,0 +1,46 @@
+.switch {
+  display: inline-flex;
+  padding: 3px;
+  gap: 3px;
+  border: 1px solid var(--outline);
+  border-radius: var(--rounded-sm);
+  background: var(--surface);
+}
+
+.option {
+  display: inline-flex;
+  align-items: center;
+  min-height: calc(var(--control-height) - 8px);
+  padding: 0 var(--stack-md);
+  border-radius: calc(var(--rounded-sm) - 2px);
+  font: var(--label-md);
+  color: var(--on-surface);
+  cursor: pointer;
+  transition:
+    background-color var(--transition),
+    color var(--transition);
+}
+
+.option:hover {
+  background: var(--surface-container);
+}
+
+.option:has(.input:checked) {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.option:has(.input:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Hidden visually, still focusable and announced. */
+.input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}

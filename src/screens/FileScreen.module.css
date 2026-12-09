@@ -1,0 +1,70 @@
+.screen {
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  padding: var(--stack-xl) var(--gutter);
+}
+
+.column {
+  display: grid;
+  justify-items: center;
+  gap: var(--stack-lg);
+  width: min(40rem, 100%);
+  text-align: center;
+}
+
+.mark {
+  height: 112px;
+}
+
+.title {
+  font: var(--headline-lg);
+}
+
+.text {
+  font: var(--body-md);
+  color: var(--on-surface);
+}
+
+.actions {
+  display: grid;
+  gap: var(--stack-md);
+  width: min(26rem, 100%);
+  margin-top: var(--stack-sm);
+}
+
+.problem {
+  display: flex;
+  gap: var(--stack-md);
+  width: 100%;
+  padding: var(--stack-lg);
+  border: 1px solid var(--error);
+  border-radius: var(--rounded);
+  background: var(--surface);
+  text-align: left;
+}
+
+.problemIcon {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  margin-top: 4px;
+  color: var(--error);
+}
+
+.problemText {
+  display: grid;
+  gap: var(--stack-sm);
+  font: var(--body-md);
+  color: var(--on-surface);
+}
+
+.path {
+  font: var(--body-sm);
+  color: var(--on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+.cancel {
+  width: min(26rem, 100%);
+}

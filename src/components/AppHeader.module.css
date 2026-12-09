@@ -1,0 +1,29 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  gap: var(--stack-md);
+  height: var(--header-height);
+  padding: 0 var(--gutter);
+  border-bottom: 1px solid var(--outline-variant);
+  background: var(--surface);
+}
+
+.appName {
+  font: var(--headline-sm);
+  color: var(--primary-strong);
+}
+
+.end {
+  display: flex;
+  align-items: center;
+  gap: var(--stack-lg);
+  margin-left: auto;
+}
+
+.saveStatus {
+  font: var(--label-md);
+  color: var(--on-surface-variant);
+}
