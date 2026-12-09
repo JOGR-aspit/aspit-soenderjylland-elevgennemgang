@@ -16,10 +16,11 @@ import {
 } from '../../api';
 import { Button } from '../../components/Button';
 import type { Save } from '../../components/useSaver';
+import { groupBySemester, sortByName } from '../semesterGroups';
 import { StudentDialog } from './StudentDialog';
-import { groupBySemester, sortByName } from './studentGroups';
 import styles from './StudentListView.module.css';
 import { StudentRow, type MoveAction, type RowAction } from './StudentRow';
+import { STARTS_LATER } from './studentText';
 
 interface StudentListViewProps {
   list: StudentList;
@@ -52,7 +53,7 @@ export function StudentListView({
   const formerRef = useRef<HTMLElement>(null);
   const focusTarget = useRef<FocusTarget | null>(null);
 
-  const groups = groupBySemester(list.current);
+  const groups = groupBySemester(list.current, STARTS_LATER);
   const former = sortByName(list.former);
 
   // A moved or changed row is rendered anew, so focus would fall back to

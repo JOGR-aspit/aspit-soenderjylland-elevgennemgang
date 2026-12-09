@@ -10,10 +10,6 @@ export function termText({ term, year }: StartTerm): string {
   return `${MONTHS[term]} ${String(year)}`;
 }
 
-export function semesterTitle(semester: number): string {
-  return `${String(semester)}. semester`;
-}
-
 export const STARTS_LATER = 'Starter senere';
 
 /** When the student started, or will start if they have no semester yet. */
