@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use crate::error::AppError;
 use crate::storage::config::{AppConfig, ConfigFile};
 use crate::storage::database::Database;
 
@@ -16,10 +17,6 @@ pub struct AppState {
 #[derive(Debug)]
 pub struct OpenDatabase {
     pub path: PathBuf,
-    #[expect(
-        dead_code,
-        reason = "read by the features that add data, from milestone 2; held now so the file stays open"
-    )]
     pub database: Database,
 }
 
@@ -35,6 +32,17 @@ impl AppState {
 
     pub fn database(&self) -> MutexGuard<'_, Option<OpenDatabase>> {
         self.database.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Runs `work` with the open file, holding it for the whole call so a
+    /// check and the write that follows it see the same data.
+    pub fn with_database<T>(
+        &self,
+        work: impl FnOnce(&Database) -> Result<T, AppError>,
+    ) -> Result<T, AppError> {
+        let open = self.database();
+        let open = open.as_ref().ok_or(AppError::NoFileOpen)?;
+        work(&open.database)
     }
 
     pub fn config(&self) -> MutexGuard<'_, AppConfig> {

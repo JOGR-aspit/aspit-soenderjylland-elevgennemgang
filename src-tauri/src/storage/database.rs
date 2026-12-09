@@ -24,14 +24,8 @@ pub enum OpenMode {
 /// An open, checked and migrated Elevgennemgang database file.
 #[derive(Debug)]
 pub struct Database {
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "read by the features that add data, from milestone 2"
-        )
-    )]
-    conn: Connection,
+    /// Used by the table modules next to this one, such as `storage::students`.
+    pub(super) conn: Connection,
 }
 
 impl Database {
@@ -260,6 +254,18 @@ mod tests {
 
         assert_eq!(schema_version(database.connection()), 2);
         assert!(table_exists(database.connection(), "second"));
+    }
+
+    #[test]
+    fn a_file_from_milestone_1_gets_the_students_table() {
+        let (_dir, path) = temp_path("elevgennemgang.sqlite");
+        // Milestone 1 shipped without migrations.
+        drop(Database::open_with_migrations(&path, OpenMode::Create, &[]).unwrap());
+
+        let database = Database::open(&path, OpenMode::Existing).unwrap();
+
+        assert_eq!(schema_version(database.connection()), 1);
+        assert!(table_exists(database.connection(), "students"));
     }
 
     #[test]

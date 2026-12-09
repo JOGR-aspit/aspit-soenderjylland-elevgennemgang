@@ -9,7 +9,7 @@ use crate::storage::sqlite_errors;
 /// brings a file to schema version `n`. A feature adds its tables by appending
 /// a migration; a migration that has shipped is never edited. Migrations must
 /// not contain transaction statements, because each one runs in a transaction.
-pub const MIGRATIONS: &[&str] = &[];
+pub const MIGRATIONS: &[&str] = &[include_str!("migrations/0001_students.sql")];
 
 /// The schema version a file has after all `migrations` have run.
 pub fn latest_version(migrations: &[&str]) -> i64 {
