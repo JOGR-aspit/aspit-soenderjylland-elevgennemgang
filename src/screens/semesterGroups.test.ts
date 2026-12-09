@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Student } from '../api';
-import { groupBySemester, sortByName } from './semesterGroups';
+import { groupBySemester, inSemesterOrder, sortByName } from './semesterGroups';
 
 function student(name: string, semester: number | null): Student {
   return {
@@ -56,5 +56,25 @@ describe('semester groups', () => {
       'Starter senere',
     ]);
     expect(names(groups[1]?.students ?? [])).toEqual(['Anna', 'Bo']);
+  });
+
+  it('puts students in the order of their groups, without the groups', () => {
+    const ordered = inSemesterOrder([
+      student('Cecilie', 10),
+      student('Ny', null),
+      student('Bo', 2),
+      student('Åse', 1),
+      student('Anna', 2),
+      student('Dorte', 1),
+    ]);
+
+    expect(names(ordered)).toEqual([
+      'Dorte',
+      'Åse',
+      'Anna',
+      'Bo',
+      'Cecilie',
+      'Ny',
+    ]);
   });
 });
