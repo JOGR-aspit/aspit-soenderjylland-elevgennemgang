@@ -258,3 +258,25 @@ export interface History {
   /** Oldest first. */
   reviews: HistoryReview[];
 }
+
+/** A student with action points in the review. */
+export interface StudentActionPoints {
+  id: number;
+  name: string;
+  /** The semester on the review date, calculated by the core; null if the
+   * student's start term was changed to after it. */
+  semester: number | null;
+  colour: Colour | null;
+  /** In the order they were typed. */
+  actionPoints: string[];
+}
+
+/** The action points from the latest review, also one in progress. */
+export interface ActionPointList {
+  reviewId: number;
+  /** YYYY-MM-DD. */
+  heldOn: string;
+  /** Only the students with action points, current or former, unsorted;
+   * the interface sorts names for display. */
+  students: StudentActionPoints[];
+}

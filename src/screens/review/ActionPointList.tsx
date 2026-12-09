@@ -7,6 +7,8 @@ import { limitText } from './reviewText';
 interface ActionPointListProps {
   fields: readonly ActionPointField[];
   maxChars: number;
+  /** The first field gets the cursor when the list appears. */
+  autoFocusFirst: boolean;
   onChange: (fields: readonly ActionPointField[]) => void;
 }
 
@@ -17,6 +19,7 @@ interface ActionPointListProps {
 export function ActionPointList({
   fields,
   maxChars,
+  autoFocusFirst,
   onChange,
 }: ActionPointListProps) {
   const labelId = useId();
@@ -52,6 +55,7 @@ export function ActionPointList({
                   else inputs.current.delete(field.id);
                 }}
                 type="text"
+                autoFocus={autoFocusFirst && index === 0}
                 aria-label={
                   last ? 'Ny handling' : `Handling ${String(index + 1)}`
                 }

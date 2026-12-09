@@ -1,0 +1,85 @@
+import { useCallback } from 'react';
+
+import { actionPointList } from '../../api';
+import { EmptyState } from '../../components/EmptyState';
+import { ReadProblem } from '../../components/ReadProblem';
+import { useLoaded } from '../../components/useLoaded';
+import type { StudentInReview } from '../review/reviewPlace';
+import { ActionPointGroups } from './ActionPointGroups';
+import styles from './ActionPointsScreen.module.css';
+import { countText, TITLE, titleText } from './actionPointText';
+
+const CANNOT_READ =
+  'Elevgennemgang kan ikke læse handlingerne fra filen. Filen er ikke ændret. Prøv igen, eller brug en anden fil.';
+
+interface ActionPointsScreenProps {
+  flush: () => Promise<boolean>;
+  /** Opens the review screen at a student, to correct their action
+   * points. */
+  onOpenStudent: (chosen: StudentInReview) => void;
+  onUseAnotherFile: () => void;
+}
+
+/** "Handlinger": every action point from the latest review, grouped by
+ * student, to read aloud at the end of a meeting
+ * (features/action-points.md). It is read after waiting changes are saved,
+ * so an action point just typed or corrected is in it. */
+export function ActionPointsScreen({
+  flush,
+  onOpenStudent,
+  onUseAnotherFile,
+}: ActionPointsScreenProps) {
+  const read = useCallback(() => flush().then(actionPointList), [flush]);
+  const loaded = useLoaded(read);
+
+  // The title names the review, so it waits for the read.
+  if (loaded.state === 'loading') return null;
+  if (loaded.state === 'failed') {
+    return (
+      <div className={styles.screen}>
+        <h1 className={styles.title}>{TITLE}</h1>
+        <ReadProblem
+          message={CANNOT_READ}
+          onRetry={loaded.reload}
+          onUseAnotherFile={onUseAnotherFile}
+        />
+      </div>
+    );
+  }
+
+  const list = loaded.data;
+  if (list === null) {
+    return (
+      <div className={styles.screen}>
+        <h1 className={styles.title}>{TITLE}</h1>
+        <EmptyState
+          title="Ingen gennemgange endnu"
+          hint="Når I har holdt en gennemgang, står dens handlinger her."
+        />
+      </div>
+    );
+  }
+  return (
+    <div className={styles.screen}>
+      <div className={styles.header}>
+        <h1 className={styles.title}>{titleText(list.heldOn)}</h1>
+        {list.students.length > 0 && (
+          <p className={styles.count}>{countText(list.students)}</p>
+        )}
+      </div>
+      {list.students.length > 0 ? (
+        <ActionPointGroups
+          list={list}
+          onOpenStudent={(studentId) => {
+            onOpenStudent({ reviewId: list.reviewId, studentId });
+          }}
+        />
+      ) : (
+        <EmptyState
+          title="Ingen handlinger i denne gennemgang"
+          hint="Handlingerne skrives for hver elev under Gennemgang."
+        />
+      )}
+    </div>
+  );
+}

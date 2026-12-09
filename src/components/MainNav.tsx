@@ -1,12 +1,13 @@
 import styles from './MainNav.module.css';
 
 /** The screens in the main navigation, in the order shown (DESIGN.md Main
- * Navigation). Handlinger arrives with milestone 5. */
-export type ScreenName = 'review' | 'overview' | 'students';
+ * Navigation). */
+export type ScreenName = 'review' | 'overview' | 'actionPoints' | 'students';
 
 const SCREENS: readonly { screen: ScreenName; label: string }[] = [
   { screen: 'review', label: 'Gennemgang' },
   { screen: 'overview', label: 'Overblik' },
+  { screen: 'actionPoints', label: 'Handlinger' },
   { screen: 'students', label: 'Elever' },
 ];
 

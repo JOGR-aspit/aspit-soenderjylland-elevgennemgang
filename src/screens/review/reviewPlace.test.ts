@@ -50,6 +50,27 @@ describe('the student the review screen opens at', () => {
     ).toBe(3);
   });
 
+  it('is the student chosen on another screen, before the one who was open', () => {
+    expect(
+      studentToOpen(
+        students,
+        7,
+        { reviewId: 7, studentId: 3, index: 2 },
+        { reviewId: 7, studentId: 1 },
+      )?.id,
+    ).toBe(1);
+  });
+
+  it('ignores a student chosen in another review, or one not in it', () => {
+    const place = { reviewId: 7, studentId: 3, index: 2 };
+    expect(
+      studentToOpen(students, 7, place, { reviewId: 6, studentId: 1 })?.id,
+    ).toBe(3);
+    expect(
+      studentToOpen(students, 7, place, { reviewId: 7, studentId: 9 })?.id,
+    ).toBe(3);
+  });
+
   it('ignores a place in another review', () => {
     expect(
       studentToOpen(students, 8, { reviewId: 7, studentId: 3, index: 2 })?.id,

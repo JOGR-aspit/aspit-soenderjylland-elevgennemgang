@@ -5,10 +5,11 @@ import { AppHeader } from '../components/AppHeader';
 import type { ScreenName } from '../components/MainNav';
 import { SaveBanner } from '../components/SaveBanner';
 import { useSaver } from '../components/useSaver';
+import { ActionPointsScreen } from './actionPoints/ActionPointsScreen';
 import { HistoryScreen } from './history/HistoryScreen';
 import styles from './MainShell.module.css';
 import { OverviewScreen } from './overview/OverviewScreen';
-import type { ReviewMemory } from './review/reviewPlace';
+import type { ReviewMemory, StudentInReview } from './review/reviewPlace';
 import { ReviewScreen } from './review/ReviewScreen';
 import { StudentsScreen } from './students/StudentsScreen';
 import { UnsavedDialog, type Leaving } from './UnsavedDialog';
@@ -39,6 +40,8 @@ export function MainShell({
   /** The student whose history was just closed, so `screen` can put focus
    * back where the user left it. */
   const [returnTo, setReturnTo] = useState<number | null>(null);
+  /** The student chosen on Handlinger, whom the review screen opens at. */
+  const [reviewAt, setReviewAt] = useState<StudentInReview | null>(null);
   const [reviewMemory, setReviewMemory] = useState<ReviewMemory | null>(null);
   const [leaving, setLeaving] = useState<Leaving | null>(null);
 
@@ -57,12 +60,20 @@ export function MainShell({
     void flush();
     setHistory(null);
     setReturnTo(null);
+    setReviewAt(null);
     setScreen(next);
+  }
+
+  function showReviewAt(chosen: StudentInReview) {
+    showScreen('review');
+    setReviewAt(chosen);
   }
 
   function showHistory(studentId: number) {
     void flush();
     setReturnTo(null);
+    // Back from the history, the review opens where the user left it.
+    setReviewAt(null);
     setHistory(studentId);
   }
 
@@ -93,6 +104,7 @@ export function MainShell({
           <ReviewScreen
             saver={saver}
             memory={reviewMemory}
+            openAt={reviewAt}
             onLeave={setReviewMemory}
             onShowHistory={showHistory}
             onUseAnotherFile={chooseAnotherFile}
@@ -107,6 +119,14 @@ export function MainShell({
             onShowStudents={() => {
               showScreen('students');
             }}
+            onUseAnotherFile={chooseAnotherFile}
+          />
+        );
+      case 'actionPoints':
+        return (
+          <ActionPointsScreen
+            flush={flush}
+            onOpenStudent={showReviewAt}
             onUseAnotherFile={chooseAnotherFile}
           />
         );

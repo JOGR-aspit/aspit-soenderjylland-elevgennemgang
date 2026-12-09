@@ -6,6 +6,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open, save } from '@tauri-apps/plugin-dialog';
 
 import type {
+  ActionPointList,
   ChangeDateResult,
   DatabaseInfo,
   DatabaseStatus,
@@ -26,6 +27,7 @@ import type {
 } from './types';
 
 export type {
+  ActionPointList,
   ChangeDateResult,
   Colour,
   ColourDrop,
@@ -55,6 +57,7 @@ export type {
   StartTermChoices,
   Strip,
   Student,
+  StudentActionPoints,
   StudentEntries,
   StudentInput,
   StudentList,
@@ -208,6 +211,12 @@ export function overview(): Promise<Overview> {
 /** Every review a student, current or former, took part in. */
 export function studentHistory(studentId: number): Promise<History> {
   return call('student_history', { studentId });
+}
+
+/** The action points from the latest review, grouped by student, or null
+ * before the first review. */
+export function actionPointList(): Promise<ActionPointList | null> {
+  return call('action_point_list');
 }
 
 /** Calls `beforeClose` when the user closes the window. The window closes
