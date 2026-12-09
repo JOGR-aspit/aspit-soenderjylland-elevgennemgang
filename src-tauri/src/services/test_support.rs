@@ -2,17 +2,70 @@
 
 use std::path::{Path, PathBuf};
 
+use chrono::NaiveDate;
+
+use crate::domain::reviews::{Colour, Entry};
+use crate::domain::semester::StartTerm;
 use crate::services::database_file;
+use crate::services::reviews::{self, Review, ReviewPage, StartOutcome};
+use crate::services::students::{self, StudentInput};
 use crate::state::AppState;
 use crate::storage::database::OpenMode;
 
-/// The app with a new, empty file open, in a folder that is removed when
-/// the returned `TempDir` is dropped.
-pub fn app_with_new_file() -> (tempfile::TempDir, AppState) {
+/// The day the service tests run on.
+pub const TODAY: NaiveDate = NaiveDate::from_ymd_opt(2026, 12, 9).unwrap();
+
+/// The app with a file open. Each test module adds the helpers only it
+/// needs in an `impl App` of its own.
+pub struct App {
+    /// Removed when the app is dropped.
+    pub dir: tempfile::TempDir,
+    pub state: AppState,
+}
+
+/// The app with a new, empty file open.
+pub fn app_with_new_file() -> App {
     let dir = tempfile::tempdir().unwrap();
     let state = AppState::load(&config_dir(dir.path()));
     database_file::open(&state, &database_path(dir.path()), OpenMode::Create).unwrap();
-    (dir, state)
+    App { dir, state }
+}
+
+impl App {
+    /// Adds a student, also one with another student's name. IDs count
+    /// from 1 in the order students are added.
+    pub fn add_student(&self, name: &str, start: StartTerm) {
+        let input = StudentInput {
+            name: name.into(),
+            start,
+        };
+        students::add(&self.state, &input, true, TODAY).unwrap();
+    }
+
+    /// Starts a review on `date`. Reviews get IDs from 1 in the order they
+    /// start.
+    pub fn start(&self, date: NaiveDate) -> ReviewPage {
+        match reviews::start(&self.state, date, TODAY).unwrap() {
+            StartOutcome::Started { page } => page,
+            other => panic!("expected the review to start, got {other:?}"),
+        }
+    }
+
+    pub fn save(&self, review: i64, student: i64, typed: Entry) -> Review {
+        reviews::save_entry(&self.state, review, student, typed).unwrap()
+    }
+}
+
+pub fn date(year: i32, month: u32, day: u32) -> NaiveDate {
+    NaiveDate::from_ymd_opt(year, month, day).unwrap()
+}
+
+pub fn entry(colour: Option<Colour>, summary: &str, action_points: &[&str]) -> Entry {
+    Entry {
+        colour,
+        summary: summary.into(),
+        action_points: action_points.iter().map(|&point| point.into()).collect(),
+    }
 }
 
 /// Where `app_with_new_file` keeps the app configuration.

@@ -200,21 +200,8 @@ mod tests {
     use super::*;
     use crate::domain::semester::test_terms::{august, january};
     use crate::services::database_file;
-    use crate::services::test_support::{self, FailingWrites};
+    use crate::services::test_support::{self, App, FailingWrites, TODAY, app_with_new_file};
     use crate::test_log;
-
-    const TODAY: NaiveDate = NaiveDate::from_ymd_opt(2026, 12, 9).unwrap();
-
-    struct App {
-        dir: tempfile::TempDir,
-        state: AppState,
-    }
-
-    /// The app with a new, empty file open.
-    fn app_with_new_file() -> App {
-        let (dir, state) = test_support::app_with_new_file();
-        App { dir, state }
-    }
 
     fn input(name: &str, start: StartTerm) -> StudentInput {
         StudentInput {
