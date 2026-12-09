@@ -1,4 +1,3 @@
-import { CircleAlert } from 'lucide-react';
 import { useState } from 'react';
 
 import {
@@ -12,6 +11,7 @@ import {
 } from '../../api';
 import { AspitMark } from '../../components/AspitMark';
 import { Button } from '../../components/Button';
+import { Notice } from '../../components/Notice';
 import { useFocusOnChange } from '../../components/useFocusOnChange';
 import styles from './FileScreen.module.css';
 import { FILE_PROBLEMS, type ProblemAction } from './fileProblems';
@@ -104,15 +104,12 @@ export function FileScreen({
         </h1>
         {problem ? (
           <>
-            <div role="alert" className={styles.problem}>
-              <CircleAlert aria-hidden="true" className={styles.problemIcon} />
-              <div className={styles.problemText}>
-                <p>{FILE_PROBLEMS[problem.error].message}</p>
-                {problem.path !== null && (
-                  <p className={styles.path}>{problem.path}</p>
-                )}
-              </div>
-            </div>
+            <Notice tone="problem" className={styles.problem}>
+              <p>{FILE_PROBLEMS[problem.error].message}</p>
+              {problem.path !== null && (
+                <p className={styles.path}>{problem.path}</p>
+              )}
+            </Notice>
             <div className={styles.actions}>
               {FILE_PROBLEMS[problem.error].actions.map(
                 ({ action, label }, index) => (

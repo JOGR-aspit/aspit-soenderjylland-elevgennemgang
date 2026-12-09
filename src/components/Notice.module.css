@@ -1,0 +1,40 @@
+.notice {
+  display: flex;
+  gap: var(--stack-md);
+  padding: var(--stack-lg);
+  border: 1px solid;
+  border-radius: var(--rounded);
+  text-align: left;
+}
+
+.problem {
+  border-color: var(--error);
+  background: var(--surface);
+}
+
+.warning {
+  border-color: var(--outline);
+  background: var(--surface-container);
+}
+
+.icon {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  margin-top: 4px;
+}
+
+.problem .icon {
+  color: var(--error);
+}
+
+.warning .icon {
+  color: var(--on-surface);
+}
+
+.text {
+  display: grid;
+  gap: var(--stack-sm);
+  font: var(--body-md);
+  color: var(--on-surface);
+}
