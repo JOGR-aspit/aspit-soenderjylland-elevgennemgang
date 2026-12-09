@@ -1,0 +1,10 @@
+.text {
+  font: var(--body-md);
+  color: var(--on-surface);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--stack-md);
+}

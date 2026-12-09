@@ -27,6 +27,10 @@
   --stack-lg: 24px;
   --stack-xl: 40px;
 
+  --status-swatch: 28px;
+  --status-swatch-large: 56px;
+  --summary-rows: 6;
+
   --icon-size: 24px;
   --focus-ring-width: 3px;
   --focus-ring-offset: 2px;
@@ -56,6 +60,13 @@
   --focus: #194541;
   --error: #9a3f55;
   --on-error: #ffffff;
+
+  /* Student status: fills and marks only, never text colour. Yellow gets a
+     darker edge, because the yellow alone does not reach 3:1. */
+  --status-red: #c42f2f;
+  --status-yellow: #e8b100;
+  --status-yellow-edge: #8a6a00;
+  --status-green: #22803a;
 }
 
 :root[data-theme='dark'] {
@@ -78,4 +89,9 @@
   --focus: #a0d2c4;
   --error: #e58ca2;
   --on-error: #101714;
+
+  --status-red: #f26457;
+  --status-yellow: #f5c84c;
+  --status-yellow-edge: #f5c84c;
+  --status-green: #4fb466;
 }

@@ -10,6 +10,15 @@ vi.mock('../../api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api')>();
   return {
     ...actual,
+    reviewPage: vi.fn(() =>
+      Promise.resolve({
+        today: '2026-12-09',
+        latest: null,
+        canStart: true,
+        limits: { summaryMaxChars: 2000, actionPointMaxChars: 300 },
+      }),
+    ),
+    onWindowClose: vi.fn(() => Promise.resolve(() => undefined)),
     listStudents: vi.fn(),
     addStudent: vi.fn(),
     updateStudent: vi.fn(),
@@ -51,7 +60,8 @@ const file = {
   fileName: 'elevgennemgang.sqlite',
 };
 
-function showStudents(list: StudentList) {
+/** The app opens on Gennemgang; the user chooses Elever. */
+async function showStudents(list: StudentList) {
   vi.mocked(api.listStudents).mockResolvedValue(list);
   const user = userEvent.setup();
   render(
@@ -62,6 +72,7 @@ function showStudents(list: StudentList) {
       onUseAnotherFile={vi.fn()}
     />,
   );
+  await user.click(await screen.findByRole('button', { name: 'Elever' }));
   return user;
 }
 
@@ -104,7 +115,7 @@ beforeEach(() => {
 
 describe('the student list', () => {
   it('shows Elever as the current place in the navigation', async () => {
-    showStudents(studentList([]));
+    await showStudents(studentList([]));
 
     const nav = await screen.findByRole('navigation', { name: 'Hovedmenu' });
     expect(within(nav).getByRole('button', { name: 'Elever' })).toHaveAttribute(
@@ -117,7 +128,7 @@ describe('the student list', () => {
   });
 
   it('groups current students by semester, semester 1 first, and students who start later last', async () => {
-    showStudents(
+    await showStudents(
       studentList([
         student('Søren Lund', august(2025), 3),
         student('Ny Elev', august(2027), null),
@@ -140,7 +151,7 @@ describe('the student list', () => {
   });
 
   it('sorts names the Danish way, with Æ, Ø and Å after Z', async () => {
-    showStudents(
+    await showStudents(
       studentList([
         student('Åse Holm', january(2025), 4),
         student('Ærø Dam', january(2025), 4),
@@ -161,7 +172,7 @@ describe('the student list', () => {
   });
 
   it('says so when there are no students yet', async () => {
-    showStudents(studentList([]));
+    await showStudents(studentList([]));
 
     expect(await screen.findByText('Ingen elever endnu')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Tilføj elev' })).toBeVisible();
@@ -171,7 +182,7 @@ describe('the student list', () => {
     vi.mocked(api.listStudents).mockRejectedValueOnce(
       new api.ApiError('cannotOpen'),
     );
-    const user = showStudents(
+    const user = await showStudents(
       studentList([student('Bo Berg', august(2026), 1)]),
     );
 
@@ -190,7 +201,7 @@ describe('the student list', () => {
 
 describe('adding students', () => {
   it('starts in the current term and keeps the form open for the next student', async () => {
-    const user = showStudents(studentList([]));
+    const user = await showStudents(studentList([]));
     const mads = student('Mads Hansen', january(2025), 4);
     const peter = student('Peter Jensen', january(2025), 4);
     vi.mocked(api.addStudent)
@@ -241,7 +252,7 @@ describe('adding students', () => {
   });
 
   it('closes with Escape', async () => {
-    const user = showStudents(studentList([]));
+    const user = await showStudents(studentList([]));
     await openAddDialog(user);
 
     await user.keyboard('{Escape}');
@@ -250,7 +261,7 @@ describe('adding students', () => {
   });
 
   it('shows the problem with the name under the field', async () => {
-    const user = showStudents(studentList([]));
+    const user = await showStudents(studentList([]));
     vi.mocked(api.addStudent)
       .mockResolvedValueOnce({
         outcome: 'invalidName',
@@ -279,7 +290,7 @@ describe('adding students', () => {
   });
 
   it('warns about a name another student has, and saves it when the user says so', async () => {
-    const user = showStudents(studentList([]));
+    const user = await showStudents(studentList([]));
     const second = student('Mads Hansen', august(2026), 1);
     vi.mocked(api.addStudent)
       .mockResolvedValueOnce({
@@ -314,7 +325,7 @@ describe('adding students', () => {
   });
 
   it('drops the warning when the name changes', async () => {
-    const user = showStudents(studentList([]));
+    const user = await showStudents(studentList([]));
     vi.mocked(api.addStudent).mockResolvedValueOnce({
       outcome: 'sameName',
       others: [
@@ -343,7 +354,7 @@ describe('adding students', () => {
 describe('changing a student', () => {
   it('saves a new name and start term, and keeps focus on the student', async () => {
     const mads = student('Mads Hansen', august(2025), 3);
-    const user = showStudents(studentList([mads]));
+    const user = await showStudents(studentList([mads]));
     vi.mocked(api.updateStudent).mockResolvedValue({
       outcome: 'saved',
       list: studentList([
@@ -387,7 +398,7 @@ describe('changing a student', () => {
     // A start year after "next year" happens when the computer's clock was
     // set back after the student was added.
     const later = student('Alma Vestergaard', august(2029), null);
-    const user = showStudents(studentList([later]));
+    const user = await showStudents(studentList([later]));
 
     await user.click(
       await screen.findByRole('button', {
@@ -409,7 +420,7 @@ describe('former students', () => {
     const mads = student('Mads Hansen', august(2025), 3);
     const bo = student('Bo Berg', august(2025), 3);
     const formerMads = { ...mads, archivedOn: '2026-12-09', current: false };
-    const user = showStudents(studentList([mads, bo]));
+    const user = await showStudents(studentList([mads, bo]));
     vi.mocked(api.archiveStudent).mockResolvedValue(
       studentList([bo], [formerMads]),
     );
@@ -463,7 +474,7 @@ describe('former students', () => {
 
 describe('when saving fails', () => {
   it('keeps the form and what was typed, and says nothing was saved', async () => {
-    const user = showStudents(studentList([]));
+    const user = await showStudents(studentList([]));
     const mads = student('Mads Hansen', august(2026), 1);
     vi.mocked(api.addStudent)
       .mockRejectedValueOnce(new api.ApiError('cannotWrite'))
@@ -499,7 +510,7 @@ describe('when saving fails', () => {
 
   it('tries a failed move again from the banner', async () => {
     const mads = student('Mads Hansen', august(2025), 3);
-    const user = showStudents(studentList([mads]));
+    const user = await showStudents(studentList([mads]));
     vi.mocked(api.archiveStudent)
       .mockRejectedValueOnce(new api.ApiError('cannotWrite'))
       .mockResolvedValueOnce(

@@ -5,7 +5,12 @@ export type Theme = 'light' | 'dark';
 
 /** The error kinds of `AppError` in src-tauri/src/error.rs, plus `unexpected`
  * for anything that did not come from the core as a typed error. */
-export type ErrorKind = FileErrorKind | 'noFileOpen' | 'studentNotFound';
+export type ErrorKind =
+  | FileErrorKind
+  | 'noFileOpen'
+  | 'studentNotFound'
+  | 'reviewClosed'
+  | 'invalidEntry';
 
 /** The error kinds that opening or creating a file can give. */
 export type FileErrorKind =
@@ -92,3 +97,101 @@ export type SaveStudentResult =
   /** Other students, current or former, have the same name; saving with
    * `allowSameName` saves anyway. */
   | { outcome: 'sameName'; others: Student[] };
+
+/** A student's colour in a review: Grøn, Gul or Rød. */
+export type Colour = 'green' | 'yellow' | 'red';
+
+/** One student's entry in one review, as typed or as stored. */
+export interface Entry {
+  colour: Colour | null;
+  summary: string;
+  /** In the order typed. The core leaves out empty ones. */
+  actionPoints: string[];
+}
+
+/** A student's entry from an earlier review, with that review's date. */
+export interface PreviousEntry extends Entry {
+  /** YYYY-MM-DD. */
+  heldOn: string;
+}
+
+/** A participant as the review's student list shows them. */
+export interface ReviewStudent {
+  id: number;
+  name: string;
+  /** The semester on the review date, calculated by the core; null if the
+   * student's start term was changed to after it. */
+  semester: number | null;
+  colour: Colour | null;
+  /** The entry has text but no colour ("Mangler farve"). */
+  lacksColour: boolean;
+}
+
+export interface Progress {
+  coloured: number;
+  total: number;
+  /** Every student has a colour: the review is done. */
+  complete: boolean;
+}
+
+/** The latest review: what its student list and header show. */
+export interface Review {
+  id: number;
+  /** YYYY-MM-DD. */
+  heldOn: string;
+  /** The earliest date the review can be moved to: the date of the review
+   * before it, if any. */
+  earliestDate: string | null;
+  /** Unsorted; the interface sorts names for display. */
+  students: ReviewStudent[];
+  progress: Progress;
+}
+
+export interface StudentEntries {
+  studentId: number;
+  /** This review's entry, if one has been made. */
+  entry: Entry | null;
+  previous: PreviousEntry | null;
+}
+
+export interface LatestReview {
+  review: Review;
+  /** One per participant. */
+  entries: StudentEntries[];
+}
+
+/** The longest texts an entry can have, in characters. */
+export interface EntryLimits {
+  summaryMaxChars: number;
+  actionPointMaxChars: number;
+}
+
+/** Everything the review screen needs when it opens. */
+export interface ReviewPage {
+  /** YYYY-MM-DD: the default date of a new review and the latest date any
+   * review can have. */
+  today: string;
+  /** null before the first review. */
+  latest: LatestReview | null;
+  /** A review started today would have students. */
+  canStart: boolean;
+  limits: EntryLimits;
+}
+
+export type DateProblem = 'afterToday' | 'beforeEarlier' | 'noStudents';
+
+interface InvalidDate {
+  outcome: 'invalidDate';
+  problem: DateProblem;
+  /** The earliest date allowed, YYYY-MM-DD, if any. */
+  earliest: string | null;
+}
+
+/** The result of starting a review. Only `started` changed the file. */
+export type StartReviewResult =
+  { outcome: 'started'; page: ReviewPage } | InvalidDate;
+
+/** The result of changing the latest review's date. Only `changed` changed
+ * the file. */
+export type ChangeDateResult =
+  { outcome: 'changed'; review: Review } | InvalidDate;

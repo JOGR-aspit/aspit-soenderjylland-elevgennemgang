@@ -2,33 +2,52 @@
 // call these functions and can be tested against a fake of this module.
 
 import { invoke } from '@tauri-apps/api/core';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open, save } from '@tauri-apps/plugin-dialog';
 
 import type {
+  ChangeDateResult,
   DatabaseInfo,
   DatabaseStatus,
   DatabaseStatusFromCore,
   DialogText,
+  Entry,
   ErrorKind,
   NewFileDialogText,
+  Review,
+  ReviewPage,
   SaveStudentResult,
+  StartReviewResult,
   StudentInput,
   StudentList,
   Theme,
 } from './types';
 
 export type {
+  ChangeDateResult,
+  Colour,
   DatabaseInfo,
   DatabaseStatus,
+  DateProblem,
   DialogText,
+  Entry,
+  EntryLimits,
   ErrorKind,
   FileErrorKind,
+  LatestReview,
   NameProblem,
   NewFileDialogText,
+  PreviousEntry,
+  Progress,
+  Review,
+  ReviewPage,
+  ReviewStudent,
   SaveStudentResult,
+  StartReviewResult,
   StartTerm,
   StartTermChoices,
   Student,
+  StudentEntries,
   StudentInput,
   StudentList,
   Term,
@@ -54,6 +73,8 @@ const ERROR_KINDS: readonly ErrorKind[] = [
   'cannotOpen',
   'noFileOpen',
   'studentNotFound',
+  'reviewClosed',
+  'invalidEntry',
 ];
 
 /** The kind of an error from the core, or `unexpected` for anything else. */
@@ -139,6 +160,59 @@ export function archiveStudent(id: number): Promise<StudentList> {
 /** Moves a former student back. Gives the new list. */
 export function restoreStudent(id: number): Promise<StudentList> {
   return call('restore_student', { id });
+}
+
+/** The latest review with every entry, or what starting the first one
+ * needs. */
+export function reviewPage(): Promise<ReviewPage> {
+  return call('review_page');
+}
+
+/** Starts a review on `date` (YYYY-MM-DD). */
+export function startReview(date: string): Promise<StartReviewResult> {
+  return call('start_review', { date });
+}
+
+/** Moves the latest review to `date` (YYYY-MM-DD). */
+export function changeReviewDate(
+  reviewId: number,
+  date: string,
+): Promise<ChangeDateResult> {
+  return call('change_review_date', { reviewId, date });
+}
+
+/** Replaces a student's entry in the latest review with what was typed.
+ * Gives the review's new student list. */
+export function saveEntry(
+  reviewId: number,
+  studentId: number,
+  entry: Entry,
+): Promise<Review> {
+  return call('save_entry', { reviewId, studentId, entry });
+}
+
+/** Calls `beforeClose` when the user closes the window. The window closes
+ * if it resolves true and stays open otherwise. Gives a function that
+ * stops listening. */
+export async function onWindowClose(
+  beforeClose: () => Promise<boolean>,
+): Promise<() => void> {
+  try {
+    return await getCurrentWindow().onCloseRequested(async (event) => {
+      if (!(await beforeClose())) event.preventDefault();
+    });
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+/** Closes the window without asking `onWindowClose` again. */
+export async function closeWindow(): Promise<void> {
+  try {
+    await getCurrentWindow().destroy();
+  } catch (error) {
+    throw toApiError(error);
+  }
 }
 
 const FILE_FILTERS = [{ name: 'Elevgennemgang', extensions: ['sqlite'] }];

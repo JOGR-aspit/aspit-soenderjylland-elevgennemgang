@@ -1,0 +1,80 @@
+/* The student list on the left, the current student in the main area
+   (DESIGN.md Layout, review screen). The view fills the window below the
+   header and each column scrolls on its own, so moving to a student far
+   down the list never scrolls the editor out of place. */
+.view {
+  display: grid;
+  /* Narrower on a small window, so the two entry columns keep room for the
+     three colours side by side. */
+  grid-template-columns: clamp(18rem, 22vw, 24rem) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--stack-lg) var(--stack-xl);
+  height: calc(100vh - var(--header-height) - 2 * var(--stack-xl));
+}
+
+.toolbar {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--stack-md);
+}
+
+.title {
+  font: var(--headline-md);
+}
+
+.startNew {
+  margin-left: auto;
+}
+
+.student {
+  display: grid;
+  gap: var(--stack-lg);
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.studentHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--stack-xs) var(--stack-md);
+}
+
+.name {
+  font: var(--headline-lg);
+  overflow-wrap: anywhere;
+}
+
+.semester {
+  font: var(--body-lg);
+  color: var(--on-surface-variant);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--stack-lg);
+}
+
+/* The new entry is a panel with the inputs (DESIGN.md Elevation, level 1). */
+.newEntry {
+  display: grid;
+  gap: var(--stack-md);
+  padding: var(--stack-lg);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--rounded);
+  background: var(--surface);
+}
+
+.columnTitle {
+  font: var(--headline-sm);
+}
+
+.empty {
+  font: var(--body-md);
+  color: var(--on-surface-variant);
+}

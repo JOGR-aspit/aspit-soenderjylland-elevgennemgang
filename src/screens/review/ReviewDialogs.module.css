@@ -1,0 +1,26 @@
+.form {
+  display: grid;
+  gap: var(--stack-lg);
+}
+
+.confirm {
+  display: grid;
+  gap: var(--stack-sm);
+}
+
+/* The date in large text, so a wrong date is seen before the review starts. */
+.question {
+  font: var(--headline-md);
+  color: var(--on-surface);
+}
+
+.consequence {
+  font: var(--body-md);
+  color: var(--on-surface);
+}
+
+.buttons {
+  display: flex;
+  align-items: center;
+  gap: var(--stack-md);
+}

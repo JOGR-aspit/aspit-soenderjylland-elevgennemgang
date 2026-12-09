@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the interface in the main window may call: the app's own commands and the file dialog, nothing else.",
+  "description": "What the interface in the main window may call: the app's own commands, the file dialog, and hearing and finishing a close of its own window, nothing else.",
   "windows": ["main"],
   "permissions": [
     "allow-open-remembered-database",
@@ -18,6 +18,9 @@
     "allow-change-review-date",
     "allow-save-entry",
     "dialog:allow-open",
-    "dialog:allow-save"
+    "dialog:allow-save",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-destroy"
   ]
 }

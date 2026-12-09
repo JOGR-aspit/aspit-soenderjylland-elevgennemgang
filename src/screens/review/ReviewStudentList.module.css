@@ -1,0 +1,95 @@
+/* A panel of its own that scrolls, so the current student stays in view
+   next to the editor however long the list is. */
+.list {
+  display: grid;
+  align-content: start;
+  gap: var(--stack-lg);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: var(--stack-lg) 0;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--rounded);
+  background: var(--surface);
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: var(--stack-sm);
+  padding: 0 var(--stack-lg);
+  font: var(--label-lg);
+  color: var(--on-surface);
+}
+
+.doneIcon {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  color: var(--primary);
+}
+
+.group {
+  display: grid;
+  gap: var(--stack-xs);
+}
+
+.groupTitle {
+  padding: 0 var(--stack-lg);
+  font: var(--label-lg);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The current student has a bar along the left edge as well as a fill, so
+   colour is never the only sign. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--stack-sm);
+  width: 100%;
+  min-height: var(--row-height);
+  padding: var(--stack-xs) var(--stack-lg) var(--stack-xs)
+    calc(var(--stack-lg) - 4px);
+  border: 0;
+  border-left: 4px solid transparent;
+  background: transparent;
+  color: var(--on-surface);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--transition),
+    border-color var(--transition);
+}
+
+.row:hover {
+  background: var(--surface-container);
+}
+
+.row[aria-current='true'] {
+  border-left-color: var(--primary);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.row:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.name {
+  flex: 1;
+  font: var(--body-md);
+}
+
+.lacksColour {
+  font: var(--body-sm);
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+}
+
+.row[aria-current='true'] .lacksColour {
+  color: var(--on-primary-container);
+}

@@ -1,0 +1,51 @@
+/* Recessed, read-only (DESIGN.md Elevation, level 2). */
+.panel {
+  display: grid;
+  align-content: start;
+  gap: var(--stack-md);
+  padding: var(--stack-lg);
+  border-radius: var(--rounded);
+  background: var(--surface-container);
+  color: var(--on-surface);
+}
+
+.title {
+  font: var(--headline-sm);
+}
+
+.when {
+  display: flex;
+  align-items: center;
+  gap: var(--stack-sm);
+  font: var(--label-lg);
+}
+
+.summary {
+  font: var(--body-lg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.actionPoints {
+  display: grid;
+  gap: var(--stack-xs);
+}
+
+.subtitle {
+  margin: 0;
+  font: var(--label-md);
+  color: var(--on-surface);
+}
+
+.list {
+  display: grid;
+  gap: var(--stack-xs);
+  margin: 0;
+  padding-left: var(--stack-lg);
+  font: var(--body-md);
+}
+
+.none {
+  font: var(--body-md);
+  color: var(--on-surface-variant);
+}
