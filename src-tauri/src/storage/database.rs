@@ -1,0 +1,407 @@
+//! Opening the database file: identity and version checks, connection
+//! settings and migrations.
+
+use std::path::Path;
+
+use rusqlite::{Connection, MAIN_DB, OpenFlags, TransactionBehavior};
+
+use crate::error::AppError;
+use crate::storage::migrations::{self, MIGRATIONS, latest_version, schema_version};
+use crate::storage::sqlite_errors;
+
+/// Marks a SQLite file as an Elevgennemgang file: the ASCII letters "ELVG".
+pub const APPLICATION_ID: i32 = 0x454C_5647;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpenMode {
+    /// Open a file that must already exist.
+    Existing,
+    /// Create the file if it does not exist. An existing file is opened under
+    /// the same rules as `Existing`, never overwritten.
+    Create,
+}
+
+/// An open, checked and migrated Elevgennemgang database file.
+#[derive(Debug)]
+pub struct Database {
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "read by the features that add data, from milestone 2"
+        )
+    )]
+    conn: Connection,
+}
+
+impl Database {
+    pub fn open(path: &Path, mode: OpenMode) -> Result<Self, AppError> {
+        Self::open_with_migrations(path, mode, MIGRATIONS)
+    }
+
+    /// Every check that can refuse the file runs before anything is written,
+    /// so a refused file is left exactly as it was.
+    fn open_with_migrations(
+        path: &Path,
+        mode: OpenMode,
+        migrations: &[&str],
+    ) -> Result<Self, AppError> {
+        if mode == OpenMode::Existing && !path.is_file() {
+            return Err(AppError::NotFound);
+        }
+        let mut conn = connect(path, mode)?;
+        let kind = identify(&conn, latest_version(migrations))?;
+        configure(&mut conn)?;
+        if kind == FileKind::New {
+            conn.pragma_update(None, "application_id", APPLICATION_ID)
+                .map_err(|error| sqlite_errors::on_write(&error, AppError::CannotOpen))?;
+        }
+        migrations::run_pending(&mut conn, migrations)?;
+        Ok(Self { conn })
+    }
+
+    #[cfg(test)]
+    fn connection(&self) -> &Connection {
+        &self.conn
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum FileKind {
+    /// An empty file: no application ID, no schema version and no tables.
+    New,
+    Elevgennemgang,
+}
+
+fn connect(path: &Path, mode: OpenMode) -> Result<Connection, AppError> {
+    let mut flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    if mode == OpenMode::Create {
+        flags |= OpenFlags::SQLITE_OPEN_CREATE;
+    }
+    Connection::open_with_flags(path, flags).map_err(|error| match mode {
+        OpenMode::Create => sqlite_errors::on_write(&error, AppError::CannotOpen),
+        OpenMode::Existing => sqlite_errors::on_read(&error),
+    })
+}
+
+fn identify(conn: &Connection, latest: i64) -> Result<FileKind, AppError> {
+    let read = |error| sqlite_errors::on_read(&error);
+    let application_id: i32 = conn
+        .pragma_query_value(None, "application_id", |row| row.get(0))
+        .map_err(read)?;
+    let version = schema_version(conn).map_err(read)?;
+
+    if application_id == APPLICATION_ID {
+        return if version > latest {
+            Err(AppError::NewerVersion)
+        } else {
+            Ok(FileKind::Elevgennemgang)
+        };
+    }
+    let schema_objects: i64 = conn
+        .query_row("SELECT count(*) FROM sqlite_schema", [], |row| row.get(0))
+        .map_err(read)?;
+    if application_id == 0 && version == 0 && schema_objects == 0 {
+        Ok(FileKind::New)
+    } else {
+        Err(AppError::NotElevgennemgang)
+    }
+}
+
+/// Applies the connection settings the architecture requires, after checking
+/// that the file and its folder can be written.
+fn configure(conn: &mut Connection) -> Result<(), AppError> {
+    let read_only = conn
+        .is_readonly(MAIN_DB)
+        .map_err(|error| sqlite_errors::on_read(&error))?;
+    if read_only {
+        return Err(AppError::CannotWrite);
+    }
+    let write = |error| sqlite_errors::on_write(&error, AppError::CannotOpen);
+    probe_write(conn).map_err(write)?;
+    conn.pragma_update(None, "foreign_keys", true)
+        .map_err(write)?;
+    conn.pragma_update(None, "secure_delete", true)
+        .map_err(write)?;
+    conn.pragma_update(None, "journal_mode", "DELETE")
+        .map_err(write)?;
+    Ok(())
+}
+
+/// Writes the schema version back unchanged and rolls back. This creates the
+/// rollback journal next to the file, so a folder that cannot be written is
+/// found now instead of at the first save.
+fn probe_write(conn: &mut Connection) -> rusqlite::Result<()> {
+    let transaction = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let version = schema_version(&transaction)?;
+    transaction.pragma_update(None, "user_version", version)?;
+    transaction.rollback()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::PathBuf;
+
+    use super::*;
+    use crate::storage::migrations::latest_version;
+    use crate::storage::test_support::{schema_version, table_exists};
+
+    const ONE_MIGRATION: &[&str] = &["CREATE TABLE first (id INTEGER PRIMARY KEY);"];
+    const TWO_MIGRATIONS: &[&str] = &[
+        "CREATE TABLE first (id INTEGER PRIMARY KEY);",
+        "CREATE TABLE second (id INTEGER PRIMARY KEY);",
+    ];
+
+    fn temp_path(name: &str) -> (tempfile::TempDir, PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(name);
+        (dir, path)
+    }
+
+    fn application_id(conn: &Connection) -> i32 {
+        conn.pragma_query_value(None, "application_id", |row| row.get(0))
+            .unwrap()
+    }
+
+    /// The file's bytes and the names of every file in its folder, to show
+    /// that a refused file was not touched and no journal was left behind.
+    fn snapshot(path: &Path) -> (Vec<u8>, Vec<String>) {
+        let mut names: Vec<String> = fs::read_dir(path.parent().unwrap())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        (fs::read(path).unwrap(), names)
+    }
+
+    fn create_foreign_sqlite_file(path: &Path) {
+        let conn = Connection::open(path).unwrap();
+        conn.execute_batch("CREATE TABLE notes (text TEXT); INSERT INTO notes VALUES ('x');")
+            .unwrap();
+    }
+
+    #[test]
+    fn creates_a_new_file_marked_as_an_elevgennemgang_file() {
+        let (_dir, path) = temp_path("elevgennemgang.sqlite");
+
+        let database = Database::open(&path, OpenMode::Create).unwrap();
+
+        assert!(path.is_file());
+        let conn = database.connection();
+        assert_eq!(application_id(conn), APPLICATION_ID);
+        assert_eq!(schema_version(conn), latest_version(MIGRATIONS));
+    }
+
+    #[test]
+    fn a_new_file_gets_all_migrations() {
+        let (_dir, path) = temp_path("elevgennemgang.sqlite");
+
+        let database =
+            Database::open_with_migrations(&path, OpenMode::Create, TWO_MIGRATIONS).unwrap();
+
+        assert_eq!(schema_version(database.connection()), 2);
+        assert!(table_exists(database.connection(), "second"));
+    }
+
+    #[test]
+    fn every_connection_uses_the_required_settings() {
+        let (_dir, path) = temp_path("elevgennemgang.sqlite");
+        drop(Database::open(&path, OpenMode::Create).unwrap());
+
+        for database in [
+            Database::open(&path, OpenMode::Existing).unwrap(),
+            Database::open(&path, OpenMode::Create).unwrap(),
+        ] {
+            let conn = database.connection();
+            let foreign_keys: i64 = conn
+                .pragma_query_value(None, "foreign_keys", |row| row.get(0))
+                .unwrap();
+            let secure_delete: i64 = conn
+                .pragma_query_value(None, "secure_delete", |row| row.get(0))
+                .unwrap();
+            let journal_mode: String = conn
+                .pragma_query_value(None, "journal_mode", |row| row.get(0))
+                .unwrap();
+            assert_eq!(foreign_keys, 1);
+            assert_eq!(secure_delete, 1);
+            assert_eq!(journal_mode, "delete");
+        }
+    }
+
+    #[test]
+    fn reopens_a_file_it_created_and_keeps_its_content() {
+        let (_dir, path) = temp_path("elevgennemgang.sqlite");
+        let database =
+            Database::open_with_migrations(&path, OpenMode::Create, ONE_MIGRATION).unwrap();
+        database
+            .connection()
+            .execute("INSERT INTO first (id) VALUES (7)", [])
+            .unwrap();
+        drop(database);
+
+        for mode in [OpenMode::Existing, OpenMode::Create] {
+            let database = Database::open_with_migrations(&path, mode, ONE_MIGRATION).unwrap();
+            let count: i64 = database
+                .connection()
+                .query_row("SELECT count(*) FROM first", [], |row| row.get(0))
+                .unwrap();
+            assert_eq!(count, 1, "opening with {mode:?} kept the content");
+        }
+    }
+
+    #[test]
+    fn runs_pending_migrations_when_an_older_file_is_opened() {
+        let (_dir, path) = temp_path("elevgennemgang.sqlite");
+        drop(Database::open_with_migrations(&path, OpenMode::Create, ONE_MIGRATION).unwrap());
+
+        let database =
+            Database::open_with_migrations(&path, OpenMode::Existing, TWO_MIGRATIONS).unwrap();
+
+        assert_eq!(schema_version(database.connection()), 2);
+        assert!(table_exists(database.connection(), "second"));
+    }
+
+    #[test]
+    fn opening_a_missing_file_fails_without_creating_it() {
+        let (_dir, path) = temp_path("elevgennemgang.sqlite");
+
+        let result = Database::open(&path, OpenMode::Existing);
+
+        assert_eq!(result.unwrap_err(), AppError::NotFound);
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn an_empty_file_is_set_up_as_a_new_file() {
+        let (_dir, path) = temp_path("elevgennemgang.sqlite");
+        fs::write(&path, b"").unwrap();
+
+        let database = Database::open(&path, OpenMode::Existing).unwrap();
+
+        assert_eq!(application_id(database.connection()), APPLICATION_ID);
+    }
+
+    #[test]
+    fn refuses_a_sqlite_file_from_another_program_and_leaves_it_unchanged() {
+        let (_dir, path) = temp_path("other.sqlite");
+        create_foreign_sqlite_file(&path);
+        let before = snapshot(&path);
+
+        for mode in [OpenMode::Existing, OpenMode::Create] {
+            let result = Database::open(&path, mode);
+            assert_eq!(result.unwrap_err(), AppError::NotElevgennemgang);
+            assert_eq!(snapshot(&path), before);
+        }
+    }
+
+    #[test]
+    fn refuses_a_file_with_another_application_id_and_leaves_it_unchanged() {
+        let (_dir, path) = temp_path("other.sqlite");
+        let conn = Connection::open(&path).unwrap();
+        conn.pragma_update(None, "application_id", 1234).unwrap();
+        drop(conn);
+        let before = snapshot(&path);
+
+        let result = Database::open(&path, OpenMode::Existing);
+
+        assert_eq!(result.unwrap_err(), AppError::NotElevgennemgang);
+        assert_eq!(snapshot(&path), before);
+    }
+
+    #[test]
+    fn refuses_a_file_that_is_not_a_database_and_leaves_it_unchanged() {
+        let (_dir, path) = temp_path("notes.sqlite");
+        fs::write(
+            &path,
+            "Dette er ikke en database, men en tekst på mere end 100 tegn. ".repeat(4),
+        )
+        .unwrap();
+        let before = snapshot(&path);
+
+        let result = Database::open(&path, OpenMode::Existing);
+
+        assert_eq!(result.unwrap_err(), AppError::NotElevgennemgang);
+        assert_eq!(snapshot(&path), before);
+    }
+
+    #[test]
+    fn refuses_a_file_from_a_newer_version_and_leaves_it_unchanged() {
+        let (_dir, path) = temp_path("elevgennemgang.sqlite");
+        drop(Database::open_with_migrations(&path, OpenMode::Create, TWO_MIGRATIONS).unwrap());
+        let before = snapshot(&path);
+
+        let result = Database::open_with_migrations(&path, OpenMode::Existing, ONE_MIGRATION);
+
+        assert_eq!(result.unwrap_err(), AppError::NewerVersion);
+        assert_eq!(snapshot(&path), before);
+    }
+
+    #[test]
+    fn handles_paths_with_danish_letters_and_spaces() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("Gennemgange på Sønderjylland");
+        fs::create_dir(&folder).unwrap();
+        let path = folder.join("elever æøå ÆØÅ.sqlite");
+
+        drop(Database::open(&path, OpenMode::Create).unwrap());
+        let database = Database::open(&path, OpenMode::Existing).unwrap();
+
+        assert_eq!(application_id(database.connection()), APPLICATION_ID);
+    }
+
+    #[test]
+    fn refuses_a_read_only_file_and_leaves_it_unchanged() {
+        let (_dir, path) = temp_path("elevgennemgang.sqlite");
+        drop(Database::open(&path, OpenMode::Create).unwrap());
+        set_read_only(&path, true);
+        let before = snapshot(&path);
+
+        let result = Database::open(&path, OpenMode::Existing);
+
+        assert_eq!(result.unwrap_err(), AppError::CannotWrite);
+        assert_eq!(snapshot(&path), before);
+        set_read_only(&path, false);
+    }
+
+    fn set_read_only(path: &Path, read_only: bool) {
+        let mut permissions = fs::metadata(path).unwrap().permissions();
+        permissions.set_readonly(read_only);
+        fs::set_permissions(path, permissions).unwrap();
+    }
+
+    #[cfg(unix)]
+    mod locked_folder {
+        use std::os::unix::fs::PermissionsExt;
+
+        use super::*;
+
+        fn set_folder_mode(path: &Path, mode: u32) {
+            fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+        }
+
+        #[test]
+        fn refuses_a_file_in_a_folder_that_cannot_be_written() {
+            let (dir, path) = temp_path("elevgennemgang.sqlite");
+            drop(Database::open(&path, OpenMode::Create).unwrap());
+            set_folder_mode(dir.path(), 0o555);
+
+            let result = Database::open(&path, OpenMode::Existing);
+
+            set_folder_mode(dir.path(), 0o755);
+            assert_eq!(result.unwrap_err(), AppError::CannotWrite);
+        }
+
+        #[test]
+        fn cannot_create_a_file_in_a_folder_that_cannot_be_written() {
+            let (dir, path) = temp_path("elevgennemgang.sqlite");
+            set_folder_mode(dir.path(), 0o555);
+
+            let result = Database::open(&path, OpenMode::Create);
+
+            set_folder_mode(dir.path(), 0o755);
+            assert_eq!(result.unwrap_err(), AppError::CannotWrite);
+            assert!(!path.exists());
+        }
+    }
+}

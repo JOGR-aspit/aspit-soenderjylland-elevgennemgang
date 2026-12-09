@@ -1,0 +1,75 @@
+//! Checks the security settings in the Tauri configuration files (NFR-03):
+//! the interface may call only the app's own commands and the file dialog,
+//! and may load only the app's own resources.
+
+use std::fs;
+use std::path::Path;
+
+use serde_json::Value;
+
+fn read_json(relative: &str) -> Value {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(relative);
+    serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap()
+}
+
+/// An app command permission (`allow-<command>`, no plugin prefix) or one
+/// of the two file dialogs.
+fn is_allowed_permission(permission: &str) -> bool {
+    let app_command = permission.starts_with("allow-") && !permission.contains(':');
+    app_command || permission == "dialog:allow-open" || permission == "dialog:allow-save"
+}
+
+#[test]
+fn capabilities_allow_only_app_commands_and_the_file_dialog() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities");
+    let files: Vec<_> = fs::read_dir(&dir).unwrap().map(|e| e.unwrap()).collect();
+    assert_eq!(files.len(), 1, "one capability file, for the main window");
+
+    let capability = read_json("capabilities/default.json");
+    assert_eq!(capability["windows"], serde_json::json!(["main"]));
+    assert!(
+        capability.get("remote").is_none(),
+        "no remote URL may call the core"
+    );
+
+    let permissions = capability["permissions"].as_array().unwrap();
+    for permission in permissions {
+        let permission = permission
+            .as_str()
+            .expect("permissions are plain identifiers, without extra scopes");
+        assert!(
+            is_allowed_permission(permission),
+            "the capability must not allow `{permission}`"
+        );
+    }
+}
+
+#[test]
+fn the_content_security_policy_allows_only_the_apps_own_resources() {
+    let config = read_json("tauri.conf.json");
+    let security = &config["app"]["security"];
+    assert!(security.get("devCsp").is_none());
+    assert!(
+        security
+            .get("dangerousDisableAssetCspModification")
+            .is_none()
+    );
+
+    let csp = security["csp"]
+        .as_object()
+        .expect("a content security policy is set");
+    assert_eq!(csp["default-src"], "'self'");
+    for (directive, sources) in csp {
+        let allowed: &[&str] = if directive == "connect-src" {
+            &["ipc:", "http://ipc.localhost"]
+        } else {
+            &["'self'", "'none'"]
+        };
+        for source in sources.as_str().unwrap().split_whitespace() {
+            assert!(
+                allowed.contains(&source),
+                "`{directive}` must not allow `{source}`"
+            );
+        }
+    }
+}
