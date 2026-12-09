@@ -2,6 +2,8 @@
    next to the editor however long the list is. */
 .list {
   display: grid;
+  /* Rows never grow wider than the panel: a long name wraps instead. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--stack-lg);
   max-height: 100%;
@@ -79,15 +81,21 @@
   outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
-.name {
+/* The marker sits under the name, so the name keeps the row's width. */
+.text {
+  display: grid;
   flex: 1;
+  min-width: 0;
+}
+
+.name {
   font: var(--body-md);
+  overflow-wrap: break-word;
 }
 
 .lacksColour {
   font: var(--body-sm);
   color: var(--on-surface-variant);
-  white-space: nowrap;
 }
 
 .row[aria-current='true'] .lacksColour {
