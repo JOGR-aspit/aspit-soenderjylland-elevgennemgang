@@ -29,16 +29,24 @@ pub struct Database {
 }
 
 impl Database {
-    pub fn open(path: &Path, mode: OpenMode) -> Result<Self, AppError> {
-        Self::open_with_migrations(path, mode, MIGRATIONS)
+    /// Opens, checks and migrates the file. `before_migrating` runs once
+    /// the file is checked, only when a file that has data is about to be
+    /// migrated, so a backup can be made of it first (ARCHITECTURE.md).
+    pub fn open(
+        path: &Path,
+        mode: OpenMode,
+        before_migrating: impl FnOnce(&Self),
+    ) -> Result<Self, AppError> {
+        Self::open_with_migrations(path, mode, MIGRATIONS, before_migrating)
     }
 
     /// Every check that can refuse the file runs before anything is written,
     /// so a refused file is left exactly as it was.
-    fn open_with_migrations(
+    pub(super) fn open_with_migrations(
         path: &Path,
         mode: OpenMode,
         migrations: &[&str],
+        before_migrating: impl FnOnce(&Self),
     ) -> Result<Self, AppError> {
         if mode == OpenMode::Existing && !path.is_file() {
             return Err(AppError::NotFound);
@@ -50,8 +58,14 @@ impl Database {
             conn.pragma_update(None, "application_id", APPLICATION_ID)
                 .map_err(|error| sqlite_errors::on_write(&error, AppError::CannotOpen))?;
         }
-        migrations::run_pending(&mut conn, migrations)?;
-        Ok(Self { conn })
+        let mut database = Self { conn };
+        let version =
+            schema_version(&database.conn).map_err(|error| sqlite_errors::on_read(&error))?;
+        if kind == FileKind::Elevgennemgang && version < latest_version(migrations) {
+            before_migrating(&database);
+        }
+        migrations::run_pending(&mut database.conn, migrations)?;
+        Ok(database)
     }
 
     #[cfg(test)]
@@ -179,7 +193,7 @@ mod tests {
     fn creates_a_new_file_marked_as_an_elevgennemgang_file() {
         let (_dir, path) = temp_path("elevgennemgang.sqlite");
 
-        let database = Database::open(&path, OpenMode::Create).unwrap();
+        let database = Database::open(&path, OpenMode::Create, |_| {}).unwrap();
 
         assert!(path.is_file());
         let conn = database.connection();
@@ -192,7 +206,8 @@ mod tests {
         let (_dir, path) = temp_path("elevgennemgang.sqlite");
 
         let database =
-            Database::open_with_migrations(&path, OpenMode::Create, TWO_MIGRATIONS).unwrap();
+            Database::open_with_migrations(&path, OpenMode::Create, TWO_MIGRATIONS, |_| {})
+                .unwrap();
 
         assert_eq!(schema_version(database.connection()), 2);
         assert!(table_exists(database.connection(), "second"));
@@ -201,11 +216,11 @@ mod tests {
     #[test]
     fn every_connection_uses_the_required_settings() {
         let (_dir, path) = temp_path("elevgennemgang.sqlite");
-        drop(Database::open(&path, OpenMode::Create).unwrap());
+        drop(Database::open(&path, OpenMode::Create, |_| {}).unwrap());
 
         for database in [
-            Database::open(&path, OpenMode::Existing).unwrap(),
-            Database::open(&path, OpenMode::Create).unwrap(),
+            Database::open(&path, OpenMode::Existing, |_| {}).unwrap(),
+            Database::open(&path, OpenMode::Create, |_| {}).unwrap(),
         ] {
             let conn = database.connection();
             let foreign_keys: i64 = conn
@@ -227,7 +242,7 @@ mod tests {
     fn reopens_a_file_it_created_and_keeps_its_content() {
         let (_dir, path) = temp_path("elevgennemgang.sqlite");
         let database =
-            Database::open_with_migrations(&path, OpenMode::Create, ONE_MIGRATION).unwrap();
+            Database::open_with_migrations(&path, OpenMode::Create, ONE_MIGRATION, |_| {}).unwrap();
         database
             .connection()
             .execute("INSERT INTO first (id) VALUES (7)", [])
@@ -235,7 +250,8 @@ mod tests {
         drop(database);
 
         for mode in [OpenMode::Existing, OpenMode::Create] {
-            let database = Database::open_with_migrations(&path, mode, ONE_MIGRATION).unwrap();
+            let database =
+                Database::open_with_migrations(&path, mode, ONE_MIGRATION, |_| {}).unwrap();
             let count: i64 = database
                 .connection()
                 .query_row("SELECT count(*) FROM first", [], |row| row.get(0))
@@ -247,22 +263,57 @@ mod tests {
     #[test]
     fn runs_pending_migrations_when_an_older_file_is_opened() {
         let (_dir, path) = temp_path("elevgennemgang.sqlite");
-        drop(Database::open_with_migrations(&path, OpenMode::Create, ONE_MIGRATION).unwrap());
+        drop(
+            Database::open_with_migrations(&path, OpenMode::Create, ONE_MIGRATION, |_| {}).unwrap(),
+        );
 
         let database =
-            Database::open_with_migrations(&path, OpenMode::Existing, TWO_MIGRATIONS).unwrap();
+            Database::open_with_migrations(&path, OpenMode::Existing, TWO_MIGRATIONS, |_| {})
+                .unwrap();
 
         assert_eq!(schema_version(database.connection()), 2);
         assert!(table_exists(database.connection(), "second"));
     }
 
     #[test]
+    fn calls_before_migrating_with_the_file_as_it_was() {
+        let (_dir, path) = temp_path("elevgennemgang.sqlite");
+        drop(
+            Database::open_with_migrations(&path, OpenMode::Create, ONE_MIGRATION, |_| {}).unwrap(),
+        );
+        let mut seen = None;
+
+        let database =
+            Database::open_with_migrations(&path, OpenMode::Existing, TWO_MIGRATIONS, |before| {
+                seen = Some((
+                    schema_version(before.connection()),
+                    table_exists(before.connection(), "second"),
+                ));
+            })
+            .unwrap();
+
+        assert_eq!(seen, Some((1, false)), "called before the migration");
+        assert_eq!(schema_version(database.connection()), 2);
+    }
+
+    #[test]
+    fn does_not_call_before_migrating_for_a_new_or_current_file() {
+        let (_dir, path) = temp_path("elevgennemgang.sqlite");
+        let mut calls = 0;
+
+        drop(Database::open(&path, OpenMode::Create, |_| calls += 1).unwrap());
+        drop(Database::open(&path, OpenMode::Existing, |_| calls += 1).unwrap());
+
+        assert_eq!(calls, 0);
+    }
+
+    #[test]
     fn a_file_from_milestone_1_gets_every_table() {
         let (_dir, path) = temp_path("elevgennemgang.sqlite");
         // Milestone 1 shipped without migrations.
-        drop(Database::open_with_migrations(&path, OpenMode::Create, &[]).unwrap());
+        drop(Database::open_with_migrations(&path, OpenMode::Create, &[], |_| {}).unwrap());
 
-        let database = Database::open(&path, OpenMode::Existing).unwrap();
+        let database = Database::open(&path, OpenMode::Existing, |_| {}).unwrap();
 
         assert_eq!(
             schema_version(database.connection()),
@@ -276,7 +327,8 @@ mod tests {
     fn a_file_from_milestone_2_gets_the_review_tables_and_keeps_its_students() {
         let (_dir, path) = temp_path("elevgennemgang.sqlite");
         let database =
-            Database::open_with_migrations(&path, OpenMode::Create, &MIGRATIONS[..1]).unwrap();
+            Database::open_with_migrations(&path, OpenMode::Create, &MIGRATIONS[..1], |_| {})
+                .unwrap();
         database
             .connection()
             .execute(
@@ -286,7 +338,7 @@ mod tests {
             .unwrap();
         drop(database);
 
-        let database = Database::open(&path, OpenMode::Existing).unwrap();
+        let database = Database::open(&path, OpenMode::Existing, |_| {}).unwrap();
 
         let conn = database.connection();
         assert_eq!(schema_version(conn), 2);
@@ -303,7 +355,7 @@ mod tests {
     fn opening_a_missing_file_fails_without_creating_it() {
         let (_dir, path) = temp_path("elevgennemgang.sqlite");
 
-        let result = Database::open(&path, OpenMode::Existing);
+        let result = Database::open(&path, OpenMode::Existing, |_| {});
 
         assert_eq!(result.unwrap_err(), AppError::NotFound);
         assert!(!path.exists());
@@ -314,7 +366,7 @@ mod tests {
         let (_dir, path) = temp_path("elevgennemgang.sqlite");
         fs::write(&path, b"").unwrap();
 
-        let database = Database::open(&path, OpenMode::Existing).unwrap();
+        let database = Database::open(&path, OpenMode::Existing, |_| {}).unwrap();
 
         assert_eq!(application_id(database.connection()), APPLICATION_ID);
     }
@@ -326,7 +378,7 @@ mod tests {
         let before = snapshot(&path);
 
         for mode in [OpenMode::Existing, OpenMode::Create] {
-            let result = Database::open(&path, mode);
+            let result = Database::open(&path, mode, |_| {});
             assert_eq!(result.unwrap_err(), AppError::NotElevgennemgang);
             assert_eq!(snapshot(&path), before);
         }
@@ -340,7 +392,7 @@ mod tests {
         drop(conn);
         let before = snapshot(&path);
 
-        let result = Database::open(&path, OpenMode::Existing);
+        let result = Database::open(&path, OpenMode::Existing, |_| {});
 
         assert_eq!(result.unwrap_err(), AppError::NotElevgennemgang);
         assert_eq!(snapshot(&path), before);
@@ -356,7 +408,7 @@ mod tests {
         .unwrap();
         let before = snapshot(&path);
 
-        let result = Database::open(&path, OpenMode::Existing);
+        let result = Database::open(&path, OpenMode::Existing, |_| {});
 
         assert_eq!(result.unwrap_err(), AppError::NotElevgennemgang);
         assert_eq!(snapshot(&path), before);
@@ -365,10 +417,14 @@ mod tests {
     #[test]
     fn refuses_a_file_from_a_newer_version_and_leaves_it_unchanged() {
         let (_dir, path) = temp_path("elevgennemgang.sqlite");
-        drop(Database::open_with_migrations(&path, OpenMode::Create, TWO_MIGRATIONS).unwrap());
+        drop(
+            Database::open_with_migrations(&path, OpenMode::Create, TWO_MIGRATIONS, |_| {})
+                .unwrap(),
+        );
         let before = snapshot(&path);
 
-        let result = Database::open_with_migrations(&path, OpenMode::Existing, ONE_MIGRATION);
+        let result =
+            Database::open_with_migrations(&path, OpenMode::Existing, ONE_MIGRATION, |_| {});
 
         assert_eq!(result.unwrap_err(), AppError::NewerVersion);
         assert_eq!(snapshot(&path), before);
@@ -381,8 +437,8 @@ mod tests {
         fs::create_dir(&folder).unwrap();
         let path = folder.join("elever æøå ÆØÅ.sqlite");
 
-        drop(Database::open(&path, OpenMode::Create).unwrap());
-        let database = Database::open(&path, OpenMode::Existing).unwrap();
+        drop(Database::open(&path, OpenMode::Create, |_| {}).unwrap());
+        let database = Database::open(&path, OpenMode::Existing, |_| {}).unwrap();
 
         assert_eq!(application_id(database.connection()), APPLICATION_ID);
     }
@@ -390,11 +446,11 @@ mod tests {
     #[test]
     fn refuses_a_read_only_file_and_leaves_it_unchanged() {
         let (_dir, path) = temp_path("elevgennemgang.sqlite");
-        drop(Database::open(&path, OpenMode::Create).unwrap());
+        drop(Database::open(&path, OpenMode::Create, |_| {}).unwrap());
         set_read_only(&path, true);
         let before = snapshot(&path);
 
-        let result = Database::open(&path, OpenMode::Existing);
+        let result = Database::open(&path, OpenMode::Existing, |_| {});
 
         assert_eq!(result.unwrap_err(), AppError::CannotWrite);
         assert_eq!(snapshot(&path), before);
@@ -420,10 +476,10 @@ mod tests {
         #[test]
         fn refuses_a_file_in_a_folder_that_cannot_be_written() {
             let (dir, path) = temp_path("elevgennemgang.sqlite");
-            drop(Database::open(&path, OpenMode::Create).unwrap());
+            drop(Database::open(&path, OpenMode::Create, |_| {}).unwrap());
             set_folder_mode(dir.path(), 0o555);
 
-            let result = Database::open(&path, OpenMode::Existing);
+            let result = Database::open(&path, OpenMode::Existing, |_| {});
 
             set_folder_mode(dir.path(), 0o755);
             assert_eq!(result.unwrap_err(), AppError::CannotWrite);
@@ -434,7 +490,7 @@ mod tests {
             let (dir, path) = temp_path("elevgennemgang.sqlite");
             set_folder_mode(dir.path(), 0o555);
 
-            let result = Database::open(&path, OpenMode::Create);
+            let result = Database::open(&path, OpenMode::Create, |_| {});
 
             set_folder_mode(dir.path(), 0o755);
             assert_eq!(result.unwrap_err(), AppError::CannotWrite);

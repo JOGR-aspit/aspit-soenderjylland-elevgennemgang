@@ -8,7 +8,7 @@ mod storage;
 mod test_log;
 mod window;
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use tauri_plugin_log::{Target, TargetKind};
 
 use crate::state::AppState;
@@ -31,7 +31,15 @@ pub fn run() {
         )
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            let state = AppState::load(&app.path().app_config_dir()?);
+            let handle = app.handle().clone();
+            let state = AppState::load(&app.path().app_config_dir()?).reporting_backup_problems_to(
+                move |problem| {
+                    if handle.emit(commands::BACKUP_FAILED_EVENT, problem).is_err() {
+                        log::warn!("could not tell the interface that a backup failed");
+                    }
+                },
+            );
+            services::backup::delete_unfinished(&state);
             let theme = services::settings::theme(&state);
             app.manage(state);
             window::create_main_window(app.handle(), theme)?;

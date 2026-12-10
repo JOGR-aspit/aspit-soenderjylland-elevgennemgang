@@ -50,7 +50,7 @@ mod tests {
     use crate::domain::reviews::Colour::{Green, Red};
     use crate::domain::semester::test_terms::august;
     use crate::services::students;
-    use crate::services::test_support::{App, TODAY, app_with_new_file, date, entry};
+    use crate::services::test_support::{App, NOW, TODAY, app_with_new_file, date, entry};
 
     impl App {
         fn history(&self, student_id: i64) -> History {
@@ -104,7 +104,7 @@ mod tests {
         app.add_student("Mads Hansen", august(2025));
         app.start(date(2026, 8, 12));
         app.save(1, 1, entry(Some(Green), "", &[]));
-        students::archive(&app.state, 1, TODAY).unwrap();
+        students::archive(&app.state, 1, NOW).unwrap();
 
         let history = app.history(1);
 

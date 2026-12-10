@@ -2,22 +2,28 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::error::AppError;
+use crate::storage::backups::BackupProblem;
 use crate::storage::config::{AppConfig, ConfigFile};
 use crate::storage::database::Database;
 
 /// Everything the core holds while the app runs: the open database file, if
 /// any, and the app configuration.
-#[derive(Debug)]
 pub struct AppState {
     database: Mutex<Option<OpenDatabase>>,
     config: Mutex<AppConfig>,
     config_file: ConfigFile,
+    report_backup_problem: Box<dyn Fn(&BackupProblem) + Send + Sync>,
 }
 
+/// The open file and its session, which lasts until the app closes or
+/// another file is opened.
 #[derive(Debug)]
 pub struct OpenDatabase {
     pub path: PathBuf,
     pub database: Database,
+    /// The session's backup has been made, or tried: a failed backup is
+    /// tried again in the next session, not at every change.
+    pub backed_up: bool,
 }
 
 impl AppState {
@@ -27,7 +33,25 @@ impl AppState {
             database: Mutex::new(None),
             config: Mutex::new(config_file.load()),
             config_file,
+            report_backup_problem: Box::new(|_| {}),
         }
+    }
+
+    /// Where a backup that failed during a change is reported: in the app,
+    /// to the interface, which has no answer of its own to carry it.
+    #[must_use]
+    pub fn reporting_backup_problems_to(
+        self,
+        report: impl Fn(&BackupProblem) + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            report_backup_problem: Box::new(report),
+            ..self
+        }
+    }
+
+    pub fn report_backup_problem(&self, problem: &BackupProblem) {
+        (self.report_backup_problem)(problem);
     }
 
     pub fn database(&self) -> MutexGuard<'_, Option<OpenDatabase>> {
@@ -44,17 +68,18 @@ impl AppState {
         work(&open.database)
     }
 
-    /// Runs `work` with the open file to change it, holding it for the whole
-    /// call so a check and the write that follows it see the same data. The
-    /// storage methods that write need the mutable borrow, so no change can
-    /// go through `with_database`.
-    pub fn change<T>(
+    /// Runs `work` with the open file and its session, to change the file:
+    /// held for the whole call, so a check and the write that follows it
+    /// see the same data. The storage methods that write need the mutable
+    /// borrow, so no change can go through `with_database`. Changes go
+    /// through `services::backup::change_file`, which makes the session's
+    /// backup first.
+    pub fn with_open_file<T>(
         &self,
-        work: impl FnOnce(&mut Database) -> Result<T, AppError>,
+        work: impl FnOnce(&mut OpenDatabase) -> Result<T, AppError>,
     ) -> Result<T, AppError> {
         let mut open = self.database();
-        let open = open.as_mut().ok_or(AppError::NoFileOpen)?;
-        work(&mut open.database)
+        work(open.as_mut().ok_or(AppError::NoFileOpen)?)
     }
 
     pub fn config(&self) -> MutexGuard<'_, AppConfig> {

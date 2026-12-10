@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use chrono::NaiveDate;
+use chrono::{NaiveDate, NaiveDateTime};
 use tauri::State;
 
 use crate::domain::reviews::Entry;
@@ -21,7 +21,7 @@ use crate::storage::database::OpenMode;
 
 #[tauri::command(async)]
 pub fn open_remembered_database(state: State<'_, AppState>) -> DatabaseStatus {
-    database_file::open_remembered(&state)
+    database_file::open_remembered(&state, now())
 }
 
 #[tauri::command(async)]
@@ -29,12 +29,12 @@ pub fn create_database(
     state: State<'_, AppState>,
     path: PathBuf,
 ) -> Result<DatabaseInfo, AppError> {
-    database_file::open(&state, &path, OpenMode::Create)
+    database_file::open(&state, &path, OpenMode::Create, now())
 }
 
 #[tauri::command(async)]
 pub fn open_database(state: State<'_, AppState>, path: PathBuf) -> Result<DatabaseInfo, AppError> {
-    database_file::open(&state, &path, OpenMode::Existing)
+    database_file::open(&state, &path, OpenMode::Existing, now())
 }
 
 #[tauri::command(async)]
@@ -53,7 +53,7 @@ pub fn add_student(
     student: StudentInput,
     allow_same_name: bool,
 ) -> Result<SaveOutcome, AppError> {
-    students::add(&state, &student, allow_same_name, today())
+    students::add(&state, &student, allow_same_name, now())
 }
 
 #[tauri::command(async)]
@@ -63,17 +63,17 @@ pub fn update_student(
     student: StudentInput,
     allow_same_name: bool,
 ) -> Result<SaveOutcome, AppError> {
-    students::update(&state, id, &student, allow_same_name, today())
+    students::update(&state, id, &student, allow_same_name, now())
 }
 
 #[tauri::command(async)]
 pub fn archive_student(state: State<'_, AppState>, id: i64) -> Result<StudentList, AppError> {
-    students::archive(&state, id, today())
+    students::archive(&state, id, now())
 }
 
 #[tauri::command(async)]
 pub fn restore_student(state: State<'_, AppState>, id: i64) -> Result<StudentList, AppError> {
-    students::restore(&state, id, today())
+    students::restore(&state, id, now())
 }
 
 #[tauri::command(async)]
@@ -83,7 +83,7 @@ pub fn review_page(state: State<'_, AppState>) -> Result<ReviewPage, AppError> {
 
 #[tauri::command(async)]
 pub fn start_review(state: State<'_, AppState>, date: NaiveDate) -> Result<StartOutcome, AppError> {
-    reviews::start(&state, date, today())
+    reviews::start(&state, date, now())
 }
 
 #[tauri::command(async)]
@@ -92,7 +92,7 @@ pub fn change_review_date(
     review_id: i64,
     date: NaiveDate,
 ) -> Result<DateOutcome, AppError> {
-    reviews::change_date(&state, review_id, date, today())
+    reviews::change_date(&state, review_id, date, now())
 }
 
 #[tauri::command(async)]
@@ -102,7 +102,7 @@ pub fn save_entry(
     student_id: i64,
     entry: Entry,
 ) -> Result<Review, AppError> {
-    reviews::save_entry(&state, review_id, student_id, entry)
+    reviews::save_entry(&state, review_id, student_id, entry, now())
 }
 
 #[tauri::command(async)]
@@ -120,8 +120,18 @@ pub fn action_point_list(state: State<'_, AppState>) -> Result<Option<ActionPoin
     action_points::action_point_list(&state)
 }
 
+/// The name of the event that tells the interface a backup failed during a
+/// change (`AppState::report_backup_problem`).
+pub const BACKUP_FAILED_EVENT: &str = "backup-failed";
+
 /// Today on the computer's calendar. Semesters, the day a student became a
 /// former student and the latest review date follow the local date, not UTC.
 fn today() -> NaiveDate {
-    chrono::Local::now().date_naive()
+    now().date()
+}
+
+/// The local date and time, for changes: their date is today, and a backup
+/// made before them is named after the time.
+fn now() -> NaiveDateTime {
+    chrono::Local::now().naive_local()
 }

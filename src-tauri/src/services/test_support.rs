@@ -1,8 +1,9 @@
 //! Setup shared by the service tests.
 
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
-use chrono::NaiveDate;
+use chrono::{NaiveDate, NaiveDateTime, NaiveTime};
 
 use crate::domain::reviews::{Colour, Entry};
 use crate::domain::semester::StartTerm;
@@ -10,10 +11,14 @@ use crate::services::database_file;
 use crate::services::reviews::{self, Review, ReviewPage, StartOutcome};
 use crate::services::students::{self, StudentInput};
 use crate::state::AppState;
+use crate::storage::backups::BackupProblem;
 use crate::storage::database::OpenMode;
 
 /// The day the service tests run on.
 pub const TODAY: NaiveDate = NaiveDate::from_ymd_opt(2026, 12, 9).unwrap();
+
+/// The moment the service tests make their changes, on `TODAY`.
+pub const NOW: NaiveDateTime = TODAY.and_time(NaiveTime::from_hms_opt(14, 5, 12).unwrap());
 
 /// The app with a file open. Each test module adds the helpers only it
 /// needs in an `impl App` of its own.
@@ -21,17 +26,30 @@ pub struct App {
     /// Removed when the app is dropped.
     pub dir: tempfile::TempDir,
     pub state: AppState,
+    reported: Arc<Mutex<Vec<BackupProblem>>>,
 }
 
 /// The app with a new, empty file open.
 pub fn app_with_new_file() -> App {
     let dir = tempfile::tempdir().unwrap();
-    let state = AppState::load(&config_dir(dir.path()));
-    database_file::open(&state, &database_path(dir.path()), OpenMode::Create).unwrap();
-    App { dir, state }
+    let reported = Arc::new(Mutex::new(Vec::new()));
+    let report = Arc::clone(&reported);
+    let state = AppState::load(&config_dir(dir.path()))
+        .reporting_backup_problems_to(move |problem| report.lock().unwrap().push(problem.clone()));
+    database_file::open(&state, &database_path(dir.path()), OpenMode::Create, NOW).unwrap();
+    App {
+        dir,
+        state,
+        reported,
+    }
 }
 
 impl App {
+    /// The backup problems reported to the interface, oldest first.
+    pub fn reported(&self) -> Vec<BackupProblem> {
+        self.reported.lock().unwrap().clone()
+    }
+
     /// Adds a student, also one with another student's name. IDs count
     /// from 1 in the order students are added.
     pub fn add_student(&self, name: &str, start: StartTerm) {
@@ -39,20 +57,20 @@ impl App {
             name: name.into(),
             start,
         };
-        students::add(&self.state, &input, true, TODAY).unwrap();
+        students::add(&self.state, &input, true, NOW).unwrap();
     }
 
     /// Starts a review on `date`. Reviews get IDs from 1 in the order they
     /// start.
     pub fn start(&self, date: NaiveDate) -> ReviewPage {
-        match reviews::start(&self.state, date, TODAY).unwrap() {
+        match reviews::start(&self.state, date, NOW).unwrap() {
             StartOutcome::Started { page } => page,
             other => panic!("expected the review to start, got {other:?}"),
         }
     }
 
     pub fn save(&self, review: i64, student: i64, typed: Entry) -> Review {
-        reviews::save_entry(&self.state, review, student, typed).unwrap()
+        reviews::save_entry(&self.state, review, student, typed, NOW).unwrap()
     }
 }
 

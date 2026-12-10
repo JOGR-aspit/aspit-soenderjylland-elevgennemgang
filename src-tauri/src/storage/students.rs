@@ -136,7 +136,8 @@ mod tests {
 
     fn new_database() -> (tempfile::TempDir, Database) {
         let dir = tempfile::tempdir().unwrap();
-        let database = Database::open(&dir.path().join("test.sqlite"), OpenMode::Create).unwrap();
+        let database =
+            Database::open(&dir.path().join("test.sqlite"), OpenMode::Create, |_| {}).unwrap();
         (dir, database)
     }
 
