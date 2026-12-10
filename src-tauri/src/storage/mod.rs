@@ -1,9 +1,11 @@
-//! Persistence: the database file, its migrations and the app configuration file.
+//! Persistence: the database file, its migrations and backups, the app
+//! configuration file and the PDF export.
 
 pub mod backups;
 pub mod config;
 pub mod database;
 pub mod migrations;
+pub mod pdf;
 pub mod reviews;
 mod sqlite_errors;
 pub mod students;

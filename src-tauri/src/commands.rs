@@ -19,6 +19,7 @@ use crate::services::students::{self, SaveOutcome, StudentInput, StudentList};
 use crate::state::AppState;
 use crate::storage::config::Theme;
 use crate::storage::database::OpenMode;
+use crate::storage::pdf::PdfDocument;
 
 #[tauri::command(async)]
 pub fn open_remembered_database(state: State<'_, AppState>) -> DatabaseStatus {
@@ -124,6 +125,11 @@ pub fn action_point_list(state: State<'_, AppState>) -> Result<Option<ActionPoin
 #[tauri::command(async)]
 pub fn delete_student(state: State<'_, AppState>, id: i64) -> Result<(), AppError> {
     gdpr::delete_student(&state, id, now())
+}
+
+#[tauri::command(async)]
+pub fn save_pdf(path: PathBuf, document: PdfDocument) -> Result<String, AppError> {
+    gdpr::save_pdf(&path, &document)
 }
 
 /// The name of the event that tells the interface a backup failed during a

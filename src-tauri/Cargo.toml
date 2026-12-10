@@ -16,8 +16,12 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "serde"] }
+# The PDF export (features/gdpr.md): krilla embeds and subsets the font, and
+# rustybuzz, which krilla shapes text with, measures lines for wrapping.
+krilla = { version = "0.8.2", default-features = false, features = ["simple-text"] }
 log = "0.4.35"
 rusqlite = { version = "0.43.0", features = ["bundled", "chrono"] }
+rustybuzz = "0.20.1"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 tauri = { version = "2", features = [] }
