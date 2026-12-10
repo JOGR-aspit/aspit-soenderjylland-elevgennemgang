@@ -298,6 +298,41 @@ mod tests {
         );
     }
 
+    /// On Windows, where the app runs and CI tests the core: a copy another
+    /// program holds open without sharing, as a sync service or a viewer
+    /// can, cannot be deleted.
+    #[cfg(windows)]
+    #[test]
+    fn a_backup_another_program_holds_stops_the_deletion_and_is_named() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let app = app_with_new_file();
+        app.with_mads_and_ase();
+        let copy = app.copies()[0].clone();
+        let held = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&copy)
+            .unwrap();
+
+        let result = app.delete(1);
+
+        drop(held);
+        assert_eq!(
+            result,
+            Err(AppError::BackupNotDeleted {
+                path: copy.to_string_lossy().into_owned(),
+            })
+        );
+        assert_eq!(
+            history::history(&app.state, 1, TODAY)
+                .unwrap()
+                .reviews
+                .len(),
+            2
+        );
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_known_folder_that_cannot_be_reached_stops_the_deletion_and_is_kept() {

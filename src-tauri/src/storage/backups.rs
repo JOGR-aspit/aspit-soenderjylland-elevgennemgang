@@ -530,6 +530,36 @@ mod tests {
         );
     }
 
+    /// On Windows, where the app runs and CI tests the core.
+    #[cfg(windows)]
+    #[test]
+    fn a_copy_another_program_holds_is_named() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let app = database_called("elevgennemgang.sqlite");
+        app.folder().copy(&app.database, NOW).unwrap();
+        let copy = app
+            .backup_dir()
+            .join("elevgennemgang-2026-12-09-140512.sqlite");
+        // Opened without sharing, as a program that locks the file does.
+        let held = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&copy)
+            .unwrap();
+
+        let result = app.folder().delete_all();
+
+        drop(held);
+        assert_eq!(
+            result,
+            Err(AppError::BackupNotDeleted {
+                path: copy.to_string_lossy().into_owned(),
+            })
+        );
+        assert!(copy.exists());
+    }
+
     #[cfg(unix)]
     mod locked_folder {
         use std::os::unix::fs::PermissionsExt;
