@@ -71,7 +71,7 @@ impl Database {
         held_on: NaiveDate,
         participants: &[i64],
     ) -> Result<i64, AppError> {
-        let transaction = self.conn.unchecked_transaction().map_err(on_write)?;
+        let transaction = self.conn.transaction().map_err(on_write)?;
         transaction
             .execute("INSERT INTO reviews (held_on) VALUES (?1)", [held_on])
             .map_err(on_write)?;
@@ -250,7 +250,7 @@ impl Database {
         student_id: i64,
         entry: Option<&Entry>,
     ) -> Result<(), AppError> {
-        let transaction = self.conn.unchecked_transaction().map_err(on_write)?;
+        let transaction = self.conn.transaction().map_err(on_write)?;
         match entry {
             None => {
                 transaction
