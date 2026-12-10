@@ -7,6 +7,7 @@ import {
   type Review,
 } from '../../api';
 import type { Saver } from '../../components/useSaver';
+import { NOT_STARTED_ON_REVIEW_DATE } from '../../text/semesters';
 import { groupBySemester } from '../semesterGroups';
 import { CurrentStudent } from './CurrentStudent';
 import { draftFor, entryFrom, type Draft } from './drafts';
@@ -17,10 +18,7 @@ import {
   type StudentInReview,
 } from './reviewPlace';
 import { ReviewStudentList } from './ReviewStudentList';
-import {
-  NO_STUDENTS_IN_REVIEW,
-  NOT_STARTED_ON_REVIEW_DATE,
-} from './reviewText';
+import { NO_STUDENTS_IN_REVIEW } from './reviewText';
 import { ReviewToolbar } from './ReviewToolbar';
 import styles from './ReviewView.module.css';
 import { useReviewShortcuts } from './useReviewShortcuts';
