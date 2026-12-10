@@ -5,7 +5,11 @@ import { ColourStrip } from '../../components/ColourStrip';
 import { ColourOnDate, EntryText } from '../../components/PastEntry';
 import { useFocusOnChange } from '../../components/useFocusOnChange';
 import { semesterTitle } from '../../text/semesters';
-import { STARTS_LATER, formerSinceText, startText } from '../../text/students';
+import {
+  STARTS_LATER,
+  startedAndLeftText,
+  startText,
+} from '../../text/students';
 import styles from './HistoryView.module.css';
 
 /** The header, the full strip and every entry, newest first (DESIGN.md
@@ -82,9 +86,7 @@ export function HistoryView({ history }: { history: History }) {
 /** For example "3. semester · Startede august 2025". A former student's
  * semester today would mean nothing, so they get the date they left. */
 function detailsText(student: Student): string {
-  if (!student.current) {
-    return `${startText(student)} · ${formerSinceText(student.archivedOn)}`;
-  }
+  if (!student.current) return startedAndLeftText(student);
   const semester =
     student.semester === null ? STARTS_LATER : semesterTitle(student.semester);
   return `${semester} · ${startText(student)}`;

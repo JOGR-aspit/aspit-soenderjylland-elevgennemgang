@@ -14,7 +14,7 @@ import {
   NOT_STARTED_ON_REVIEW_DATE,
   semesterTitle,
 } from '../../text/semesters';
-import { formerSinceText, startText } from '../../text/students';
+import { startedAndLeftText } from '../../text/students';
 
 const block = (style: PdfStyle, text: string): PdfBlock => ({ style, text });
 
@@ -22,9 +22,7 @@ const block = (style: PdfStyle, text: string): PdfBlock => ({ style, text });
  * the date, the semester then, the colour as a word, the summary and the
  * action points. */
 export function pdfDocument({ student, reviews, today }: History): PdfDocument {
-  const details = student.current
-    ? startText(student)
-    : `${startText(student)} · ${formerSinceText(student.archivedOn)}`;
+  const details = startedAndLeftText(student);
   const blocks = [
     block('title', student.name),
     block('text', details),

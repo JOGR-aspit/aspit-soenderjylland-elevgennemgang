@@ -22,6 +22,7 @@ import { StudentDialog } from './StudentDialog';
 import styles from './StudentListView.module.css';
 import { StudentRow, type MoveAction, type RowAction } from './StudentRow';
 import { STARTS_LATER } from '../../text/students';
+import { movedText } from './studentText';
 
 interface StudentListViewProps {
   list: StudentList;
@@ -39,11 +40,6 @@ interface StudentListViewProps {
 
 /** Where focus goes once the list has changed. */
 type FocusTarget = { studentId: number; action: RowAction } | 'heading';
-
-const MOVED: Record<MoveAction, (name: string) => string> = {
-  archive: (name) => `${name} er flyttet til tidligere elever.`,
-  restore: (name) => `${name} er flyttet tilbage til de nuværende elever.`,
-};
 
 export function StudentListView({
   list,
@@ -106,7 +102,7 @@ export function StudentListView({
         ? archiveStudent(student.id)
         : restoreStudent(student.id));
       focusTarget.current = next ? { studentId: next.id, action } : 'heading';
-      setMessage(MOVED[action](student.name));
+      setMessage(movedText(action, student.name));
       onListChange(changed);
     });
   }

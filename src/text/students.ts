@@ -22,3 +22,12 @@ export function startText(student: Student): string {
 export function formerSinceText(archivedOn: string): string {
   return `Tidligere elev siden ${shortDate(archivedOn)}`;
 }
+
+/** When the student started and, for a former student, since when, as the
+ * history and the PDF show it: "Startede august 2025 · Tidligere elev siden
+ * 02-11-2026". */
+export function startedAndLeftText(student: Student): string {
+  return student.current
+    ? startText(student)
+    : `${startText(student)} · ${formerSinceText(student.archivedOn)}`;
+}

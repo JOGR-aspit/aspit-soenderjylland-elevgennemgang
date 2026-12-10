@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Student } from '../api';
-import { formerSinceText, startText } from './students';
+import { formerSinceText, startedAndLeftText, startText } from './students';
 
 const laura: Student = {
   id: 1,
@@ -30,5 +30,16 @@ describe('student text', () => {
     expect(formerSinceText('2025-12-19')).toBe(
       'Tidligere elev siden 19-12-2025',
     );
+  });
+
+  it('says when a student started and, for a former student, when they left', () => {
+    expect(startedAndLeftText(laura)).toBe('Startede januar 2023');
+    expect(
+      startedAndLeftText({
+        ...laura,
+        current: false,
+        archivedOn: '2025-12-19',
+      }),
+    ).toBe('Startede januar 2023 · Tidligere elev siden 19-12-2025');
   });
 });
