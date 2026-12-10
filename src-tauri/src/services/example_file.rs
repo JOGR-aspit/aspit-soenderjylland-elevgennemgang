@@ -185,34 +185,48 @@ fn review_dates() -> Vec<NaiveDate> {
 }
 
 /// A varied entry, the same every run: mostly green, some yellow and red,
-/// a few with no colour, and a few students left without an entry.
+/// a few with no colour, and a few students left without an entry. The
+/// summary fits the colour, and every red and half the yellow entries have
+/// an action point, so the example reads like a real review.
 fn made_up_entry(review: usize, student: i64) -> Option<Entry> {
-    const SUMMARIES: [&str; 6] = [
+    const GREEN: [&str; 4] = [
         "Trives på holdet og møder stabilt.",
         "God uge med projektet. Har hjulpet de nye elever i gang.",
-        "Sover dårligt og kommer ofte for sent. Virker træt i undervisningen.",
-        "Har svært ved gruppearbejdet, men er glad for de faglige opgaver.",
-        "Fravær de sidste to uger. Mor er kontaktet.",
         "Arbejder koncentreret og har fået en praktikplads i foråret.",
+        "Glad for det nye hold og deltager aktivt i undervisningen.",
     ];
+    const YELLOW: [&str; 3] = [
+        "Har svært ved gruppearbejdet, men er glad for de faglige opgaver.",
+        "Kommer for sent et par gange om ugen. Ellers godt med fagligt.",
+        "Mindre overskud end før ferien. Siger selv, at det går.",
+    ];
+    const RED: [&str; 3] = [
+        "Sover dårligt og kommer ofte for sent. Virker træt i undervisningen.",
+        "Fravær de sidste to uger. Mor er kontaktet.",
+        "Konflikt på holdet. Trækker sig fra de andre.",
+    ];
+    const NO_COLOUR: [&str; 1] = ["Afventer en samtale med eleven, før vi sætter en farve."];
     const ACTION_POINTS: [&str; 4] = [
         "Ring til forældre om fremmøde",
         "Aftal samtale med mentor",
-        "Følg op på praktik",
         "Tjek ind efter frokost hver dag",
+        "Følg op ved næste gennemgang",
     ];
-    let seed = (review * 31 + usize::try_from(student).unwrap() * 17) % 100;
-    let colour = match seed {
+    let student = usize::try_from(student).unwrap();
+    let seed = (review * 31 + student * 17) % 100;
+    let (colour, summaries): (_, &[&str]) = match seed {
         0..4 => return None,
-        4..60 => Some(Colour::Green),
-        60..82 => Some(Colour::Yellow),
-        82..95 => Some(Colour::Red),
-        _ => None,
+        4..60 => (Some(Colour::Green), &GREEN),
+        60..82 => (Some(Colour::Yellow), &YELLOW),
+        82..95 => (Some(Colour::Red), &RED),
+        _ => (None, &NO_COLOUR),
     };
-    let points: &[&str] = if seed.is_multiple_of(3) {
-        &ACTION_POINTS[seed % 4..seed % 4 + 1]
-    } else {
-        &[]
+    // Spread over the four, also among the students in one review.
+    let point = (seed / 2 + student) % ACTION_POINTS.len();
+    let points: &[&str] = match colour {
+        Some(Colour::Red) => &ACTION_POINTS[point..=point],
+        Some(Colour::Yellow) if seed.is_multiple_of(2) => &ACTION_POINTS[point..=point],
+        _ => &[],
     };
-    Some(entry(colour, SUMMARIES[seed % 6], points))
+    Some(entry(colour, summaries[seed % summaries.len()], points))
 }
