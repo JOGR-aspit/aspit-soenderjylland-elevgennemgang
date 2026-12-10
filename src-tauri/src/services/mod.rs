@@ -2,6 +2,7 @@
 //! tested without starting Tauri.
 
 pub mod action_points;
+pub mod backup;
 pub mod database_file;
 pub mod history;
 pub mod overview;

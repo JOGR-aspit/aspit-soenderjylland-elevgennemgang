@@ -72,7 +72,7 @@ mod tests {
     use crate::domain::semester::test_terms::{august, january};
     use crate::services::strips::Swatch;
     use crate::services::students;
-    use crate::services::test_support::{App, TODAY, app_with_new_file, date, entry};
+    use crate::services::test_support::{App, NOW, TODAY, app_with_new_file, date, entry};
 
     impl App {
         fn overview(&self) -> Overview {
@@ -102,7 +102,7 @@ mod tests {
         app.add_student("Mads Hansen", august(2025));
         app.add_student("Åse Bøgh", august(2027));
         app.add_student("Peter Jensen", january(2026));
-        students::archive(&app.state, 3, TODAY).unwrap();
+        students::archive(&app.state, 3, NOW).unwrap();
 
         let overview = app.overview();
 

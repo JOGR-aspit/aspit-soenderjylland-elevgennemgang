@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use chrono::NaiveDate;
+use chrono::{NaiveDate, NaiveDateTime};
 use serde::Serialize;
 
 use crate::domain::history;
@@ -12,6 +12,7 @@ use crate::domain::reviews::{
 };
 use crate::domain::semester::semester_on;
 use crate::error::AppError;
+use crate::services::backup;
 use crate::services::strips::{Colours, Strip};
 use crate::state::AppState;
 use crate::storage::database::Database;
@@ -144,9 +145,10 @@ pub fn page(state: &AppState, today: NaiveDate) -> Result<ReviewPage, AppError> 
 pub fn start(
     state: &AppState,
     date: NaiveDate,
-    today: NaiveDate,
+    now: NaiveDateTime,
 ) -> Result<StartOutcome, AppError> {
-    state.change(|database| {
+    let today = now.date();
+    backup::change_file(state, now, |database| {
         let earliest = database.reviews()?.last().map(|latest| latest.held_on);
         if let Some(problem) = reviews::date_problem(date, today, earliest) {
             return Ok(StartOutcome::InvalidDate { problem, earliest });
@@ -176,9 +178,10 @@ pub fn change_date(
     state: &AppState,
     review_id: i64,
     date: NaiveDate,
-    today: NaiveDate,
+    now: NaiveDateTime,
 ) -> Result<DateOutcome, AppError> {
-    state.change(|database| {
+    let today = now.date();
+    backup::change_file(state, now, |database| {
         let (latest, earliest) = latest_to_change(database, review_id)?;
         if let Some(problem) = reviews::date_problem(date, today, earliest) {
             return Ok(DateOutcome::InvalidDate { problem, earliest });
@@ -202,8 +205,9 @@ pub fn save_entry(
     review_id: i64,
     student_id: i64,
     typed: Entry,
+    now: NaiveDateTime,
 ) -> Result<Review, AppError> {
-    state.change(|database| {
+    backup::change_file(state, now, |database| {
         let (latest, earliest) = latest_to_change(database, review_id)?;
         let entry = typed.clean().map_err(|problem| {
             log::warn!("an entry was refused: {problem:?}");
@@ -341,7 +345,7 @@ mod tests {
     use crate::services::strips::Swatch;
     use crate::services::students::{self, StudentInput};
     use crate::services::test_support::{
-        self, App, FailingWrites, TODAY, app_with_new_file, date, entry,
+        self, App, FailingWrites, NOW, TODAY, app_with_new_file, date, entry,
     };
     use crate::test_log;
 
@@ -403,7 +407,7 @@ mod tests {
         app.add_student("Peter Jensen", january(2026));
         app.add_student("Starter Senere", august(2027));
         app.add_student("Tidligere Elev", august(2024));
-        students::archive(&app.state, 4, TODAY).unwrap();
+        students::archive(&app.state, 4, NOW).unwrap();
 
         let latest = app.start(TODAY).latest.unwrap();
 
@@ -446,7 +450,7 @@ mod tests {
         app.add_student("Mads Hansen", august(2025));
 
         assert_eq!(
-            start(&app.state, date(2026, 12, 10), TODAY),
+            start(&app.state, date(2026, 12, 10), NOW),
             Ok(StartOutcome::InvalidDate {
                 problem: DateProblem::AfterToday,
                 earliest: None,
@@ -454,7 +458,7 @@ mod tests {
         );
         app.start(date(2026, 8, 12));
         assert_eq!(
-            start(&app.state, date(2026, 8, 11), TODAY),
+            start(&app.state, date(2026, 8, 11), NOW),
             Ok(StartOutcome::InvalidDate {
                 problem: DateProblem::BeforeEarlier,
                 earliest: Some(date(2026, 8, 12)),
@@ -476,7 +480,7 @@ mod tests {
         app.add_student("Mads Hansen", august(2026));
 
         assert_eq!(
-            start(&app.state, date(2026, 7, 1), TODAY),
+            start(&app.state, date(2026, 7, 1), NOW),
             Ok(StartOutcome::InvalidDate {
                 problem: DateProblem::NoStudents,
                 earliest: None,
@@ -491,12 +495,12 @@ mod tests {
         app.add_student("Mads Hansen", august(2025));
         app.add_student("Peter Jensen", august(2025));
         app.add_student("Tidligere Elev", august(2024));
-        students::archive(&app.state, 3, TODAY).unwrap();
+        students::archive(&app.state, 3, NOW).unwrap();
         app.start(TODAY);
 
         app.add_student("Ny Elev", august(2025));
-        students::restore(&app.state, 3, TODAY).unwrap();
-        students::archive(&app.state, 2, TODAY).unwrap();
+        students::restore(&app.state, 3, NOW).unwrap();
+        students::archive(&app.state, 2, NOW).unwrap();
 
         // A student moved to the former students can still be recorded.
         let review = app.save(1, 2, entry(Some(Colour::Green), "", &[]));
@@ -513,13 +517,13 @@ mod tests {
             start,
         };
 
-        students::update(&app.state, 1, &change(january(2026)), false, TODAY).unwrap();
+        students::update(&app.state, 1, &change(january(2026)), false, NOW).unwrap();
         let review = app.latest().review;
         assert_eq!(names(&review), ["Mads Hansen-Bø"]);
         assert_eq!(review.students[0].semester, Some(2));
 
         // A start after the review date keeps them in it, without a semester.
-        students::update(&app.state, 1, &change(january(2027)), false, TODAY).unwrap();
+        students::update(&app.state, 1, &change(january(2027)), false, NOW).unwrap();
         assert_eq!(app.latest().review.students[0].semester, None);
     }
 
@@ -693,7 +697,7 @@ mod tests {
         app.start(date(2026, 7, 1));
         app.start(TODAY);
         app.save(2, 1, entry(Some(Colour::Green), "Trives.", &[]));
-        let change = |to| change_date(&app.state, 2, to, TODAY).unwrap();
+        let change = |to| change_date(&app.state, 2, to, NOW).unwrap();
 
         assert_eq!(
             change(date(2026, 6, 30)),
@@ -728,15 +732,15 @@ mod tests {
         app.start(TODAY);
 
         assert_eq!(
-            save_entry(&app.state, 1, 1, entry(Some(Colour::Red), "", &[])),
+            save_entry(&app.state, 1, 1, entry(Some(Colour::Red), "", &[]), NOW),
             Err(AppError::ReviewClosed)
         );
         assert_eq!(
-            change_date(&app.state, 1, date(2026, 8, 13), TODAY),
+            change_date(&app.state, 1, date(2026, 8, 13), NOW),
             Err(AppError::ReviewClosed)
         );
         assert_eq!(
-            save_entry(&app.state, 7, 1, entry(Some(Colour::Red), "", &[])),
+            save_entry(&app.state, 7, 1, entry(Some(Colour::Red), "", &[]), NOW),
             Err(AppError::ReviewClosed)
         );
     }
@@ -749,7 +753,7 @@ mod tests {
         app.add_student("Ny Elev", august(2025));
 
         assert_eq!(
-            save_entry(&app.state, 1, 2, entry(Some(Colour::Red), "", &[])),
+            save_entry(&app.state, 1, 2, entry(Some(Colour::Red), "", &[]), NOW),
             Err(AppError::StudentNotFound)
         );
     }
@@ -761,7 +765,7 @@ mod tests {
         app.start(TODAY);
 
         assert_eq!(
-            save_entry(&app.state, 1, 1, entry(None, &"x".repeat(2001), &[])),
+            save_entry(&app.state, 1, 1, entry(None, &"x".repeat(2001), &[]), NOW),
             Err(AppError::InvalidEntry)
         );
         assert_eq!(app.entries()[&1].entry, None);
@@ -773,7 +777,7 @@ mod tests {
         let state = AppState::load(dir.path());
 
         assert_eq!(page(&state, TODAY), Err(AppError::NoFileOpen));
-        assert_eq!(start(&state, TODAY, TODAY), Err(AppError::NoFileOpen));
+        assert_eq!(start(&state, TODAY, NOW), Err(AppError::NoFileOpen));
     }
 
     #[test]
@@ -788,8 +792,8 @@ mod tests {
         );
 
         let failing = FailingWrites::start(app.dir.path(), &["entries", "action_points"]);
-        let changed = save_entry(&app.state, 1, 1, entry(None, "Sover bedre.", &[]));
-        let cleared = save_entry(&app.state, 1, 1, entry(None, "", &[]));
+        let changed = save_entry(&app.state, 1, 1, entry(None, "Sover bedre.", &[]), NOW);
+        let cleared = save_entry(&app.state, 1, 1, entry(None, "", &[]), NOW);
         drop(failing);
 
         assert_eq!(changed, Err(AppError::CannotWrite));
@@ -806,13 +810,13 @@ mod tests {
         app.add_student("Mads Hansen", august(2025));
         app.start(TODAY);
         app.save(1, 1, entry(Some(Colour::Yellow), "Trives.", &["Følg op"]));
-        let App { dir, state } = app;
+        let App { dir, state, .. } = app;
         drop(state);
 
         let reopened = AppState::load(&test_support::config_dir(dir.path()));
 
         assert!(matches!(
-            database_file::open_remembered(&reopened),
+            database_file::open_remembered(&reopened, NOW),
             database_file::DatabaseStatus::Open(_)
         ));
         let latest = page(&reopened, TODAY).unwrap().latest.unwrap();
@@ -835,7 +839,7 @@ mod tests {
         app.save(1, 1, entry(Some(Colour::Red), "August.", &["Følg op"]));
 
         assert_eq!(
-            json(start(&app.state, TODAY, TODAY).unwrap()),
+            json(start(&app.state, TODAY, NOW).unwrap()),
             serde_json::json!({
                 "outcome": "started",
                 "page": {
@@ -873,7 +877,7 @@ mod tests {
             })
         );
         assert_eq!(
-            json(start(&app.state, date(2026, 12, 10), TODAY).unwrap()),
+            json(start(&app.state, date(2026, 12, 10), NOW).unwrap()),
             serde_json::json!({
                 "outcome": "invalidDate",
                 "problem": "afterToday",
@@ -881,7 +885,7 @@ mod tests {
             })
         );
         assert_eq!(
-            json(change_date(&app.state, 2, date(2026, 8, 1), TODAY).unwrap()),
+            json(change_date(&app.state, 2, date(2026, 8, 1), NOW).unwrap()),
             serde_json::json!({
                 "outcome": "invalidDate",
                 "problem": "beforeEarlier",
@@ -889,7 +893,7 @@ mod tests {
             })
         );
         assert_eq!(
-            json(change_date(&app.state, 2, TODAY, TODAY).unwrap())["outcome"],
+            json(change_date(&app.state, 2, TODAY, NOW).unwrap())["outcome"],
             "changed"
         );
 
@@ -926,12 +930,19 @@ mod tests {
         app.start(TODAY);
         app.page();
         app.save(2, 1, typed());
-        change_date(&app.state, 2, date(2026, 12, 1), TODAY).unwrap();
-        save_entry(&app.state, 2, 1, entry(None, &summary.repeat(100), &[])).unwrap_err();
+        change_date(&app.state, 2, date(2026, 12, 1), NOW).unwrap();
+        save_entry(
+            &app.state,
+            2,
+            1,
+            entry(None, &summary.repeat(100), &[]),
+            NOW,
+        )
+        .unwrap_err();
         {
             let _failing = FailingWrites::start(app.dir.path(), &["entries", "action_points"]);
-            save_entry(&app.state, 2, 1, typed()).unwrap_err();
-            save_entry(&app.state, 2, 1, entry(None, "", &[])).unwrap_err();
+            save_entry(&app.state, 2, 1, typed(), NOW).unwrap_err();
+            save_entry(&app.state, 2, 1, entry(None, "", &[]), NOW).unwrap_err();
         }
 
         let lines = test_log::lines_from_this_test();

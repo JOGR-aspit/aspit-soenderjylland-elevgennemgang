@@ -1,5 +1,5 @@
-//! The app configuration file: the path of the last opened database file and
-//! the theme. It never holds student data.
+//! The app configuration file: the path of the last opened database file,
+//! the theme and the backup folders. It never holds student data.
 
 use std::fs;
 use std::io;
@@ -21,6 +21,9 @@ pub struct AppConfig {
     pub database_path: Option<PathBuf>,
     #[serde(deserialize_with = "theme_or_default")]
     pub theme: Theme,
+    /// Every backup folder the app has written to, also next to files used
+    /// before, so deleting a student clears them all (features/gdpr.md).
+    pub backup_folders: Vec<PathBuf>,
 }
 
 /// An unknown theme, for example one written by a newer version, gives the
@@ -130,11 +133,30 @@ mod tests {
                 "C:\\Data\\Gennemgange på Sønderjylland\\elever æøå.sqlite",
             )),
             theme: Theme::Dark,
+            backup_folders: vec![PathBuf::from(
+                "C:\\Data\\Gennemgange på Sønderjylland\\elever æøå-sikkerhedskopier",
+            )],
         };
 
         file.save(&config).unwrap();
 
         assert_eq!(file.load(), config);
+    }
+
+    #[test]
+    fn a_file_from_before_backups_has_no_backup_folders() {
+        let (_dir, file) = config_in_temp_dir();
+        fs::create_dir_all(file.path.parent().unwrap()).unwrap();
+        fs::write(
+            &file.path,
+            r#"{ "databasePath": "C:\\Data\\elevgennemgang.sqlite", "theme": "dark" }"#,
+        )
+        .unwrap();
+
+        let config = file.load();
+
+        assert_eq!(config.theme, Theme::Dark);
+        assert!(config.backup_folders.is_empty());
     }
 
     #[test]

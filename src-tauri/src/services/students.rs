@@ -1,12 +1,13 @@
 //! The list of students: adding, changing, moving students to the former
 //! students and back, each with their semester on a given day.
 
-use chrono::NaiveDate;
+use chrono::{NaiveDate, NaiveDateTime};
 use serde::{Deserialize, Serialize};
 
 use crate::domain::semester::{StartTerm, StartTermChoices, semester_on, start_term_choices};
 use crate::domain::students::{self, NameProblem};
 use crate::error::AppError;
+use crate::services::backup;
 use crate::state::AppState;
 use crate::storage::database::Database;
 use crate::storage::students::StudentRecord;
@@ -74,9 +75,10 @@ pub fn add(
     state: &AppState,
     input: &StudentInput,
     allow_same_name: bool,
-    today: NaiveDate,
+    now: NaiveDateTime,
 ) -> Result<SaveOutcome, AppError> {
-    state.change(|database| {
+    let today = now.date();
+    backup::change_file(state, now, |database| {
         let name = match students::clean_name(&input.name) {
             Ok(name) => name,
             Err(problem) => return Ok(SaveOutcome::invalid_name(problem)),
@@ -102,9 +104,10 @@ pub fn update(
     id: i64,
     input: &StudentInput,
     allow_same_name: bool,
-    today: NaiveDate,
+    now: NaiveDateTime,
 ) -> Result<SaveOutcome, AppError> {
-    state.change(|database| {
+    let today = now.date();
+    backup::change_file(state, now, |database| {
         let name = match students::clean_name(&input.name) {
             Ok(name) => name,
             Err(problem) => return Ok(SaveOutcome::invalid_name(problem)),
@@ -130,16 +133,18 @@ pub fn update(
 }
 
 /// Moves a student to the former students, dated `today`.
-pub fn archive(state: &AppState, id: i64, today: NaiveDate) -> Result<StudentList, AppError> {
-    state.change(|database| {
+pub fn archive(state: &AppState, id: i64, now: NaiveDateTime) -> Result<StudentList, AppError> {
+    let today = now.date();
+    backup::change_file(state, now, |database| {
         database.set_archived_on(id, Some(today))?;
         list_in(database, today)
     })
 }
 
 /// Moves a former student back to the current students, otherwise unchanged.
-pub fn restore(state: &AppState, id: i64, today: NaiveDate) -> Result<StudentList, AppError> {
-    state.change(|database| {
+pub fn restore(state: &AppState, id: i64, now: NaiveDateTime) -> Result<StudentList, AppError> {
+    let today = now.date();
+    backup::change_file(state, now, |database| {
         database.set_archived_on(id, None)?;
         list_in(database, today)
     })
@@ -200,7 +205,7 @@ mod tests {
     use super::*;
     use crate::domain::semester::test_terms::{august, january};
     use crate::services::database_file;
-    use crate::services::test_support::{self, App, FailingWrites, TODAY, app_with_new_file};
+    use crate::services::test_support::{self, App, FailingWrites, NOW, TODAY, app_with_new_file};
     use crate::test_log;
 
     fn input(name: &str, start: StartTerm) -> StudentInput {
@@ -212,11 +217,11 @@ mod tests {
 
     impl App {
         fn add(&self, name: &str, start: StartTerm) -> SaveOutcome {
-            add(&self.state, &input(name, start), false, TODAY).unwrap()
+            add(&self.state, &input(name, start), false, NOW).unwrap()
         }
 
         fn add_anyway(&self, name: &str, start: StartTerm) -> SaveOutcome {
-            add(&self.state, &input(name, start), true, TODAY).unwrap()
+            add(&self.state, &input(name, start), true, NOW).unwrap()
         }
 
         fn list(&self) -> StudentList {
@@ -303,10 +308,10 @@ mod tests {
         app.add_anyway("Mads Hansen", january(2025));
         // The other students' name is matched whatever the case, and also
         // when they are a former student.
-        archive(&app.state, 2, TODAY).unwrap();
+        archive(&app.state, 2, NOW).unwrap();
         let same_name = input("MADS hansen", august(2026));
 
-        let outcome = add(&app.state, &same_name, false, TODAY).unwrap();
+        let outcome = add(&app.state, &same_name, false, NOW).unwrap();
 
         // The others are given as stored, so the warning can name them.
         let SaveOutcome::SameName { others } = outcome else {
@@ -318,7 +323,7 @@ mod tests {
         assert_eq!(others[1].archived_on, Some(TODAY));
         assert_eq!(App::names(&app.list().current), ["Mads Hansen"]);
 
-        let list = saved_list(add(&app.state, &same_name, true, TODAY).unwrap());
+        let list = saved_list(add(&app.state, &same_name, true, NOW).unwrap());
         assert_eq!(App::names(&list.current), ["Mads Hansen", "MADS hansen"]);
     }
 
@@ -333,7 +338,7 @@ mod tests {
                 1,
                 &input("Mads Hansen-Bø", january(2026)),
                 false,
-                TODAY,
+                NOW,
             )
             .unwrap(),
         );
@@ -354,7 +359,7 @@ mod tests {
                 1,
                 &input("Mads Hansen", january(2027)),
                 false,
-                TODAY,
+                NOW,
             )
             .unwrap(),
         );
@@ -368,14 +373,14 @@ mod tests {
         let app = app_with_new_file();
         app.add("Mads Hansen", august(2025));
         app.add("Peter Jensen", january(2026));
-        let App { dir, state } = app;
+        let App { dir, state, .. } = app;
         // The app closes without saving anything else.
         drop(state);
 
         let reopened = AppState::load(&test_support::config_dir(dir.path()));
 
         assert!(matches!(
-            database_file::open_remembered(&reopened),
+            database_file::open_remembered(&reopened, NOW),
             database_file::DatabaseStatus::Open(_)
         ));
         assert_eq!(
@@ -390,7 +395,7 @@ mod tests {
         app.add("Mads Hansen", august(2025));
         app.add("Peter Jensen", august(2025));
         let change = |id, name: &str| {
-            update(&app.state, id, &input(name, january(2026)), false, TODAY).unwrap()
+            update(&app.state, id, &input(name, january(2026)), false, NOW).unwrap()
         };
 
         let SaveOutcome::SameName { others } = change(2, "mads hansen") else {
@@ -415,7 +420,7 @@ mod tests {
             2,
             &input("Mads Hansen", january(2026)),
             false,
-            TODAY,
+            NOW,
         )
         .unwrap();
 
@@ -427,7 +432,7 @@ mod tests {
         let app = app_with_new_file();
         app.add("Mads Hansen", august(2025));
 
-        let outcome = update(&app.state, 1, &input("", august(2025)), false, TODAY).unwrap();
+        let outcome = update(&app.state, 1, &input("", august(2025)), false, NOW).unwrap();
 
         assert_eq!(outcome, SaveOutcome::invalid_name(NameProblem::Missing));
         assert_eq!(App::names(&app.list().current), ["Mads Hansen"]);
@@ -440,7 +445,7 @@ mod tests {
         app.add("Peter Jensen", january(2026));
         let before = app.list().current[0].clone();
 
-        let list = archive(&app.state, 1, TODAY).unwrap();
+        let list = archive(&app.state, 1, NOW).unwrap();
 
         assert_eq!(App::names(&list.current), ["Peter Jensen"]);
         assert_eq!(
@@ -452,7 +457,7 @@ mod tests {
             }]
         );
 
-        let list = restore(&app.state, 1, TODAY).unwrap();
+        let list = restore(&app.state, 1, NOW).unwrap();
 
         assert!(list.former.is_empty());
         assert_eq!(list.current[0], before);
@@ -464,17 +469,11 @@ mod tests {
         let change = input("Mads Hansen", august(2025));
 
         assert_eq!(
-            update(&app.state, 7, &change, false, TODAY),
+            update(&app.state, 7, &change, false, NOW),
             Err(AppError::StudentNotFound)
         );
-        assert_eq!(
-            archive(&app.state, 7, TODAY),
-            Err(AppError::StudentNotFound)
-        );
-        assert_eq!(
-            restore(&app.state, 7, TODAY),
-            Err(AppError::StudentNotFound)
-        );
+        assert_eq!(archive(&app.state, 7, NOW), Err(AppError::StudentNotFound));
+        assert_eq!(restore(&app.state, 7, NOW), Err(AppError::StudentNotFound));
     }
 
     #[test]
@@ -484,7 +483,7 @@ mod tests {
 
         assert_eq!(list(&state, TODAY), Err(AppError::NoFileOpen));
         assert_eq!(
-            add(&state, &input("Mads Hansen", august(2025)), false, TODAY),
+            add(&state, &input("Mads Hansen", august(2025)), false, NOW),
             Err(AppError::NoFileOpen)
         );
     }
@@ -521,7 +520,7 @@ mod tests {
             })
         );
         assert_eq!(
-            json(archive(&app.state, 1, TODAY).unwrap())["former"][0]["archivedOn"],
+            json(archive(&app.state, 1, NOW).unwrap())["former"][0]["archivedOn"],
             "2026-12-09"
         );
         assert_eq!(
@@ -548,12 +547,7 @@ mod tests {
         app.add("Mads Hansen", august(2025));
 
         let failing = FailingWrites::start(app.dir.path(), &["students"]);
-        let result = add(
-            &app.state,
-            &input("Peter Jensen", august(2025)),
-            false,
-            TODAY,
-        );
+        let result = add(&app.state, &input("Peter Jensen", august(2025)), false, NOW);
         drop(failing);
 
         assert_eq!(result, Err(AppError::CannotWrite));
@@ -568,14 +562,14 @@ mod tests {
         let renamed = "Zebulon Ærøskøbing-Ølgod";
 
         app.add(name, august(2025));
-        update(&app.state, 1, &input(renamed, august(2025)), false, TODAY).unwrap();
-        archive(&app.state, 1, TODAY).unwrap();
-        restore(&app.state, 1, TODAY).unwrap();
+        update(&app.state, 1, &input(renamed, august(2025)), false, NOW).unwrap();
+        archive(&app.state, 1, NOW).unwrap();
+        restore(&app.state, 1, NOW).unwrap();
         {
             let _failing = FailingWrites::start(app.dir.path(), &["students"]);
-            add(&app.state, &input(name, august(2025)), true, TODAY).unwrap_err();
-            update(&app.state, 1, &input(name, august(2025)), true, TODAY).unwrap_err();
-            archive(&app.state, 1, TODAY).unwrap_err();
+            add(&app.state, &input(name, august(2025)), true, NOW).unwrap_err();
+            update(&app.state, 1, &input(name, august(2025)), true, NOW).unwrap_err();
+            archive(&app.state, 1, NOW).unwrap_err();
         }
 
         let lines = test_log::lines_from_this_test();
@@ -621,12 +615,7 @@ mod tests {
             app.add("Mads Hansen", august(2025));
 
             let locked = LockedFolder::lock(app.dir.path());
-            let result = add(
-                &app.state,
-                &input("Peter Jensen", august(2025)),
-                false,
-                TODAY,
-            );
+            let result = add(&app.state, &input("Peter Jensen", august(2025)), false, NOW);
             drop(locked);
 
             assert_eq!(result, Err(AppError::CannotWrite));

@@ -73,7 +73,7 @@ mod tests {
     use crate::domain::reviews::Colour::{Green, Red};
     use crate::domain::semester::test_terms::august;
     use crate::services::students;
-    use crate::services::test_support::{App, TODAY, app_with_new_file, date, entry};
+    use crate::services::test_support::{App, NOW, TODAY, app_with_new_file, date, entry};
 
     impl App {
         fn action_points(&self) -> Option<ActionPointList> {
@@ -148,7 +148,7 @@ mod tests {
         app.add_student("Mads Hansen", august(2025));
         app.start(TODAY);
         app.save(1, 1, entry(None, "", &["Følg op"]));
-        students::archive(&app.state, 1, TODAY).unwrap();
+        students::archive(&app.state, 1, NOW).unwrap();
 
         let list = app.action_points().unwrap();
 
