@@ -76,7 +76,7 @@ pub fn add(
     allow_same_name: bool,
     today: NaiveDate,
 ) -> Result<SaveOutcome, AppError> {
-    state.with_database(|database| {
+    state.change(|database| {
         let name = match students::clean_name(&input.name) {
             Ok(name) => name,
             Err(problem) => return Ok(SaveOutcome::invalid_name(problem)),
@@ -104,7 +104,7 @@ pub fn update(
     allow_same_name: bool,
     today: NaiveDate,
 ) -> Result<SaveOutcome, AppError> {
-    state.with_database(|database| {
+    state.change(|database| {
         let name = match students::clean_name(&input.name) {
             Ok(name) => name,
             Err(problem) => return Ok(SaveOutcome::invalid_name(problem)),
@@ -131,7 +131,7 @@ pub fn update(
 
 /// Moves a student to the former students, dated `today`.
 pub fn archive(state: &AppState, id: i64, today: NaiveDate) -> Result<StudentList, AppError> {
-    state.with_database(|database| {
+    state.change(|database| {
         database.set_archived_on(id, Some(today))?;
         list_in(database, today)
     })
@@ -139,7 +139,7 @@ pub fn archive(state: &AppState, id: i64, today: NaiveDate) -> Result<StudentLis
 
 /// Moves a former student back to the current students, otherwise unchanged.
 pub fn restore(state: &AppState, id: i64, today: NaiveDate) -> Result<StudentList, AppError> {
-    state.with_database(|database| {
+    state.change(|database| {
         database.set_archived_on(id, None)?;
         list_in(database, today)
     })
