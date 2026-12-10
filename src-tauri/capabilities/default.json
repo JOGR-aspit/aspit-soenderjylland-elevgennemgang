@@ -20,6 +20,7 @@
     "allow-overview",
     "allow-student-history",
     "allow-action-point-list",
+    "allow-delete-student",
     "dialog:allow-open",
     "dialog:allow-save",
     "core:event:allow-listen",

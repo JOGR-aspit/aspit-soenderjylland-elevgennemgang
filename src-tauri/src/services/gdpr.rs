@@ -1,0 +1,313 @@
+//! A student's GDPR rights (features/gdpr.md): deleting everything the app
+//! holds about a student, including the backups.
+
+use std::path::PathBuf;
+
+use chrono::NaiveDateTime;
+
+use crate::error::AppError;
+use crate::services::backup;
+use crate::state::AppState;
+use crate::storage::backups::BackupFolder;
+
+/// Deletes the student and everything that belongs to them, so no copy the
+/// app controls holds them afterwards (FR-007, FR-008, NFR-04): first every
+/// backup in every known backup folder, then the student in one
+/// transaction, then one new backup. If a backup cannot be deleted, the
+/// student is left untouched.
+pub fn delete_student(state: &AppState, id: i64, now: NaiveDateTime) -> Result<(), AppError> {
+    state.with_open_file(|open| {
+        open.database.student(id)?;
+        // Any backup deleted from here on may be the session's, so the next
+        // change makes one again if the deletion stops.
+        open.backed_up = false;
+        for folder in backup_folders(state, &open.path) {
+            folder.delete_all()?;
+        }
+        open.database.delete_student(id)?;
+        open.backed_up = true;
+        if let Some(problem) = backup::make(state, &open.database, &open.path, now) {
+            state.report_backup_problem(&problem);
+        }
+        Ok(())
+    })
+}
+
+/// Every backup folder that exists: the known ones and the one next to the
+/// open file, which holds the session's backup even if the configuration
+/// could not be saved. Known folders that are gone are forgotten.
+fn backup_folders(state: &AppState, open_file: &std::path::Path) -> Vec<BackupFolder> {
+    let known = state.config().backup_folders.clone();
+    let (existing, gone): (Vec<PathBuf>, Vec<PathBuf>) =
+        known.into_iter().partition(|path| path.is_dir());
+    if !gone.is_empty() {
+        state.update_config(|config| config.backup_folders.retain(|path| !gone.contains(path)));
+    }
+    let current = BackupFolder::next_to(open_file);
+    let mut folders: Vec<BackupFolder> = existing
+        .iter()
+        .filter_map(|path| BackupFolder::at(path))
+        .filter(|folder| *folder != current)
+        .collect();
+    folders.push(current);
+    folders
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    use super::*;
+    use crate::domain::reviews::Colour::{Green, Red};
+    use crate::domain::semester::test_terms::august;
+    use crate::services::test_support::{
+        App, FailingWrites, NOW, TODAY, app_with_new_file, config_dir, date, entry, files_in,
+    };
+    use crate::services::{database_file, history, reviews, students};
+    use crate::storage::backups::{BackupFailure, BackupProblem};
+    use crate::storage::database::OpenMode;
+    use crate::test_log;
+
+    const NAME: &str = "Mads Bøgh-Hansen";
+    const SUMMARY: &str = "Har det svært med de andre på holdet.";
+    const ACTION_POINT: &str = "Aftal møde med Mads' mor";
+
+    impl App {
+        /// Mads, who is deleted, and Åse, who stays, both with entries in
+        /// two reviews. Gives the database file.
+        fn with_mads_and_ase(&self) -> PathBuf {
+            self.add_student(NAME, august(2025));
+            self.add_student("Åse Jensen", august(2025));
+            self.start(date(2026, 8, 12));
+            self.save(1, 1, entry(Some(Green), "Trives.", &["Ros arbejdet"]));
+            self.save(1, 2, entry(Some(Green), "Godt i gang.", &[]));
+            self.start(TODAY);
+            self.save(2, 1, entry(Some(Red), SUMMARY, &[ACTION_POINT]));
+            self.save(2, 2, entry(None, "Ny i klassen.", &["Følg op"]));
+            self.database_file()
+        }
+
+        fn delete(&self, id: i64) -> Result<(), AppError> {
+            delete_student(&self.state, id, NOW)
+        }
+    }
+
+    /// Whether the bytes of the file hold `text`, as SQLite stores it.
+    fn holds(path: &Path, text: &str) -> bool {
+        fs::read(path)
+            .unwrap()
+            .windows(text.len())
+            .any(|window| window == text.as_bytes())
+    }
+
+    fn holds_any_of_mads(path: &Path) -> bool {
+        [NAME, SUMMARY, ACTION_POINT, "Ros arbejdet"]
+            .iter()
+            .any(|text| holds(path, text))
+    }
+
+    #[test]
+    fn deletes_the_student_from_every_list_and_review() {
+        let app = app_with_new_file();
+        app.with_mads_and_ase();
+
+        app.delete(1).unwrap();
+
+        let list = students::list(&app.state, TODAY).unwrap();
+        assert_eq!(list.current.len(), 1);
+        assert_eq!(list.current[0].name, "Åse Jensen");
+        let latest = reviews::page(&app.state, TODAY).unwrap().latest.unwrap();
+        assert_eq!(latest.review.students.len(), 1, "gone from the open review");
+        assert_eq!(latest.review.progress.total, 1);
+        assert_eq!(
+            history::history(&app.state, 1, TODAY),
+            Err(AppError::StudentNotFound)
+        );
+        assert_eq!(
+            history::history(&app.state, 2, TODAY)
+                .unwrap()
+                .reviews
+                .len(),
+            2
+        );
+    }
+
+    #[test]
+    fn the_file_holds_no_trace_of_the_student() {
+        let app = app_with_new_file();
+        let file = app.with_mads_and_ase();
+        assert!(holds(&file, NAME), "the search finds the student before");
+
+        app.delete(1).unwrap();
+
+        assert!(!holds_any_of_mads(&file));
+        assert!(holds(&file, "Åse Jensen"));
+    }
+
+    #[test]
+    fn the_backups_are_replaced_by_one_without_the_student() {
+        let app = app_with_new_file();
+        app.with_mads_and_ase();
+        app.reopen_and_change();
+        assert_eq!(app.copies().len(), 2);
+
+        app.delete(1).unwrap();
+
+        let copies = app.copies();
+        assert_eq!(copies.len(), 1);
+        assert!(!holds_any_of_mads(&copies[0]));
+        assert!(holds(&copies[0], "Åse Jensen"));
+    }
+
+    #[test]
+    fn the_new_backup_is_the_sessions_backup() {
+        let app = app_with_new_file();
+        app.with_mads_and_ase();
+        app.delete(1).unwrap();
+
+        app.save(2, 2, entry(None, "Ny i klassen. Trives.", &[]));
+
+        assert_eq!(app.copies().len(), 1);
+    }
+
+    #[test]
+    fn backups_next_to_an_earlier_file_are_deleted_too() {
+        let app = app_with_new_file();
+        let earlier = app.with_mads_and_ase();
+        let moved_dir = app.dir.path().join("flyttet");
+        fs::create_dir(&moved_dir).unwrap();
+        let moved = moved_dir.join("elevgennemgang.sqlite");
+        fs::copy(&earlier, &moved).unwrap();
+        database_file::open(&app.state, &moved, OpenMode::Existing, NOW).unwrap();
+
+        app.delete(1).unwrap();
+
+        assert!(app.copies().is_empty(), "the earlier folder is empty");
+        let new_copies = files_in(&moved_dir.join("elevgennemgang-sikkerhedskopier"));
+        assert_eq!(new_copies.len(), 1);
+    }
+
+    #[test]
+    fn a_known_folder_that_is_gone_is_forgotten() {
+        let app = app_with_new_file();
+        app.with_mads_and_ase();
+        let gone = app.dir.path().join("andet-sikkerhedskopier");
+        app.state
+            .update_config(|config| config.backup_folders.push(gone.clone()));
+
+        app.delete(1).unwrap();
+
+        let restarted = AppState::load(&config_dir(app.dir.path()));
+        assert_eq!(restarted.config().backup_folders, [app.backup_dir()]);
+    }
+
+    #[test]
+    fn a_failed_deletion_in_the_file_leaves_the_student_and_the_next_change_is_backed_up() {
+        let app = app_with_new_file();
+        app.with_mads_and_ase();
+        let failing = FailingWrites::start(app.dir.path(), &["students"]);
+
+        assert!(app.delete(1).is_err());
+
+        drop(failing);
+        assert_eq!(
+            history::history(&app.state, 1, TODAY)
+                .unwrap()
+                .reviews
+                .len(),
+            2
+        );
+        assert!(app.copies().is_empty(), "the backups were deleted first");
+        app.save(2, 2, entry(None, "Ny i klassen. Trives.", &[]));
+        assert_eq!(app.copies().len(), 1, "a new backup for the session");
+    }
+
+    #[test]
+    fn a_failed_backup_after_the_deletion_is_reported_and_the_deletion_stands() {
+        let app = app_with_new_file();
+        fs::write(app.backup_dir(), "a file where the folder should be").unwrap();
+        app.with_mads_and_ase();
+
+        app.delete(1).unwrap();
+
+        assert_eq!(
+            history::history(&app.state, 1, TODAY),
+            Err(AppError::StudentNotFound)
+        );
+        let problem = BackupProblem {
+            folder: app.backup_dir().to_string_lossy().into_owned(),
+            reason: BackupFailure::Failed,
+        };
+        assert_eq!(app.reported(), [problem.clone(), problem]);
+    }
+
+    #[test]
+    fn deleting_a_student_who_does_not_exist_touches_no_backup() {
+        let app = app_with_new_file();
+        app.with_mads_and_ase();
+
+        assert_eq!(app.delete(7), Err(AppError::StudentNotFound));
+
+        assert_eq!(app.copies().len(), 1);
+    }
+
+    #[test]
+    fn the_log_holds_none_of_the_students_text() {
+        test_log::capture();
+        let app = app_with_new_file();
+        fs::write(app.backup_dir(), "a file where the folder should be").unwrap();
+        app.with_mads_and_ase();
+        let failing = FailingWrites::start(app.dir.path(), &["students"]);
+        app.delete(1).unwrap_err();
+        drop(failing);
+
+        app.delete(1).unwrap();
+
+        let lines = test_log::lines_from_this_test();
+        assert!(!lines.is_empty(), "the failures were logged");
+        for line in lines {
+            for text in [NAME, "Mads", SUMMARY, ACTION_POINT] {
+                assert!(!line.contains(text), "{line:?} holds {text:?}");
+            }
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_backup_that_cannot_be_deleted_stops_the_deletion_and_is_named() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let app = app_with_new_file();
+        app.with_mads_and_ase();
+        let folder = app.backup_dir();
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o555)).unwrap();
+
+        let result = app.delete(1);
+
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(
+            result,
+            Err(AppError::BackupNotDeleted {
+                path: app.copies()[0].to_string_lossy().into_owned(),
+            })
+        );
+        assert_eq!(
+            history::history(&app.state, 1, TODAY)
+                .unwrap()
+                .reviews
+                .len(),
+            2
+        );
+    }
+
+    impl App {
+        /// A new session on the same file, with a change, so its folder
+        /// holds a second copy.
+        fn reopen_and_change(&self) {
+            database_file::open(&self.state, &self.database_file(), OpenMode::Existing, NOW)
+                .unwrap();
+            self.save(2, 2, entry(None, "Ny i klassen.", &["Følg op", "Ring"]));
+        }
+    }
+}
