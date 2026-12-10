@@ -717,6 +717,9 @@ describe('a save that fails', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Elevgennemgang kan ikke gemme i filen.',
     );
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'C:\\elevgennemgang.sqlite',
+    );
     await user.keyboard(alt('{ArrowUp}'));
     expect(summary()).toHaveValue('Trives.');
 
@@ -997,6 +1000,7 @@ describe('when the review cannot be read', () => {
         'Elevgennemgang kan ikke læse gennemgangen fra filen. Filen er ikke ændret. Prøv igen, eller brug en anden fil.',
       ),
     ).toBeVisible();
+    expect(screen.getByText('C:\\elevgennemgang.sqlite')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Prøv igen' }));
 
     expect(

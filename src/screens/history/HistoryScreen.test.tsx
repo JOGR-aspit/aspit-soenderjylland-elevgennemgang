@@ -269,6 +269,7 @@ describe("a student's history", () => {
     expect(
       await screen.findByText(/kan ikke læse elevens historik/),
     ).toBeVisible();
+    expect(screen.getByText('C:\\elevgennemgang.sqlite')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Prøv igen' }));
     await historyHeading('Mads Hansen');
   });

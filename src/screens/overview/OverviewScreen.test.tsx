@@ -232,6 +232,7 @@ describe('when the overview cannot be read', () => {
     await user.click(screen.getByRole('button', { name: 'Overblik' }));
 
     expect(await screen.findByText(/kan ikke læse overblikket/)).toBeVisible();
+    expect(screen.getByText('C:\\elevgennemgang.sqlite')).toBeVisible();
     expect(screen.queryByRole('table')).toBeNull();
 
     vi.mocked(api.overview).mockResolvedValue(overviewOf([mads]));

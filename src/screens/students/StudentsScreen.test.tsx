@@ -193,6 +193,9 @@ describe('the student list', () => {
         'Elevgennemgang kan ikke læse elevlisten fra filen. Filen er ikke ændret. Prøv igen, eller brug en anden fil.',
       ),
     ).toBeVisible();
+    expect(
+      screen.getByText('C:\\Users\\lærer\\elevgennemgang.sqlite'),
+    ).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Prøv igen' }));
 
     expect(

@@ -17,6 +17,8 @@ interface ActionPointsScreenProps {
    * points. */
   onOpenStudent: (reviewId: number, studentId: number) => void;
   onUseAnotherFile: () => void;
+  /** The open file, which a problem reading it names. */
+  filePath: string;
 }
 
 /** "Handlinger": every action point from the latest review, grouped by
@@ -27,6 +29,7 @@ export function ActionPointsScreen({
   flush,
   onOpenStudent,
   onUseAnotherFile,
+  filePath,
 }: ActionPointsScreenProps) {
   const read = useCallback(() => flush().then(actionPointList), [flush]);
   const loaded = useLoaded(read);
@@ -38,6 +41,7 @@ export function ActionPointsScreen({
       <div className={styles.screen}>
         <h1 className={styles.title}>{TITLE}</h1>
         <ReadProblem
+          path={filePath}
           message={CANNOT_READ}
           onRetry={loaded.reload}
           onUseAnotherFile={onUseAnotherFile}
