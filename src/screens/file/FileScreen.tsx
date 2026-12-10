@@ -36,6 +36,8 @@ const START_TEXT =
   'Elevgennemgang gemmer alle elever og gennemgange i én fil. Første gang opretter du filen. Bagefter åbner programmet den selv.';
 const CREATE_LABEL = 'Opret en ny fil';
 const OPEN_LABEL = 'Åbn en fil, I allerede har';
+/** The file dialogs' name for the app's files. */
+const FILE_TYPE = 'Elevgennemgang';
 
 /** Choosing the file: the start screen, "Brug en anden fil", and every
  * problem with opening a file. */
@@ -63,9 +65,13 @@ export function FileScreen({
       mode === 'create'
         ? await pickNewDatabasePath({
             title: CREATE_LABEL,
+            fileType: FILE_TYPE,
             defaultName: 'elevgennemgang.sqlite',
           })
-        : await pickExistingDatabasePath({ title: OPEN_LABEL });
+        : await pickExistingDatabasePath({
+            title: OPEN_LABEL,
+            fileType: FILE_TYPE,
+          });
     if (path !== null) await openFile(mode, path);
   }
 

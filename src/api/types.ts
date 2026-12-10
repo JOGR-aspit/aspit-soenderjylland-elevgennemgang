@@ -55,6 +55,8 @@ export type DatabaseStatusFromCore =
 /** Text the person picking a file sees in the file dialog. */
 export interface DialogText {
   title: string;
+  /** The name of the files the dialog lists, in its file type list. */
+  fileType: string;
 }
 
 export interface NewFileDialogText extends DialogText {

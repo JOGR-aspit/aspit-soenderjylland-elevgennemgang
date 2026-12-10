@@ -297,18 +297,17 @@ export async function closeWindow(): Promise<void> {
   }
 }
 
-const FILE_FILTERS = [{ name: 'Elevgennemgang', extensions: ['sqlite'] }];
-
 /** Asks where to create a new file. Gives null when the user cancels. */
 export async function pickNewDatabasePath({
   title,
+  fileType,
   defaultName,
 }: NewFileDialogText): Promise<string | null> {
   try {
     return await save({
       title,
       defaultPath: defaultName,
-      filters: FILE_FILTERS,
+      filters: [{ name: fileType, extensions: ['sqlite'] }],
     });
   } catch (error) {
     throw toApiError(error);
@@ -318,13 +317,14 @@ export async function pickNewDatabasePath({
 /** Asks for an existing file. Gives null when the user cancels. */
 export async function pickExistingDatabasePath({
   title,
+  fileType,
 }: DialogText): Promise<string | null> {
   try {
     return await open({
       title,
       multiple: false,
       directory: false,
-      filters: FILE_FILTERS,
+      filters: [{ name: fileType, extensions: ['sqlite'] }],
     });
   } catch (error) {
     throw toApiError(error);
@@ -334,13 +334,14 @@ export async function pickExistingDatabasePath({
 /** Asks where to save a PDF. Gives null when the user cancels. */
 export async function pickPdfPath({
   title,
+  fileType,
   defaultName,
 }: NewFileDialogText): Promise<string | null> {
   try {
     return await save({
       title,
       defaultPath: defaultName,
-      filters: [{ name: 'PDF', extensions: ['pdf'] }],
+      filters: [{ name: fileType, extensions: ['pdf'] }],
     });
   } catch (error) {
     throw toApiError(error);

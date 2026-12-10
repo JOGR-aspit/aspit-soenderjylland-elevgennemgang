@@ -288,6 +288,7 @@ describe('saving a PDF of the student', () => {
 
     expect(api.pickPdfPath).toHaveBeenCalledWith({
       title: 'Gem som PDF',
+      fileType: 'PDF',
       defaultName: 'Elevgennemgang - Mads Hansen - 2026-12-09.pdf',
     });
     expect(api.savePdf).toHaveBeenCalledWith(

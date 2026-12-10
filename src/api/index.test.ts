@@ -236,16 +236,20 @@ describe('commands', () => {
 });
 
 describe('file dialogs', () => {
-  it('shows the given title and name, and only .sqlite files, when creating', async () => {
+  it('shows the given title, name and file type, and only .sqlite files, when creating', async () => {
     vi.mocked(save).mockResolvedValue(path);
 
     await expect(
-      pickNewDatabasePath({ title: 'Opret', defaultName: 'ny.sqlite' }),
+      pickNewDatabasePath({
+        title: 'Opret',
+        fileType: 'Ny fil',
+        defaultName: 'ny.sqlite',
+      }),
     ).resolves.toBe(path);
     expect(save).toHaveBeenCalledWith({
       title: 'Opret',
       defaultPath: 'ny.sqlite',
-      filters: [expect.objectContaining({ extensions: ['sqlite'] })],
+      filters: [{ name: 'Ny fil', extensions: ['sqlite'] }],
     });
   });
 
@@ -253,26 +257,30 @@ describe('file dialogs', () => {
     vi.mocked(open).mockResolvedValue(null);
 
     await expect(
-      pickExistingDatabasePath({ title: 'Åbn' }),
+      pickExistingDatabasePath({ title: 'Åbn', fileType: 'Gammel fil' }),
     ).resolves.toBeNull();
     expect(open).toHaveBeenCalledWith({
       title: 'Åbn',
       multiple: false,
       directory: false,
-      filters: [expect.objectContaining({ extensions: ['sqlite'] })],
+      filters: [{ name: 'Gammel fil', extensions: ['sqlite'] }],
     });
   });
 
-  it('shows the given title and name, and only .pdf files, when saving a PDF', async () => {
+  it('shows the given title, name and file type, and only .pdf files, when saving a PDF', async () => {
     vi.mocked(save).mockResolvedValue(null);
 
     await expect(
-      pickPdfPath({ title: 'Gem som PDF', defaultName: 'Mads.pdf' }),
+      pickPdfPath({
+        title: 'Gem som PDF',
+        fileType: 'Udskrift',
+        defaultName: 'Mads.pdf',
+      }),
     ).resolves.toBeNull();
     expect(save).toHaveBeenCalledWith({
       title: 'Gem som PDF',
       defaultPath: 'Mads.pdf',
-      filters: [expect.objectContaining({ extensions: ['pdf'] })],
+      filters: [{ name: 'Udskrift', extensions: ['pdf'] }],
     });
   });
 });

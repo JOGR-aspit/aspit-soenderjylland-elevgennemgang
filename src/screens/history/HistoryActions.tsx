@@ -47,6 +47,7 @@ export function HistoryActions({
     try {
       chosen = await pickPdfPath({
         title: 'Gem som PDF',
+        fileType: 'PDF',
         defaultName: pdfFileName(student.name, history.today),
       });
       if (chosen === null) return;
