@@ -15,6 +15,15 @@ pub fn most_recent<T>(reviews: &[T]) -> &[T] {
     &reviews[reviews.len().saturating_sub(RECENT_REVIEWS)..]
 }
 
+/// The reviews the review screen's strip shows before its latest review:
+/// the most recent of `reviews`, oldest first, without the latest, whose
+/// colour the interface adds as it is typed.
+pub fn most_recent_before_latest<T>(reviews: &[T]) -> &[T] {
+    most_recent(reviews)
+        .split_last()
+        .map_or(&[], |(_latest, earlier)| earlier)
+}
+
 /// A student's colour got worse (FR-022), for example from green to yellow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -114,6 +123,14 @@ mod tests {
         });
         assert_eq!(drop_of(&[Some(Green), Some(Red), None]), dropped);
         assert_eq!(drop_of(&[Some(Green), None, None, Some(Red)]), dropped);
+    }
+
+    #[test]
+    fn the_review_screen_strip_leaves_out_the_latest_review() {
+        let reviews: Vec<u32> = (1..=8).collect();
+        assert_eq!(most_recent_before_latest(&reviews), [3, 4, 5, 6, 7]);
+        assert!(most_recent_before_latest(&[1]).is_empty());
+        assert!(most_recent_before_latest::<u32>(&[]).is_empty());
     }
 
     #[test]
