@@ -149,7 +149,7 @@ pub fn start(
 ) -> Result<StartOutcome, AppError> {
     let today = now.date();
     backup::change_file(state, now, |database| {
-        let earliest = database.reviews()?.last().map(|latest| latest.held_on);
+        let earliest = latest_in(database)?.map(|(latest, _)| latest.held_on);
         if let Some(problem) = reviews::date_problem(date, today, earliest) {
             return Ok(StartOutcome::InvalidDate { problem, earliest });
         }
@@ -290,10 +290,7 @@ fn latest_review_in(
         })
         .collect();
     let colours = Colours::read(database)?;
-    // The latest review is the last of the most recent.
-    let earlier = history::most_recent(&colours.reviews)
-        .split_last()
-        .map_or(&[][..], |(_, earlier)| earlier);
+    let earlier = history::most_recent_before_latest(&colours.reviews);
     let entries = review
         .students
         .iter()
