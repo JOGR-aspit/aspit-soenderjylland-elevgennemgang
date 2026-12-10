@@ -137,6 +137,11 @@ fn configure(conn: &mut Connection) -> Result<(), AppError> {
     // the disk before the core answers it, also if the power fails (NFR-02).
     conn.pragma_update(None, "synchronous", "FULL")
         .map_err(write)?;
+    // Sorting or a statement journal can otherwise spill student data into
+    // a temporary file in the system's temp folder, which secure_delete
+    // does not reach (NFR-04).
+    conn.pragma_update(None, "temp_store", "MEMORY")
+        .map_err(write)?;
     Ok(())
 }
 
@@ -239,10 +244,14 @@ mod tests {
             let synchronous: i64 = conn
                 .pragma_query_value(None, "synchronous", |row| row.get(0))
                 .unwrap();
+            let temp_store: i64 = conn
+                .pragma_query_value(None, "temp_store", |row| row.get(0))
+                .unwrap();
             assert_eq!(foreign_keys, 1);
             assert_eq!(secure_delete, 1);
             assert_eq!(journal_mode, "delete");
             assert_eq!(synchronous, 2, "synchronous=FULL");
+            assert_eq!(temp_store, 2, "temp_store=MEMORY");
         }
     }
 
