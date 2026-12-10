@@ -1,5 +1,5 @@
 import { CalendarDays } from 'lucide-react';
-import { useId } from 'react';
+import { useId, type RefObject } from 'react';
 
 import { Button } from '../../components/Button';
 import { longDate } from '../../text/dates';
@@ -7,6 +7,7 @@ import { NO_STUDENTS_TO_REVIEW } from './reviewText';
 import styles from './ReviewToolbar.module.css';
 
 interface ReviewToolbarProps {
+  headingRef: RefObject<HTMLHeadingElement | null>;
   heldOn: string;
   /** A review started today would have students. */
   canStart: boolean;
@@ -17,6 +18,7 @@ interface ReviewToolbarProps {
 /** The review's title row: its date, "Ret dato" and "Start ny gennemgang"
  * (DESIGN.md Layout, review screen). */
 export function ReviewToolbar({
+  headingRef,
   heldOn,
   canStart,
   onChangeDate,
@@ -25,7 +27,9 @@ export function ReviewToolbar({
   const noStudentsId = useId();
   return (
     <div className={styles.toolbar}>
-      <h1 className={styles.title}>Gennemgang {longDate(heldOn)}</h1>
+      <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
+        Gennemgang {longDate(heldOn)}
+      </h1>
       <Button
         variant="quiet"
         icon={<CalendarDays aria-hidden="true" />}

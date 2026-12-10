@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -253,16 +253,43 @@ describe('when the overview cannot be read', () => {
 
   it('keeps focus on Prøv igen when the file still cannot be read', async () => {
     const user = await showFailingOverview();
+    const firstProblem = screen.getByRole('alert');
 
     vi.mocked(api.overview).mockRejectedValueOnce(
       new api.ApiError('cannotOpen'),
     );
     await user.click(screen.getByRole('button', { name: 'Prøv igen' }));
 
+    // A new alert is announced again, so the user hears that it failed.
     await waitFor(() => {
-      expect(api.overview).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole('alert')).not.toBe(firstProblem);
     });
-    expect(screen.getByText(/kan ikke læse overblikket/)).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /kan ikke læse overblikket/,
+    );
     expect(screen.getByRole('button', { name: 'Prøv igen' })).toHaveFocus();
+  });
+
+  it('leaves focus where the user moved it while reading again', async () => {
+    const user = await showFailingOverview();
+    let answer: (read: Overview) => void = () => undefined;
+    vi.mocked(api.overview).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Prøv igen' }));
+
+    const settings = screen.getByRole('button', { name: 'Indstillinger' });
+    act(() => {
+      settings.focus();
+    });
+    await act(async () => {
+      answer(overviewOf([mads]));
+      await Promise.resolve();
+    });
+
+    expect(await screen.findByRole('table')).toBeVisible();
+    expect(settings).toHaveFocus();
   });
 });

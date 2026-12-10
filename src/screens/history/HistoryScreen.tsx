@@ -86,6 +86,7 @@ export function HistoryScreen({
           <ReadProblem
             path={filePath}
             message={CANNOT_READ}
+            failures={loaded.failures}
             onRetry={loaded.reload}
             onUseAnotherFile={onUseAnotherFile}
           />
