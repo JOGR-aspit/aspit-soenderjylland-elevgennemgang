@@ -111,7 +111,10 @@ function errorKind(error: unknown): ErrorKind {
   return 'unexpected';
 }
 
-function toApiError(error: unknown): ApiError {
+/** Any error, from the core or not, as an `ApiError`: what a screen that
+ * shows the error's kind catches. */
+export function toApiError(error: unknown): ApiError {
+  if (error instanceof ApiError) return error;
   const path =
     typeof error === 'object' &&
     error !== null &&

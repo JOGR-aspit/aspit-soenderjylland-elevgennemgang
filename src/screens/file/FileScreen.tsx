@@ -1,11 +1,11 @@
 import { useState } from 'react';
 
 import {
-  ApiError,
   createDatabase,
   openDatabase,
   pickExistingDatabasePath,
   pickNewDatabasePath,
+  toApiError,
   type DatabaseInfo,
   type ErrorKind,
 } from '../../api';
@@ -54,7 +54,7 @@ export function FileScreen({
       const open = mode === 'create' ? createDatabase : openDatabase;
       onOpened(await open(path));
     } catch (error) {
-      setProblem({ error: errorKind(error), path, mode });
+      setProblem({ error: toApiError(error).kind, path, mode });
     }
   }
 
@@ -73,7 +73,7 @@ export function FileScreen({
     setBusy(true);
     task()
       .catch((error: unknown) => {
-        setProblem({ error: errorKind(error), path: null, mode });
+        setProblem({ error: toApiError(error).kind, path: null, mode });
       })
       .finally(() => {
         setBusy(false);
@@ -162,8 +162,4 @@ export function FileScreen({
       </div>
     </main>
   );
-}
-
-function errorKind(error: unknown): ErrorKind {
-  return error instanceof ApiError ? error.kind : 'unexpected';
 }

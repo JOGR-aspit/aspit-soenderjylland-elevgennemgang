@@ -1,6 +1,11 @@
 import { useRef, useState } from 'react';
 
-import { ApiError, deleteStudent, type Student } from '../../api';
+import {
+  deleteStudent,
+  toApiError,
+  type ApiError,
+  type Student,
+} from '../../api';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { FilePath } from '../../components/FilePath';
@@ -55,9 +60,7 @@ export function DeleteStudentDialog({
       dialogRef.current?.close();
       onDeleted();
     } catch (error) {
-      setProblem(
-        error instanceof ApiError ? error : new ApiError('unexpected'),
-      );
+      setProblem(toApiError(error));
       setDeleting(false);
     }
   }
