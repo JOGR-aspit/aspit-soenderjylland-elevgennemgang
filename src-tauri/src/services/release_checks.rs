@@ -55,7 +55,8 @@ fn saving_process() {
     let config = tempfile::tempdir().unwrap();
     let state = AppState::load(config.path());
     database_file::open(&state, Path::new(&file), OpenMode::Existing, NOW).unwrap();
-    for number in 1_u32.. {
+    // Killed long before the last number.
+    for number in 1..=u32::MAX {
         let typed = entry(Some(Colour::Green), &format!("Gemt {number}"), &[]);
         reviews::save_entry(&state, 1, 1, typed, NOW).unwrap();
         println!("{number}");
