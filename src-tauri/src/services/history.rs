@@ -5,6 +5,7 @@ use chrono::NaiveDate;
 use serde::Serialize;
 
 use crate::domain::reviews::Entry;
+use crate::domain::semester::semester_on;
 use crate::error::AppError;
 use crate::services::students::Student;
 use crate::state::AppState;
@@ -15,6 +16,9 @@ use crate::state::AppState;
 pub struct HistoryReview {
     pub review_id: i64,
     pub held_on: NaiveDate,
+    /// The student's semester on the review date, for the PDF (FR-006);
+    /// `None` if their start term was moved to after it.
+    pub semester: Option<u32>,
     /// `None` when the student had no entry in the review.
     pub entry: Option<Entry>,
 }
@@ -26,6 +30,8 @@ pub struct History {
     pub student: Student,
     /// Oldest first, as the strip shows them (FR-020).
     pub reviews: Vec<HistoryReview>,
+    /// The day the history was read, which a PDF of it is dated.
+    pub today: NaiveDate,
 }
 
 pub fn history(state: &AppState, student_id: i64, today: NaiveDate) -> Result<History, AppError> {
@@ -37,10 +43,15 @@ pub fn history(state: &AppState, student_id: i64, today: NaiveDate) -> Result<Hi
             .map(|record| HistoryReview {
                 review_id: record.review.id,
                 held_on: record.review.held_on,
+                semester: semester_on(student.start, record.review.held_on),
                 entry: record.entry,
             })
             .collect();
-        Ok(History { student, reviews })
+        Ok(History {
+            student,
+            reviews,
+            today,
+        })
     })
 }
 
@@ -81,21 +92,43 @@ mod tests {
                 HistoryReview {
                     review_id: 1,
                     held_on: date(2026, 8, 12),
+                    semester: Some(3),
                     entry: Some(first),
                 },
                 HistoryReview {
                     review_id: 2,
                     held_on: date(2026, 8, 12),
+                    semester: Some(3),
                     entry: None,
                 },
                 HistoryReview {
                     review_id: 3,
                     held_on: TODAY,
+                    semester: Some(3),
                     entry: Some(entry(None, "Sover dårligt.", &[])),
                 },
             ]
         );
         assert_eq!(app.history(2).reviews.len(), 1, "joined later");
+        assert_eq!(app.history(1).today, TODAY);
+    }
+
+    #[test]
+    fn each_review_has_the_semester_the_student_was_in_then() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.start(date(2025, 12, 1));
+        app.start(date(2026, 3, 10));
+        app.start(TODAY);
+
+        let semesters: Vec<_> = app
+            .history(1)
+            .reviews
+            .iter()
+            .map(|review| review.semester)
+            .collect();
+
+        assert_eq!(semesters, [Some(1), Some(2), Some(3)]);
     }
 
     #[test]
@@ -159,10 +192,11 @@ mod tests {
                     "current": true,
                 },
                 "reviews": [
-                    { "reviewId": 1, "heldOn": "2026-08-12", "entry": null },
+                    { "reviewId": 1, "heldOn": "2026-08-12", "semester": 3, "entry": null },
                     {
                         "reviewId": 2,
                         "heldOn": "2026-12-09",
+                        "semester": 3,
                         "entry": {
                             "colour": "green",
                             "summary": "Trives.",
@@ -170,6 +204,7 @@ mod tests {
                         },
                     },
                 ],
+                "today": "2026-12-09",
             })
         );
     }

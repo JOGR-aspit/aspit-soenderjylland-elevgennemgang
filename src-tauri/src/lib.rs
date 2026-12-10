@@ -63,6 +63,7 @@ pub fn run() {
             commands::student_history,
             commands::action_point_list,
             commands::delete_student,
+            commands::save_pdf,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the app");

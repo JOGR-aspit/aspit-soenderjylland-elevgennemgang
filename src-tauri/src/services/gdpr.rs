@@ -1,7 +1,8 @@
-//! A student's GDPR rights (features/gdpr.md): deleting everything the app
-//! holds about a student, including the backups.
+//! A student's GDPR rights (features/gdpr.md): handing over everything the
+//! app holds about a student as a PDF, and deleting all of it, including
+//! the backups.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use chrono::NaiveDateTime;
 
@@ -9,6 +10,14 @@ use crate::error::AppError;
 use crate::services::backup;
 use crate::state::AppState;
 use crate::storage::backups::BackupFolder;
+use crate::storage::pdf::{self, PdfDocument};
+
+/// Writes the PDF of a student's data that the interface made from their
+/// history to the path the user chose (FR-006). Gives the path written.
+/// Nothing in the database file is read or changed, so no backup is made.
+pub fn save_pdf(path: &Path, document: &PdfDocument) -> Result<String, AppError> {
+    pdf::write(path, document).map(|written| written.to_string_lossy().into_owned())
+}
 
 /// Deletes the student and everything that belongs to them, so no copy the
 /// app controls holds them afterwards (FR-007, FR-008, NFR-04): first every
@@ -36,7 +45,7 @@ pub fn delete_student(state: &AppState, id: i64, now: NaiveDateTime) -> Result<(
 /// Every backup folder that exists: the known ones and the one next to the
 /// open file, which holds the session's backup even if the configuration
 /// could not be saved. Known folders that are gone are forgotten.
-fn backup_folders(state: &AppState, open_file: &std::path::Path) -> Vec<BackupFolder> {
+fn backup_folders(state: &AppState, open_file: &Path) -> Vec<BackupFolder> {
     let known = state.config().backup_folders.clone();
     let (existing, gone): (Vec<PathBuf>, Vec<PathBuf>) =
         known.into_iter().partition(|path| path.is_dir());
@@ -105,6 +114,23 @@ mod tests {
         [NAME, SUMMARY, ACTION_POINT, "Ros arbejdet"]
             .iter()
             .any(|text| holds(path, text))
+    }
+
+    #[test]
+    fn saving_a_pdf_changes_nothing_in_the_file_and_makes_no_backup() {
+        let app = app_with_new_file();
+        let file = app.database_file();
+        let before = fs::read(&file).unwrap();
+        let document = PdfDocument {
+            title: NAME.into(),
+            blocks: Vec::new(),
+        };
+
+        let written = save_pdf(&app.dir.path().join("Mads"), &document).unwrap();
+
+        assert_eq!(written, app.dir.path().join("Mads.pdf").to_string_lossy());
+        assert_eq!(fs::read(&file).unwrap(), before);
+        assert!(!app.backup_dir().exists());
     }
 
     #[test]

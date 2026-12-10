@@ -19,6 +19,7 @@ const COMMANDS: &[&str] = &[
     "student_history",
     "action_point_list",
     "delete_student",
+    "save_pdf",
 ];
 
 fn main() {

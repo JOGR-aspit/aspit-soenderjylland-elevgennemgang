@@ -21,6 +21,7 @@
     "allow-student-history",
     "allow-action-point-list",
     "allow-delete-student",
+    "allow-save-pdf",
     "dialog:allow-open",
     "dialog:allow-save",
     "core:event:allow-listen",
