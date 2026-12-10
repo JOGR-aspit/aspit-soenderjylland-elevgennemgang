@@ -35,8 +35,10 @@ export function useShellPlace(flush: () => Promise<boolean>) {
   function showHistory(studentId: number) {
     void flush();
     setReturnTo(null);
-    // Back from the history, the review opens where the user left it.
+    // Back from the history, the review opens where the user left it, and
+    // Elever says nothing about an earlier deletion.
     setReviewAt(null);
+    setStudentDeleted(false);
     setHistory(studentId);
   }
 
