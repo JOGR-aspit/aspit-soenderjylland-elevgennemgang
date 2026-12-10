@@ -1,0 +1,6 @@
+# The Rust toolchain for local work and CI, pinned so both run the same
+# compiler, clippy and rustfmt. A new stable release can bring new lints, so
+# raise the version on purpose, in a commit of its own (see CLAUDE.md).
+[toolchain]
+channel = "1.97.1"
+components = ["rustfmt", "clippy"]
