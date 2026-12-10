@@ -1,5 +1,5 @@
-/* The folder is for whoever helps, never the only explanation. */
-.folder {
+.path {
+  display: block;
   font: var(--body-sm);
   color: var(--on-surface-variant);
   overflow-wrap: anywhere;

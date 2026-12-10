@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { pickPdfPath, savePdf, type History } from '../../api';
 import { Button } from '../../components/Button';
+import { FilePath } from '../../components/FilePath';
 import { Notice } from '../../components/Notice';
 import type { Saver } from '../../components/useSaver';
 import { DeleteStudentDialog } from './DeleteStudentDialog';
@@ -14,7 +15,8 @@ const PDF_NOT_SAVED =
 
 /** Where the PDF went: saved at `path`, or not saved, with the place the
  * user chose if there was one. */
-type PdfOutcome = { saved: boolean; path: string | null };
+type PdfOutcome =
+  { saved: true; path: string } | { saved: false; path: string | null };
 
 interface HistoryActionsProps {
   history: History;
@@ -90,13 +92,13 @@ export function HistoryActions({
         <p role="status" className={styles.saved}>
           <Check aria-hidden="true" className={styles.check} />
           <span>PDF&apos;en er gemt.</span>
-          <span className={styles.path}>{pdf.path}</span>
+          <FilePath path={pdf.path} />
         </p>
       )}
       {pdf && !pdf.saved && (
         <Notice tone="problem" className={styles.notSaved}>
           <p>{PDF_NOT_SAVED}</p>
-          {pdf.path && <p className={styles.path}>{pdf.path}</p>}
+          {pdf.path && <FilePath path={pdf.path} />}
         </Notice>
       )}
       {deleting && (

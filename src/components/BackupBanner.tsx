@@ -1,7 +1,7 @@
 import type { BackupFailure, BackupProblem } from '../api';
 import { Banner } from './Banner';
-import styles from './BackupBanner.module.css';
 import { Button } from './Button';
+import { FilePath } from './FilePath';
 
 const REASONS: Record<BackupFailure, string> = {
   cannotWrite: 'Mappen til sikkerhedskopierne kan ikke skrives i.',
@@ -26,7 +26,7 @@ export function BackupBanner({ problem, onHide }: BackupBannerProps) {
         {REASONS[problem.reason]} Programmet prøver igen, næste gang filen
         åbnes.
       </p>
-      <p className={styles.folder}>{problem.folder}</p>
+      <FilePath path={problem.folder} />
     </Banner>
   );
 }

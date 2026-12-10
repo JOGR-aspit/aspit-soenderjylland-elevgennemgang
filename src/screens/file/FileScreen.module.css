@@ -37,12 +37,6 @@
   width: 100%;
 }
 
-.path {
-  font: var(--body-sm);
-  color: var(--on-surface-variant);
-  overflow-wrap: anywhere;
-}
-
 .cancel {
   width: min(26rem, 100%);
 }

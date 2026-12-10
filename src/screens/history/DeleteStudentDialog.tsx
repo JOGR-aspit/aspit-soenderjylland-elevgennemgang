@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { ApiError, deleteStudent, type Student } from '../../api';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
+import { FilePath } from '../../components/FilePath';
 import { Notice } from '../../components/Notice';
 import { TextField } from '../../components/TextField';
 import { startText } from '../../text/students';
@@ -111,7 +112,7 @@ export function DeleteStudentDialog({
             {problem.kind === 'backupNotDeleted' ? (
               <>
                 <p>{BACKUP_NOT_DELETED}</p>
-                {problem.path && <p className={styles.path}>{problem.path}</p>}
+                {problem.path && <FilePath path={problem.path} />}
               </>
             ) : (
               <p>{NOT_DELETED}</p>
