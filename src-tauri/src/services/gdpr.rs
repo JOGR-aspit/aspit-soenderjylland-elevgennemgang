@@ -221,6 +221,43 @@ mod tests {
     }
 
     #[test]
+    fn running_a_failed_deletion_again_completes_it() {
+        let app = app_with_new_file();
+        let file = app.with_mads_and_ase();
+        let failing = FailingWrites::start(app.dir.path(), &["students"]);
+        assert!(app.delete(1).is_err());
+        drop(failing);
+
+        app.delete(1).unwrap();
+
+        assert_eq!(
+            history::history(&app.state, 1, TODAY),
+            Err(AppError::StudentNotFound)
+        );
+        assert!(!holds_any_of_mads(&file));
+        let copies = app.copies();
+        assert_eq!(copies.len(), 1, "the session's new backup");
+        assert!(!holds_any_of_mads(&copies[0]));
+    }
+
+    #[test]
+    fn a_former_student_is_deleted_too() {
+        let app = app_with_new_file();
+        let file = app.with_mads_and_ase();
+        students::archive(&app.state, 1, NOW).unwrap();
+
+        app.delete(1).unwrap();
+
+        let list = students::list(&app.state, TODAY).unwrap();
+        assert!(list.former.is_empty());
+        assert_eq!(
+            history::history(&app.state, 1, TODAY),
+            Err(AppError::StudentNotFound)
+        );
+        assert!(!holds_any_of_mads(&file));
+    }
+
+    #[test]
     fn a_failed_backup_after_the_deletion_is_reported_and_the_deletion_stands() {
         let app = app_with_new_file();
         fs::write(app.backup_dir(), "a file where the folder should be").unwrap();
