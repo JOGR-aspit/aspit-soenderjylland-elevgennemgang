@@ -55,13 +55,15 @@ fn written_now() -> (TempDir, PathBuf) {
     (folder, file)
 }
 
-/// What a file holds: its ID and schema version, its schema, and every row
-/// of every table, as text that compares equal when the contents are equal.
+/// What a file holds: its ID, schema version and number of free pages, its
+/// schema, and every row of every table, as text that compares equal when
+/// the contents are equal. A free page could hold text deleted by a tool
+/// without the app's secure delete, so the count must match too.
 fn contents(file: &Path) -> Vec<String> {
     let conn = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY)
         .unwrap_or_else(|error| panic!("{}: {error}", file.display()));
     let mut lines = Vec::new();
-    for pragma in ["application_id", "user_version"] {
+    for pragma in ["application_id", "user_version", "freelist_count"] {
         let value: i64 = conn
             .pragma_query_value(None, pragma, |row| row.get(0))
             .unwrap();
