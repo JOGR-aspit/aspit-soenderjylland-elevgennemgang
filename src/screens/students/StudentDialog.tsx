@@ -4,7 +4,6 @@ import { useRef, useState } from 'react';
 import {
   addStudent,
   updateStudent,
-  type NameProblem,
   type SaveStudentResult,
   type StartTermChoices,
   type Student,
@@ -19,13 +18,7 @@ import { SegmentedControl } from '../../components/SegmentedControl';
 import { TextField } from '../../components/TextField';
 import type { Save } from '../../components/useSaver';
 import styles from './StudentDialog.module.css';
-import { sameNameText } from './studentText';
-
-const NAME_PROBLEMS: Record<NameProblem, (maxChars: number) => string> = {
-  missing: () => 'Skriv elevens navn.',
-  tooLong: (maxChars) =>
-    `Navnet er for langt. Det må højst være ${String(maxChars)} tegn.`,
-};
+import { nameProblemText, sameNameText } from './studentText';
 
 const NOT_SAVED =
   'Elevgennemgang kan ikke gemme i filen. Eleven er ikke gemt endnu. Vælg Gem for at prøve igen.';
@@ -81,7 +74,7 @@ export function StudentDialog({
         onSaved(result.list);
         break;
       case 'invalidName':
-        setProblem(NAME_PROBLEMS[result.problem](result.maxChars));
+        setProblem(nameProblemText(result.problem, result.maxChars));
         break;
       case 'sameName':
         setSameName(result.others);
