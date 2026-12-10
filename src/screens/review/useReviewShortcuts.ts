@@ -1,6 +1,5 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
-
 import type { Colour } from '../../api';
+import { useWindowKeys } from '../../components/useWindowKeys';
 
 interface Shortcuts {
   onColour: (colour: Colour) => void;
@@ -25,36 +24,22 @@ const COLOUR_KEYS: Record<string, Colour> = {
  * because Windows reports AltGr as Ctrl+Alt, and AltGr+2 types "@" on a
  * Danish keyboard. Nothing happens while a dialog is open. */
 export function useReviewShortcuts(shortcuts: Shortcuts) {
-  // Updated before the browser can deliver the next key, so a shortcut
-  // pressed straight after typing sees the text just typed.
-  const latest = useRef(shortcuts);
-  useLayoutEffect(() => {
-    latest.current = shortcuts;
-  });
-
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
-        return;
-      }
-      if (document.querySelector('dialog[open]')) return;
-      const colour = COLOUR_KEYS[event.code];
-      if (colour) {
-        latest.current.onColour(colour);
-      } else if (event.key === 'ArrowDown') {
-        latest.current.onNext();
-      } else if (event.key === 'ArrowUp') {
-        latest.current.onPrevious();
-      } else if (event.code === 'KeyH') {
-        latest.current.onHistory();
-      } else {
-        return;
-      }
-      event.preventDefault();
+  useWindowKeys((event) => {
+    if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
     }
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, []);
+    const colour = COLOUR_KEYS[event.code];
+    if (colour) {
+      shortcuts.onColour(colour);
+    } else if (event.key === 'ArrowDown') {
+      shortcuts.onNext();
+    } else if (event.key === 'ArrowUp') {
+      shortcuts.onPrevious();
+    } else if (event.code === 'KeyH') {
+      shortcuts.onHistory();
+    } else {
+      return;
+    }
+    event.preventDefault();
+  });
 }

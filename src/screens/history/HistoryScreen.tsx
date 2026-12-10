@@ -1,11 +1,12 @@
 import { ArrowLeft } from 'lucide-react';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback } from 'react';
 
 import { studentHistory } from '../../api';
 import { Button } from '../../components/Button';
 import { ReadProblem } from '../../components/ReadProblem';
 import { useLoaded } from '../../components/useLoaded';
 import type { Saver } from '../../components/useSaver';
+import { useWindowKeys } from '../../components/useWindowKeys';
 import { HistoryActions } from './HistoryActions';
 import { HistoryView } from './HistoryView';
 import styles from './HistoryScreen.module.css';
@@ -45,26 +46,14 @@ export function HistoryScreen({
   // Escape goes back, from anywhere in the window. Not while a dialog is
   // open, and not from the settings menu or its button, where Escape
   // closes the menu.
-  const back = useRef(onBack);
-  useEffect(() => {
-    back.current = onBack;
+  useWindowKeys((event) => {
+    if (event.key !== 'Escape') return;
+    const target = event.target;
+    const inMenu =
+      target instanceof Element &&
+      target.closest('[popover], [popovertarget]') !== null;
+    if (!inMenu) onBack();
   });
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || document.querySelector('dialog[open]')) {
-        return;
-      }
-      const target = event.target;
-      const inMenu =
-        target instanceof Element &&
-        target.closest('[popover], [popovertarget]') !== null;
-      if (!inMenu) back.current();
-    }
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, []);
 
   return (
     <div className={styles.screen}>
