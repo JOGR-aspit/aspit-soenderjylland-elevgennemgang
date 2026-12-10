@@ -34,8 +34,7 @@ impl AppState {
         self.database.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Runs `work` with the open file, holding it for the whole call so a
-    /// check and the write that follows it see the same data.
+    /// Runs `work` with the open file to read it.
     pub fn with_database<T>(
         &self,
         work: impl FnOnce(&Database) -> Result<T, AppError>,
@@ -43,6 +42,19 @@ impl AppState {
         let open = self.database();
         let open = open.as_ref().ok_or(AppError::NoFileOpen)?;
         work(&open.database)
+    }
+
+    /// Runs `work` with the open file to change it, holding it for the whole
+    /// call so a check and the write that follows it see the same data. The
+    /// storage methods that write need the mutable borrow, so no change can
+    /// go through `with_database`.
+    pub fn change<T>(
+        &self,
+        work: impl FnOnce(&mut Database) -> Result<T, AppError>,
+    ) -> Result<T, AppError> {
+        let mut open = self.database();
+        let open = open.as_mut().ok_or(AppError::NoFileOpen)?;
+        work(&mut open.database)
     }
 
     pub fn config(&self) -> MutexGuard<'_, AppConfig> {

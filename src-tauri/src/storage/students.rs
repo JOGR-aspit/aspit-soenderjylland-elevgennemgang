@@ -72,7 +72,7 @@ impl Database {
         .ok_or(AppError::StudentNotFound)
     }
 
-    pub fn insert_student(&self, name: &str, start: StartTerm) -> Result<(), AppError> {
+    pub fn insert_student(&mut self, name: &str, start: StartTerm) -> Result<(), AppError> {
         self.conn
             .execute(
                 "INSERT INTO students (name, start_month) VALUES (?1, ?2)",
@@ -82,7 +82,12 @@ impl Database {
         Ok(())
     }
 
-    pub fn update_student(&self, id: i64, name: &str, start: StartTerm) -> Result<(), AppError> {
+    pub fn update_student(
+        &mut self,
+        id: i64,
+        name: &str,
+        start: StartTerm,
+    ) -> Result<(), AppError> {
         let changed = self
             .conn
             .execute(
@@ -95,7 +100,11 @@ impl Database {
 
     /// Moves a student to the former students on `archived_on`, or back to
     /// the current students with `None`.
-    pub fn set_archived_on(&self, id: i64, archived_on: Option<NaiveDate>) -> Result<(), AppError> {
+    pub fn set_archived_on(
+        &mut self,
+        id: i64,
+        archived_on: Option<NaiveDate>,
+    ) -> Result<(), AppError> {
         let changed = self
             .conn
             .execute(
@@ -137,7 +146,7 @@ mod tests {
 
     #[test]
     fn keeps_what_was_added_and_changed() {
-        let (_dir, database) = new_database();
+        let (_dir, mut database) = new_database();
 
         database
             .insert_student("Ærø Østergård", august(2025))
@@ -176,7 +185,7 @@ mod tests {
 
     #[test]
     fn stores_the_start_term_as_its_first_day() {
-        let (_dir, database) = new_database();
+        let (_dir, mut database) = new_database();
 
         database
             .insert_student("Mads Hansen", august(2025))
@@ -191,7 +200,7 @@ mod tests {
 
     #[test]
     fn finds_one_student_current_or_former() {
-        let (_dir, database) = new_database();
+        let (_dir, mut database) = new_database();
         database
             .insert_student("Mads Hansen", august(2025))
             .unwrap();
@@ -214,7 +223,7 @@ mod tests {
 
     #[test]
     fn reports_a_student_that_does_not_exist() {
-        let (_dir, database) = new_database();
+        let (_dir, mut database) = new_database();
 
         assert_eq!(database.student(7), Err(AppError::StudentNotFound));
 

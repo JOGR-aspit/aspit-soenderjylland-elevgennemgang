@@ -146,7 +146,7 @@ pub fn start(
     date: NaiveDate,
     today: NaiveDate,
 ) -> Result<StartOutcome, AppError> {
-    state.with_database(|database| {
+    state.change(|database| {
         let earliest = database.reviews()?.last().map(|latest| latest.held_on);
         if let Some(problem) = reviews::date_problem(date, today, earliest) {
             return Ok(StartOutcome::InvalidDate { problem, earliest });
@@ -178,7 +178,7 @@ pub fn change_date(
     date: NaiveDate,
     today: NaiveDate,
 ) -> Result<DateOutcome, AppError> {
-    state.with_database(|database| {
+    state.change(|database| {
         let (latest, earliest) = latest_to_change(database, review_id)?;
         if let Some(problem) = reviews::date_problem(date, today, earliest) {
             return Ok(DateOutcome::InvalidDate { problem, earliest });
@@ -203,7 +203,7 @@ pub fn save_entry(
     student_id: i64,
     typed: Entry,
 ) -> Result<Review, AppError> {
-    state.with_database(|database| {
+    state.change(|database| {
         let (latest, earliest) = latest_to_change(database, review_id)?;
         let entry = typed.clean().map_err(|problem| {
             log::warn!("an entry was refused: {problem:?}");

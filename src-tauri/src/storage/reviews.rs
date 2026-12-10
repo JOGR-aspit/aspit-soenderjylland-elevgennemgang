@@ -66,7 +66,11 @@ impl Database {
 
     /// Starts a review on `held_on` with the given students. Gives the new
     /// review's ID.
-    pub fn insert_review(&self, held_on: NaiveDate, participants: &[i64]) -> Result<i64, AppError> {
+    pub fn insert_review(
+        &mut self,
+        held_on: NaiveDate,
+        participants: &[i64],
+    ) -> Result<i64, AppError> {
         let transaction = self.conn.unchecked_transaction().map_err(on_write)?;
         transaction
             .execute("INSERT INTO reviews (held_on) VALUES (?1)", [held_on])
@@ -84,7 +88,7 @@ impl Database {
         Ok(id)
     }
 
-    pub fn set_review_date(&self, id: i64, held_on: NaiveDate) -> Result<(), AppError> {
+    pub fn set_review_date(&mut self, id: i64, held_on: NaiveDate) -> Result<(), AppError> {
         let changed = self
             .conn
             .execute(
@@ -241,7 +245,7 @@ impl Database {
     /// Replaces a student's entry in a review with `entry`, or deletes it
     /// when `None`. The student must take part in the review.
     pub fn save_entry(
-        &self,
+        &mut self,
         review_id: i64,
         student_id: i64,
         entry: Option<&Entry>,
@@ -371,7 +375,7 @@ mod tests {
 
     /// A file with two students and a review they both take part in.
     fn database_with_review() -> (tempfile::TempDir, Database, i64) {
-        let (dir, database) = new_database();
+        let (dir, mut database) = new_database();
         database
             .insert_student("Mads Hansen", august(2025))
             .unwrap();
@@ -404,7 +408,7 @@ mod tests {
 
     #[test]
     fn lists_reviews_by_date_and_then_by_creation() {
-        let (_dir, database) = new_database();
+        let (_dir, mut database) = new_database();
         database.insert_review(date(2026, 12, 9), &[]).unwrap();
         database.insert_review(date(2026, 8, 12), &[]).unwrap();
         database.insert_review(date(2026, 8, 12), &[]).unwrap();
@@ -416,7 +420,7 @@ mod tests {
 
     #[test]
     fn lists_who_took_part_in_each_review_with_their_colour() {
-        let (_dir, database, first) = database_with_review();
+        let (_dir, mut database, first) = database_with_review();
         database.insert_student("Åse Bøgh", august(2026)).unwrap();
         let second = database.insert_review(date(2026, 12, 9), &[1, 3]).unwrap();
         database
@@ -450,7 +454,7 @@ mod tests {
 
     #[test]
     fn lists_the_reviews_a_student_took_part_in_oldest_first_with_their_entries() {
-        let (_dir, database, latest) = database_with_review();
+        let (_dir, mut database, latest) = database_with_review();
         let earlier = database.insert_review(date(2026, 8, 12), &[1]).unwrap();
         let same_day = database.insert_review(date(2026, 8, 12), &[1, 2]).unwrap();
         database.insert_review(date(2026, 10, 1), &[2]).unwrap();
@@ -469,7 +473,7 @@ mod tests {
 
     #[test]
     fn replaces_an_entry_and_its_action_points() {
-        let (_dir, database, review) = database_with_review();
+        let (_dir, mut database, review) = database_with_review();
         let first = entry(
             Some(Colour::Red),
             "Sover dårligt.",
@@ -488,7 +492,7 @@ mod tests {
 
     #[test]
     fn deletes_an_entry_with_its_action_points() {
-        let (_dir, database, review) = database_with_review();
+        let (_dir, mut database, review) = database_with_review();
         let kept = entry(Some(Colour::Green), "", &["Følg op"]);
         database.save_entry(review, 1, Some(&kept)).unwrap();
 
@@ -500,7 +504,7 @@ mod tests {
 
     #[test]
     fn only_a_participant_can_have_an_entry() {
-        let (_dir, database) = new_database();
+        let (_dir, mut database) = new_database();
         database
             .insert_student("Mads Hansen", august(2025))
             .unwrap();
@@ -514,7 +518,7 @@ mod tests {
 
     #[test]
     fn a_changed_date_is_kept() {
-        let (_dir, database, review) = database_with_review();
+        let (_dir, mut database, review) = database_with_review();
 
         database.set_review_date(review, date(2026, 12, 1)).unwrap();
 
@@ -527,7 +531,7 @@ mod tests {
 
     #[test]
     fn deleting_a_student_or_a_review_removes_what_belongs_to_it() {
-        let (_dir, database, review) = database_with_review();
+        let (_dir, mut database, review) = database_with_review();
         let full = entry(Some(Colour::Yellow), "Trives.", &["Følg op"]);
         database.save_entry(review, 1, Some(&full)).unwrap();
         database.save_entry(review, 2, Some(&full)).unwrap();
