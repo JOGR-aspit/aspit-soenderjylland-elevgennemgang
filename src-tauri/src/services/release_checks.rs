@@ -45,11 +45,13 @@ fn a_killed_process_keeps_every_answered_save() {
 
 /// Saves the first student's entry in the latest review again and again, and
 /// prints each save's number once the core has answered it. Only
-/// `save_until_killed` starts it.
+/// `save_until_killed` starts it; run any other way, it does nothing.
 #[test]
 #[ignore = "the process that a_killed_process_keeps_every_answered_save kills"]
 fn saving_process() {
-    let file = env::var_os(SAVING_FILE).expect("set by save_until_killed");
+    let Some(file) = env::var_os(SAVING_FILE) else {
+        return;
+    };
     let config = tempfile::tempdir().unwrap();
     let state = AppState::load(config.path());
     database_file::open(&state, Path::new(&file), OpenMode::Existing, NOW).unwrap();
@@ -68,7 +70,8 @@ fn save_until_killed(file: &Path) -> u32 {
         .args(["--exact", "--ignored", "--nocapture"])
         .env(SAVING_FILE, file)
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        // Its panic, if it stops by itself, shows with the test's output.
+        .stderr(Stdio::inherit())
         .spawn()
         .unwrap();
     // Kept open until the kill: a closed pipe would end the process at its
@@ -125,12 +128,20 @@ const TIMING_FILE: &str = "ELEVGENNEMGANG_TIMING_FILE";
 /// Writes a file with 50 students and 30 reviews where `TIMING_FILE` says,
 /// for timing NFR-01 on the meeting laptop, and prints how long the core
 /// takes to read what the screens show and to save an entry in it. Run it
-/// with the command in CLAUDE.md.
+/// with the command in CLAUDE.md; without `TIMING_FILE` it does nothing.
 #[test]
 #[ignore = "writes a file outside the test's own folder; run it on purpose"]
 fn timing_file() {
-    let file = env::var_os(TIMING_FILE).expect("set ELEVGENNEMGANG_TIMING_FILE to the new file");
+    let Some(file) = env::var_os(TIMING_FILE) else {
+        eprintln!("Set {TIMING_FILE} to the absolute path of the file to write.");
+        return;
+    };
     let file = Path::new(&file);
+    assert!(
+        file.is_absolute(),
+        "{} is not an absolute path",
+        file.display()
+    );
     assert!(!file.exists(), "{} exists already", file.display());
     let config = tempfile::tempdir().unwrap();
     let state = AppState::load(config.path());
