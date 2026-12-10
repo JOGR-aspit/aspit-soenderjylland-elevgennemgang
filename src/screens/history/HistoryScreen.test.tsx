@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -267,8 +267,22 @@ describe("a student's history", () => {
       await screen.findByText(/kan ikke læse elevens historik/),
     ).toBeVisible();
     expect(screen.getByText('C:\\elevgennemgang.sqlite')).toBeVisible();
+    // The row that opened the history is gone with the overview.
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Elevens historik' }),
+    ).toHaveFocus();
+
+    vi.mocked(api.studentHistory).mockRejectedValueOnce(
+      new api.ApiError('cannotOpen'),
+    );
     await user.click(screen.getByRole('button', { name: 'Prøv igen' }));
-    await historyHeading('Mads Hansen');
+    await waitFor(() => {
+      expect(api.studentHistory).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.getByRole('button', { name: 'Prøv igen' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Prøv igen' }));
+    expect(await historyHeading('Mads Hansen')).toHaveFocus();
   });
 });
 

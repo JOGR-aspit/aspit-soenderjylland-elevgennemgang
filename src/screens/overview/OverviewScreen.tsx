@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 
 import { overview } from '../../api';
 import { Button } from '../../components/Button';
@@ -35,11 +35,14 @@ export function OverviewScreen({
   filePath,
 }: OverviewScreenProps) {
   const read = useCallback(() => flush().then(overview), [flush]);
-  const loaded = useLoaded(read);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const loaded = useLoaded(read, headingRef);
 
   return (
     <div className={styles.screen}>
-      <h1 className={styles.title}>Overblik</h1>
+      <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
+        Overblik
+      </h1>
       {loaded.state === 'failed' && (
         <ReadProblem
           path={filePath}

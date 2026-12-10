@@ -4,6 +4,7 @@ import { useCallback } from 'react';
 import { studentHistory } from '../../api';
 import { Button } from '../../components/Button';
 import { ReadProblem } from '../../components/ReadProblem';
+import { useFocusOnChange } from '../../components/useFocusOnChange';
 import { useLoaded } from '../../components/useLoaded';
 import type { Saver } from '../../components/useSaver';
 import { useWindowKeys } from '../../components/useWindowKeys';
@@ -45,6 +46,10 @@ export function HistoryScreen({
     [flush, studentId],
   );
   const loaded = useLoaded(read);
+  // The history takes the place of the screen it was opened from, so its
+  // heading takes focus, here the problem's heading when the read fails.
+  // The student's name takes it in `HistoryView`.
+  const failedRef = useFocusOnChange<HTMLHeadingElement>(loaded.state);
 
   // Escape goes back, from anywhere in the window. Not while a dialog is
   // open, and not from the settings menu or its button, where Escape
@@ -75,7 +80,9 @@ export function HistoryScreen({
       </div>
       {loaded.state === 'failed' && (
         <div className={styles.failed}>
-          <h1 className={styles.title}>Elevens historik</h1>
+          <h1 ref={failedRef} tabIndex={-1} className={styles.title}>
+            Elevens historik
+          </h1>
           <ReadProblem
             path={filePath}
             message={CANNOT_READ}

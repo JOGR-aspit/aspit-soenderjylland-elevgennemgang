@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 
 import { actionPointList } from '../../api';
 import { EmptyState } from '../../components/EmptyState';
@@ -32,14 +32,17 @@ export function ActionPointsScreen({
   filePath,
 }: ActionPointsScreenProps) {
   const read = useCallback(() => flush().then(actionPointList), [flush]);
-  const loaded = useLoaded(read);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const loaded = useLoaded(read, headingRef);
 
   // The title names the review, so it waits for the read.
   if (loaded.state === 'loading') return null;
   if (loaded.state === 'failed') {
     return (
       <div className={styles.screen}>
-        <h1 className={styles.title}>{TITLE}</h1>
+        <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
+          {TITLE}
+        </h1>
         <ReadProblem
           path={filePath}
           message={CANNOT_READ}
@@ -54,7 +57,9 @@ export function ActionPointsScreen({
   if (list === null) {
     return (
       <div className={styles.screen}>
-        <h1 className={styles.title}>{TITLE}</h1>
+        <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
+          {TITLE}
+        </h1>
         <EmptyState
           title="Ingen gennemgange endnu"
           hint="Når I har holdt en gennemgang, står dens handlinger her."
@@ -65,7 +70,9 @@ export function ActionPointsScreen({
   return (
     <div className={styles.screen}>
       <div className={styles.header}>
-        <h1 className={styles.title}>{titleText(list.heldOn)}</h1>
+        <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
+          {titleText(list.heldOn)}
+        </h1>
         {list.students.length > 0 && (
           <p className={styles.count}>{countText(list.students)}</p>
         )}

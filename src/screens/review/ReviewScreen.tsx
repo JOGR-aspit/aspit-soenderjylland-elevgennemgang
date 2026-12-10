@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react';
-import { useCallback, useId, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 
 import { reviewPage } from '../../api';
 import { Button } from '../../components/Button';
@@ -45,7 +45,8 @@ export function ReviewScreen({
   // Read after `flush`, so changes made just before the screen opened are
   // in it.
   const read = useCallback(() => flush().then(reviewPage), [flush]);
-  const page = useLoaded(read);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const page = useLoaded(read, headingRef);
   /** The start dialog, and whether something typed was still unsaved when
    * it opened. */
   const [starting, setStarting] = useState<{ unsaved: boolean } | null>(null);
@@ -55,7 +56,9 @@ export function ReviewScreen({
   if (page.state === 'failed') {
     return (
       <div className={styles.screen}>
-        <h1 className={styles.title}>Gennemgang</h1>
+        <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
+          Gennemgang
+        </h1>
         <ReadProblem
           path={filePath}
           message={CANNOT_READ}
@@ -92,7 +95,9 @@ export function ReviewScreen({
         />
       ) : (
         <div className={styles.screen}>
-          <h1 className={styles.title}>Gennemgang</h1>
+          <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
+            Gennemgang
+          </h1>
           <EmptyState
             title="Ingen gennemgange endnu"
             hint="Vælg Start ny gennemgang, når I er klar til at gennemgå eleverne."

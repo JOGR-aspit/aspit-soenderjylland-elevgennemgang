@@ -31,8 +31,8 @@ export function StudentsScreen({
   onUseAnotherFile,
   filePath,
 }: StudentsScreenProps) {
-  const students = useLoaded(listStudents);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const students = useLoaded(listStudents, headingRef);
   // The button that opened the deletion is gone with the history.
   useEffect(() => {
     if (studentDeleted) headingRef.current?.focus();
