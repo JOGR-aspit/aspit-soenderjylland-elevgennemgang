@@ -16,12 +16,6 @@
 }
 
 /* The copy that could not be deleted, for whoever helps. */
-.path {
-  font: var(--body-sm);
-  color: var(--on-surface-variant);
-  overflow-wrap: anywhere;
-}
-
 .buttons {
   display: flex;
   align-items: center;

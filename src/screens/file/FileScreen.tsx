@@ -11,6 +11,7 @@ import {
 } from '../../api';
 import { AspitMark } from '../../components/AspitMark';
 import { Button } from '../../components/Button';
+import { FilePath } from '../../components/FilePath';
 import { Notice } from '../../components/Notice';
 import { useFocusOnChange } from '../../components/useFocusOnChange';
 import styles from './FileScreen.module.css';
@@ -106,9 +107,7 @@ export function FileScreen({
           <>
             <Notice tone="problem" className={styles.problem}>
               <p>{fileProblem(problem.error).message}</p>
-              {problem.path !== null && (
-                <p className={styles.path}>{problem.path}</p>
-              )}
+              {problem.path !== null && <FilePath path={problem.path} />}
             </Notice>
             <div className={styles.actions}>
               {fileProblem(problem.error).actions.map(

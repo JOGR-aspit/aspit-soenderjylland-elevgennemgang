@@ -26,10 +26,3 @@
   height: var(--icon-size);
   color: var(--primary);
 }
-
-/* The path, for whoever looks for the file. */
-.path {
-  font: var(--body-sm);
-  color: var(--on-surface-variant);
-  overflow-wrap: anywhere;
-}
