@@ -102,6 +102,26 @@ impl BackupFolder {
         Ok(())
     }
 
+    /// Deletes every copy in the folder, complete or unfinished. Stops at the
+    /// first copy that cannot be deleted and names it.
+    pub fn delete_all(&self) -> Result<(), AppError> {
+        let copies = self.copies().map_err(|error| {
+            log::warn!("could not list a backup folder: {:?}", error.kind());
+            AppError::BackupNotDeleted {
+                path: display(&self.path),
+            }
+        })?;
+        for copy in copies {
+            fs::remove_file(&copy.path).map_err(|error| {
+                log::warn!("could not delete a backup: {:?}", error.kind());
+                AppError::BackupNotDeleted {
+                    path: display(&copy.path),
+                }
+            })?;
+        }
+        Ok(())
+    }
+
     /// Deletes the copies an interrupted backup left unfinished.
     pub fn delete_unfinished(&self) {
         match self.copies() {
@@ -155,13 +175,13 @@ impl BackupFolder {
     }
 
     /// The copies in the folder that the app made: files whose names it
-    /// gives. A folder that does not exist has none.
+    /// gives. A folder that does not exist, or a file in its place, has
+    /// none.
     fn copies(&self) -> io::Result<Vec<Copy>> {
-        let entries = match fs::read_dir(&self.path) {
-            Ok(entries) => entries,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-            Err(error) => return Err(error),
-        };
+        if !self.path.is_dir() {
+            return Ok(Vec::new());
+        }
+        let entries = fs::read_dir(&self.path)?;
         let mut copies = Vec::new();
         for entry in entries {
             let entry = entry?;
@@ -411,6 +431,8 @@ mod tests {
         for other in others {
             assert!(left.contains(&other.into()), "{other} is left alone");
         }
+        app.folder().delete_all().unwrap();
+        assert_eq!(names(&dir).len(), others.len());
     }
 
     #[test]
@@ -452,12 +474,41 @@ mod tests {
     }
 
     #[test]
+    fn deletes_every_copy_complete_or_unfinished() {
+        let app = database_called("elevgennemgang.sqlite");
+        app.folder().copy(&app.database, NOW).unwrap();
+        app.folder().copy(&app.database, seconds_later(1)).unwrap();
+        fs::write(
+            app.backup_dir()
+                .join("elevgennemgang-2026-12-09-140520.sqlite.ufaerdig"),
+            "x",
+        )
+        .unwrap();
+
+        app.folder().delete_all().unwrap();
+
+        assert!(names(&app.backup_dir()).is_empty());
+    }
+
+    #[test]
     fn deleting_from_a_folder_that_does_not_exist_deletes_nothing() {
         let app = database_called("elevgennemgang.sqlite");
 
+        app.folder().delete_all().unwrap();
         app.folder().delete_unfinished();
 
         assert!(!app.backup_dir().exists());
+    }
+
+    #[test]
+    fn a_file_where_the_folder_should_be_holds_no_copies() {
+        let app = database_called("elevgennemgang.sqlite");
+        fs::write(app.backup_dir(), "not a folder").unwrap();
+
+        app.folder().delete_all().unwrap();
+        app.folder().delete_unfinished();
+
+        assert!(app.backup_dir().is_file(), "left alone");
     }
 
     #[test]
@@ -500,6 +551,26 @@ mod tests {
                     reason: BackupFailure::CannotWrite,
                 })
             );
+        }
+        #[test]
+        fn a_copy_that_cannot_be_deleted_is_named() {
+            let app = database_called("elevgennemgang.sqlite");
+            app.folder().copy(&app.database, NOW).unwrap();
+            set_folder_mode(&app.backup_dir(), 0o555);
+
+            let result = app.folder().delete_all();
+
+            set_folder_mode(&app.backup_dir(), 0o755);
+            let copy = app
+                .backup_dir()
+                .join("elevgennemgang-2026-12-09-140512.sqlite");
+            assert_eq!(
+                result,
+                Err(AppError::BackupNotDeleted {
+                    path: copy.to_string_lossy().into_owned(),
+                })
+            );
+            assert!(copy.exists());
         }
     }
 }

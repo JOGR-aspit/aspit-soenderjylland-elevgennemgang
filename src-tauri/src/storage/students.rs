@@ -116,6 +116,21 @@ impl Database {
     }
 }
 
+impl Database {
+    /// Deletes a student and, through the foreign keys, their place in
+    /// every review, their entries and their action points, in one
+    /// transaction. With `secure_delete` on, SQLite overwrites the deleted
+    /// text (NFR-04).
+    pub fn delete_student(&mut self, id: i64) -> Result<(), AppError> {
+        let transaction = self.conn.transaction().map_err(on_write)?;
+        let deleted = transaction
+            .execute("DELETE FROM students WHERE id = ?1", [id])
+            .map_err(on_write)?;
+        found(deleted)?;
+        transaction.commit().map_err(on_write)
+    }
+}
+
 fn on_write(error: rusqlite::Error) -> AppError {
     sqlite_errors::on_write(&error, AppError::CannotWrite)
 }

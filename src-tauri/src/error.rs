@@ -30,6 +30,9 @@ pub enum AppError {
     ReviewClosed,
     #[error("the entry is longer than the limits allow")]
     InvalidEntry,
+    /// The path is the copy's, so the user can see which program holds it.
+    #[error("a backup copy could not be deleted")]
+    BackupNotDeleted { path: String },
 }
 
 #[cfg(test)]
@@ -43,5 +46,17 @@ mod tests {
 
         let json = serde_json::to_value(AppError::NotElevgennemgang).unwrap();
         assert_eq!(json, serde_json::json!({ "kind": "notElevgennemgang" }));
+    }
+
+    #[test]
+    fn a_backup_that_was_not_deleted_is_named() {
+        let error = AppError::BackupNotDeleted {
+            path: "C:\\Data\\kopi.sqlite".into(),
+        };
+
+        assert_eq!(
+            serde_json::to_value(error).unwrap(),
+            serde_json::json!({ "kind": "backupNotDeleted", "path": "C:\\Data\\kopi.sqlite" })
+        );
     }
 }

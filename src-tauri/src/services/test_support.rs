@@ -45,6 +45,20 @@ pub fn app_with_new_file() -> App {
 }
 
 impl App {
+    pub fn database_file(&self) -> PathBuf {
+        database_path(self.dir.path())
+    }
+
+    /// The backup folder next to the file.
+    pub fn backup_dir(&self) -> PathBuf {
+        self.dir.path().join("elevgennemgang-sikkerhedskopier")
+    }
+
+    /// The files in the backup folder, by name.
+    pub fn copies(&self) -> Vec<PathBuf> {
+        files_in(&self.backup_dir())
+    }
+
     /// The backup problems reported to the interface, oldest first.
     pub fn reported(&self) -> Vec<BackupProblem> {
         self.reported.lock().unwrap().clone()
@@ -84,6 +98,16 @@ pub fn entry(colour: Option<Colour>, summary: &str, action_points: &[&str]) -> E
         summary: summary.into(),
         action_points: action_points.iter().map(|&point| point.into()).collect(),
     }
+}
+
+/// The files in `folder` by name; none if it does not exist.
+pub fn files_in(folder: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return Vec::new();
+    };
+    let mut files: Vec<PathBuf> = entries.map(|entry| entry.unwrap().path()).collect();
+    files.sort();
+    files
 }
 
 /// Where `app_with_new_file` keeps the app configuration.

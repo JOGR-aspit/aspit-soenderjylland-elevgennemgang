@@ -584,4 +584,28 @@ mod tests {
             "not a stored date"
         );
     }
+
+    #[test]
+    fn deleting_a_student_deletes_everything_that_is_theirs() {
+        let (_dir, mut database, review) = database_with_review();
+        database
+            .save_entry(
+                review,
+                1,
+                Some(&entry(Some(Colour::Red), "Sover dårligt.", &["Ring hjem"])),
+            )
+            .unwrap();
+        database
+            .save_entry(review, 2, Some(&entry(None, "Trives.", &["Ros ham"])))
+            .unwrap();
+
+        database.delete_student(1).unwrap();
+
+        assert_eq!(count(&database, "students"), 1);
+        assert_eq!(count(&database, "review_participants"), 1);
+        assert_eq!(count(&database, "entries"), 1);
+        assert_eq!(count(&database, "action_points"), 1);
+        assert_eq!(count(&database, "reviews"), 1, "the review stays");
+        assert_eq!(database.delete_student(1), Err(AppError::StudentNotFound));
+    }
 }

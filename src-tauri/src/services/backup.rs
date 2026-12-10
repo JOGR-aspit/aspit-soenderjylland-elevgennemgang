@@ -68,7 +68,6 @@ pub fn delete_unfinished(state: &AppState) {
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::path::PathBuf;
 
     use super::*;
     use crate::domain::semester::test_terms::august;
@@ -78,29 +77,10 @@ mod tests {
     use crate::storage::database::OpenMode;
 
     impl App {
-        fn backup_dir(&self) -> PathBuf {
-            self.dir.path().join("elevgennemgang-sikkerhedskopier")
-        }
-
-        /// The files in the backup folder, oldest name first.
-        fn copies(&self) -> Vec<PathBuf> {
-            let Ok(entries) = fs::read_dir(self.backup_dir()) else {
-                return Vec::new();
-            };
-            let mut copies: Vec<PathBuf> = entries.map(|entry| entry.unwrap().path()).collect();
-            copies.sort();
-            copies
-        }
-
         /// Opens the same file again: a new session.
         fn reopen(&self) {
-            database_file::open(
-                &self.state,
-                &self.dir.path().join("elevgennemgang.sqlite"),
-                OpenMode::Existing,
-                NOW,
-            )
-            .unwrap();
+            database_file::open(&self.state, &self.database_file(), OpenMode::Existing, NOW)
+                .unwrap();
         }
     }
 

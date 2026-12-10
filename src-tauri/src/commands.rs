@@ -10,6 +10,7 @@ use crate::domain::reviews::Entry;
 use crate::error::AppError;
 use crate::services::action_points::{self, ActionPointList};
 use crate::services::database_file::{self, DatabaseInfo, DatabaseStatus};
+use crate::services::gdpr;
 use crate::services::history::{self, History};
 use crate::services::overview::{self, Overview};
 use crate::services::reviews::{self, DateOutcome, Review, ReviewPage, StartOutcome};
@@ -118,6 +119,11 @@ pub fn student_history(state: State<'_, AppState>, student_id: i64) -> Result<Hi
 #[tauri::command(async)]
 pub fn action_point_list(state: State<'_, AppState>) -> Result<Option<ActionPointList>, AppError> {
     action_points::action_point_list(&state)
+}
+
+#[tauri::command(async)]
+pub fn delete_student(state: State<'_, AppState>, id: i64) -> Result<(), AppError> {
+    gdpr::delete_student(&state, id, now())
 }
 
 /// The name of the event that tells the interface a backup failed during a
