@@ -34,6 +34,17 @@ export default defineConfig([
           message:
             'Only src/api talks to the Rust core. Add a function to src/api and call that.',
         },
+        // ARCHITECTURE.md: the interface does not recompute business rules.
+        // Whether a student is current came back as a mistake four times.
+        ...[
+          "BinaryExpression[operator=/^[=!]==?$/][left.property.name='archivedOn'][right.raw='null']",
+          "BinaryExpression[operator=/^[=!]==?$/][right.property.name='archivedOn'][left.raw='null']",
+          "UnaryExpression[operator='!'][argument.property.name='archivedOn']",
+        ].map((selector) => ({
+          selector,
+          message:
+            'The core says whether a student is current: use student.current, and archivedOn only for the date.',
+        })),
       ],
       'no-restricted-imports': [
         'error',

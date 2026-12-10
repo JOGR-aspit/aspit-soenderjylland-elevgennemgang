@@ -40,3 +40,40 @@ describe(
     });
   },
 );
+
+describe(
+  'the rule that the core says whether a student is current',
+  { timeout: 60_000 },
+  () => {
+    const CURRENT_MESSAGE = /student\.current/;
+
+    async function currentProblems(code: string) {
+      const [result] = await eslint.lintText(code, {
+        filePath: 'src/App.tsx',
+      });
+      return (result?.messages ?? []).filter((message) =>
+        CURRENT_MESSAGE.test(message.message),
+      );
+    }
+
+    const student = 'declare const student: { archivedOn: string | null };\n';
+
+    it.each([
+      'student.archivedOn === null',
+      'student.archivedOn !== null',
+      'null === student.archivedOn',
+      'student.archivedOn == null',
+      '!student.archivedOn',
+    ])('fails when the interface works it out: %s', async (check) => {
+      expect(
+        await currentProblems(`${student}export const x = ${check};\n`),
+      ).toHaveLength(1);
+    });
+
+    it('allows reading the date a former student left', async () => {
+      const code = `${student}export const left = student.archivedOn ?? '';\n`;
+
+      expect(await currentProblems(code)).toHaveLength(0);
+    });
+  },
+);

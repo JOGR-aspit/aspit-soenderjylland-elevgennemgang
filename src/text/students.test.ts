@@ -3,16 +3,17 @@ import { describe, expect, it } from 'vitest';
 import type { Student } from '../api';
 import { formerSinceText, startText } from './students';
 
-function student(overrides: Partial<Student>): Student {
-  return {
-    id: 1,
-    name: 'Laura Due',
-    start: { term: 'january', year: 2023 },
-    semester: 8,
-    archivedOn: null,
-    current: true,
-    ...overrides,
-  };
+const laura: Student = {
+  id: 1,
+  name: 'Laura Due',
+  start: { term: 'january', year: 2023 },
+  semester: 8,
+  archivedOn: null,
+  current: true,
+};
+
+function student(changes: Partial<Omit<Student, 'current' | 'archivedOn'>>) {
+  return { ...laura, ...changes };
 }
 
 describe('student text', () => {

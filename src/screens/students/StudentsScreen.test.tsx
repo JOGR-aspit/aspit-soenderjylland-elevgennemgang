@@ -32,20 +32,17 @@ const august = (year: number): StartTerm => ({ term: 'august', year });
 const january = (year: number): StartTerm => ({ term: 'january', year });
 
 let nextId = 1;
+/** A current student, or a former one when `archivedOn` is given. */
 function student(
   name: string,
   start: StartTerm,
   semester: number | null,
-  archivedOn: string | null = null,
+  archivedOn?: string,
 ): Student {
-  return {
-    id: nextId++,
-    name,
-    start,
-    semester,
-    archivedOn,
-    current: archivedOn === null,
-  };
+  const id = nextId++;
+  return archivedOn === undefined
+    ? { id, name, start, semester, current: true, archivedOn: null }
+    : { id, name, start, semester, current: false, archivedOn };
 }
 
 function studentList(current: Student[], former: Student[] = []): StudentList {
@@ -424,7 +421,11 @@ describe('former students', () => {
   it('moves a student to the former students at once, and back again', async () => {
     const mads = student('Mads Hansen', august(2025), 3);
     const bo = student('Bo Berg', august(2025), 3);
-    const formerMads = { ...mads, archivedOn: '2026-12-09', current: false };
+    const formerMads: Student = {
+      ...mads,
+      archivedOn: '2026-12-09',
+      current: false,
+    };
     const user = await showStudents(studentList([mads, bo]));
     vi.mocked(api.archiveStudent).mockResolvedValue(
       studentList([bo], [formerMads]),

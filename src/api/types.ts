@@ -72,17 +72,21 @@ export interface StartTerm {
   year: number;
 }
 
-export interface Student {
+/** A student. Whether they are current is decided by the core; the
+ * interface checks `current`, which also gives a former student's
+ * `archivedOn` as a date (enforced by a lint rule, ARCHITECTURE.md). */
+export type Student = {
   id: number;
   name: string;
   start: StartTerm;
   /** The semester today, calculated by the core; null before the start. */
   semester: number | null;
-  /** The day the student became a former student, as YYYY-MM-DD. */
-  archivedOn: string | null;
-  /** Decided by the core: current students are listed by semester. */
-  current: boolean;
-}
+} & (
+  | { current: true; archivedOn: null }
+  /** `archivedOn`: the day the student became a former student, as
+   * YYYY-MM-DD. */
+  | { current: false; archivedOn: string }
+);
 
 /** What the form offers when a start term is chosen. */
 export interface StartTermChoices {
