@@ -40,6 +40,9 @@ export default defineConfig([
           "BinaryExpression[operator=/^[=!]==?$/][left.property.name='archivedOn'][right.raw='null']",
           "BinaryExpression[operator=/^[=!]==?$/][right.property.name='archivedOn'][left.raw='null']",
           "UnaryExpression[operator='!'][argument.property.name='archivedOn']",
+          "LogicalExpression[operator='&&'][left.property.name='archivedOn']",
+          "ConditionalExpression[test.property.name='archivedOn']",
+          "IfStatement[test.property.name='archivedOn']",
         ].map((selector) => ({
           selector,
           message:

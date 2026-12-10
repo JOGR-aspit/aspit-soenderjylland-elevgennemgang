@@ -64,10 +64,18 @@ describe(
       'null === student.archivedOn',
       'student.archivedOn == null',
       '!student.archivedOn',
+      "student.archivedOn && 'tidligere'",
+      "student.archivedOn ? 'tidligere' : 'nuværende'",
     ])('fails when the interface works it out: %s', async (check) => {
       expect(
         await currentProblems(`${student}export const x = ${check};\n`),
       ).toHaveLength(1);
+    });
+
+    it('fails when an if statement works it out', async () => {
+      const code = `${student}export function x() {\n  if (student.archivedOn) return 1;\n  return 2;\n}\n`;
+
+      expect(await currentProblems(code)).toHaveLength(1);
     });
 
     it('allows reading the date a former student left', async () => {
