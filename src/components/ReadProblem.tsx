@@ -8,6 +8,9 @@ interface ReadProblemProps {
   message: string;
   /** The file, for whoever helps find it. */
   path: string;
+  /** The reads that failed in a row. Each new one is announced again, while
+   * "Prøv igen" keeps focus. */
+  failures: number;
   onRetry: () => void;
   onUseAnotherFile: () => void;
 }
@@ -18,12 +21,13 @@ interface ReadProblemProps {
 export function ReadProblem({
   message,
   path,
+  failures,
   onRetry,
   onUseAnotherFile,
 }: ReadProblemProps) {
   return (
     <div className={styles.problem}>
-      <Notice tone="problem">
+      <Notice key={failures} tone="problem">
         <p>{message}</p>
         <FilePath path={path} />
       </Notice>

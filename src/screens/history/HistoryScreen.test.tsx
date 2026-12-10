@@ -272,12 +272,14 @@ describe("a student's history", () => {
       screen.getByRole('heading', { level: 1, name: 'Elevens historik' }),
     ).toHaveFocus();
 
+    const firstProblem = screen.getByRole('alert');
     vi.mocked(api.studentHistory).mockRejectedValueOnce(
       new api.ApiError('cannotOpen'),
     );
     await user.click(screen.getByRole('button', { name: 'Prøv igen' }));
+    // A new alert is announced again, so the user hears that it failed.
     await waitFor(() => {
-      expect(api.studentHistory).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole('alert')).not.toBe(firstProblem);
     });
     expect(screen.getByRole('button', { name: 'Prøv igen' })).toHaveFocus();
 
@@ -301,6 +303,25 @@ describe('opening a history from the overview', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Overblik' }),
     ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Mads Hansen' })).toHaveFocus();
+  });
+
+  it('goes back to the same row when the overview could first not be read', async () => {
+    const user = await showApp();
+    await user.click(screen.getByRole('button', { name: 'Overblik' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Mads Hansen' }),
+    );
+    await historyHeading('Mads Hansen');
+
+    vi.mocked(api.overview).mockRejectedValueOnce(
+      new api.ApiError('cannotOpen'),
+    );
+    await user.click(screen.getByRole('button', { name: 'Tilbage' }));
+    await screen.findByText(/kan ikke læse overblikket/);
+    await user.click(screen.getByRole('button', { name: 'Prøv igen' }));
+
+    expect(await screen.findByRole('table')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Mads Hansen' })).toHaveFocus();
   });
 

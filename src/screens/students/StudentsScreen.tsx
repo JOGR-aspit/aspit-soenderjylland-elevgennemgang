@@ -46,6 +46,7 @@ export function StudentsScreen({
         <ReadProblem
           path={filePath}
           message={CANNOT_READ}
+          failures={students.failures}
           onRetry={students.reload}
           onUseAnotherFile={onUseAnotherFile}
         />

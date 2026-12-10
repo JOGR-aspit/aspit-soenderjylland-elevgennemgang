@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 
 import {
   saveEntry,
@@ -24,6 +24,9 @@ import styles from './ReviewView.module.css';
 import { useReviewShortcuts } from './useReviewShortcuts';
 
 interface ReviewViewProps {
+  /** The review's heading, which takes focus after "Prøv igen" when no
+   * student's summary does. */
+  headingRef: RefObject<HTMLHeadingElement | null>;
   latest: LatestReview;
   today: string;
   limits: EntryLimits;
@@ -46,6 +49,7 @@ interface ReviewViewProps {
  * change goes to the core within the second, and the core's answer updates
  * the student list. */
 export function ReviewView({
+  headingRef,
   latest,
   today,
   limits,
@@ -151,6 +155,7 @@ export function ReviewView({
   return (
     <div className={styles.view}>
       <ReviewToolbar
+        headingRef={headingRef}
         heldOn={review.heldOn}
         canStart={canStart}
         onChangeDate={() => {

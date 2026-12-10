@@ -62,6 +62,7 @@ export function ReviewScreen({
         <ReadProblem
           path={filePath}
           message={CANNOT_READ}
+          failures={page.failures}
           onRetry={page.reload}
           onUseAnotherFile={onUseAnotherFile}
         />
@@ -82,6 +83,7 @@ export function ReviewScreen({
       {latest ? (
         <ReviewView
           key={latest.review.id}
+          headingRef={headingRef}
           latest={latest}
           today={today}
           limits={limits}

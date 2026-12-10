@@ -7,7 +7,10 @@ import {
 } from 'react';
 
 type Loaded<T> =
-  { state: 'loading' } | { state: 'failed' } | { state: 'loaded'; data: T };
+  | { state: 'loading' }
+  /** `failures` counts the reads that failed in a row, for `ReadProblem`. */
+  | { state: 'failed'; failures: number }
+  | { state: 'loaded'; data: T };
 
 /** What a screen shows from the core, read when the screen opens. `reload`
  * reads again, for "Prøv igen", and `set` takes the newer data a write
@@ -17,8 +20,9 @@ type Loaded<T> =
  * "Prøv igen" leaves the problem on screen while it reads, so focus stays
  * on the button if the read fails again. When the data takes the problem's
  * place, the button is gone, and focus goes to `heading`, the screen's
- * heading with `tabIndex={-1}`. A view that opens with a field taking focus
- * itself leaves `heading` off its heading. */
+ * heading with `tabIndex={-1}`, unless the new content took it already (the
+ * row the user returns to, a field with `autoFocus`) or the user moved it
+ * while the read ran. */
 export function useLoaded<T>(
   read: () => Promise<T>,
   heading?: RefObject<HTMLHeadingElement | null>,
@@ -34,7 +38,11 @@ export function useLoaded<T>(
         if (!cancelled) setLoaded({ state: 'loaded', data });
       },
       () => {
-        if (!cancelled) setLoaded({ state: 'failed' });
+        if (cancelled) return;
+        setLoaded((now) => ({
+          state: 'failed',
+          failures: now.state === 'failed' ? now.failures + 1 : 1,
+        }));
       },
     );
     return () => {
@@ -45,7 +53,10 @@ export function useLoaded<T>(
   useEffect(() => {
     if (loaded.state !== 'loaded' || !retrying.current) return;
     retrying.current = false;
-    heading?.current?.focus();
+    const focused = document.activeElement;
+    if (focused === null || focused === document.body) {
+      heading?.current?.focus();
+    }
   }, [loaded, heading]);
 
   const reload = useCallback(() => {
