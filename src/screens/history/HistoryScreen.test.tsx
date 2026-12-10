@@ -27,20 +27,17 @@ vi.mock('../../api', async (importOriginal) => {
 
 const TODAY = '2026-12-09';
 
+/** A current student, or a former one when `archivedOn` is given. */
 function student(
   id: number,
   name: string,
   semester: number | null,
-  archivedOn: string | null = null,
+  archivedOn?: string,
 ): Student {
-  return {
-    id,
-    name,
-    start: { term: 'august', year: 2025 },
-    semester,
-    archivedOn,
-    current: archivedOn === null,
-  };
+  const start = { term: 'august', year: 2025 } as const;
+  return archivedOn === undefined
+    ? { id, name, start, semester, current: true, archivedOn: null }
+    : { id, name, start, semester, current: false, archivedOn };
 }
 
 const mads = student(1, 'Mads Hansen', 3);

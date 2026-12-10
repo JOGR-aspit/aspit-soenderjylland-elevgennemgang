@@ -34,9 +34,7 @@ export function StudentRow({
       </span>
       <span className={styles.details}>
         <span>{startText(student)}</span>
-        {student.archivedOn !== null && (
-          <span>{formerSinceText(student.archivedOn)}</span>
-        )}
+        {!student.current && <span>{formerSinceText(student.archivedOn)}</span>}
       </span>
       <span className={styles.actions}>
         <Button

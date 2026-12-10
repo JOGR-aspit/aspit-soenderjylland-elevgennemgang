@@ -67,7 +67,11 @@ describe("the PDF of a student's history", () => {
   });
 
   it('gives a former student their archive date', () => {
-    const former = { ...mads, archivedOn: '2026-11-02', current: false };
+    const former: Student = {
+      ...mads,
+      archivedOn: '2026-11-02',
+      current: false,
+    };
 
     expect(pdfDocument(history(former, [])).blocks[1]).toEqual(
       block('text', 'Startede august 2025 · Tidligere elev siden 02-11-2026'),
