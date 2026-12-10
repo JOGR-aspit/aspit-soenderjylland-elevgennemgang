@@ -2,14 +2,13 @@
 //! app holds about a student as a PDF, and deleting all of it, including
 //! the backups.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use chrono::NaiveDateTime;
 
 use crate::error::AppError;
 use crate::services::backup;
 use crate::state::AppState;
-use crate::storage::backups::BackupFolder;
 use crate::storage::pdf::{self, PdfDocument};
 
 /// Writes the PDF of a student's data that the interface made from their
@@ -27,39 +26,11 @@ pub fn save_pdf(path: &Path, document: &PdfDocument) -> Result<String, AppError>
 pub fn delete_student(state: &AppState, id: i64, now: NaiveDateTime) -> Result<(), AppError> {
     state.with_open_file(|open| {
         open.database.student(id)?;
-        // Any backup deleted from here on may be the session's, so the next
-        // change makes one again if the deletion stops.
-        open.backed_up = false;
-        for folder in backup_folders(state, &open.path) {
-            folder.delete_all()?;
-        }
+        backup::delete_every_copy(state, open)?;
         open.database.delete_student(id)?;
-        open.backed_up = true;
-        if let Some(problem) = backup::make(state, &open.database, &open.path, now) {
-            state.report_backup_problem(&problem);
-        }
+        backup::make_sessions_backup(state, open, now);
         Ok(())
     })
-}
-
-/// Every backup folder that exists: the known ones and the one next to the
-/// open file, which holds the session's backup even if the configuration
-/// could not be saved. Known folders that are gone are forgotten.
-fn backup_folders(state: &AppState, open_file: &Path) -> Vec<BackupFolder> {
-    let known = state.config().backup_folders.clone();
-    let (existing, gone): (Vec<PathBuf>, Vec<PathBuf>) =
-        known.into_iter().partition(|path| path.is_dir());
-    if !gone.is_empty() {
-        state.update_config(|config| config.backup_folders.retain(|path| !gone.contains(path)));
-    }
-    let current = BackupFolder::next_to(open_file);
-    let mut folders: Vec<BackupFolder> = existing
-        .iter()
-        .filter_map(|path| BackupFolder::at(path))
-        .filter(|folder| *folder != current)
-        .collect();
-    folders.push(current);
-    folders
 }
 
 #[cfg(test)]
