@@ -52,22 +52,24 @@ const reviews: HistoryReview[] = [
   {
     reviewId: 1,
     heldOn: '2026-03-10',
+    semester: 2,
     entry: {
       colour: 'green',
       summary: 'Trives.\nGod uge.',
       actionPoints: ['Ring til mor'],
     },
   },
-  { reviewId: 2, heldOn: '2026-08-12', entry: null },
+  { reviewId: 2, heldOn: '2026-08-12', semester: 3, entry: null },
   {
     reviewId: 3,
     heldOn: TODAY,
+    semester: 3,
     entry: { colour: 'yellow', summary: 'Sover dårligt.', actionPoints: [] },
   },
 ];
 
 function historyOf(shown: Student, of: HistoryReview[] = reviews): History {
-  return { student: shown, reviews: of };
+  return { student: shown, reviews: of, today: TODAY };
 }
 
 const noReview: ReviewPage = {

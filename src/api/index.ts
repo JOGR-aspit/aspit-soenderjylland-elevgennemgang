@@ -19,6 +19,7 @@ import type {
   History,
   NewFileDialogText,
   Overview,
+  PdfDocument,
   Review,
   ReviewPage,
   SaveStudentResult,
@@ -50,6 +51,9 @@ export type {
   NewFileDialogText,
   Overview,
   OverviewStudent,
+  PdfBlock,
+  PdfDocument,
+  PdfStyle,
   PreviousEntry,
   Progress,
   Review,
@@ -242,6 +246,12 @@ export function deleteStudent(id: number): Promise<void> {
   return call('delete_student', { id });
 }
 
+/** Writes a PDF of `document` at `path`, adding `.pdf` if it lacks it.
+ * Gives the path it was written at. */
+export function savePdf(path: string, document: PdfDocument): Promise<string> {
+  return call('save_pdf', { path, document });
+}
+
 /** Calls `beforeClose` when the user closes the window. The window closes
  * if it resolves true and stays open otherwise. Gives a function that
  * stops listening. */
@@ -312,6 +322,22 @@ export async function pickExistingDatabasePath({
       multiple: false,
       directory: false,
       filters: FILE_FILTERS,
+    });
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+/** Asks where to save a PDF. Gives null when the user cancels. */
+export async function pickPdfPath({
+  title,
+  defaultName,
+}: NewFileDialogText): Promise<string | null> {
+  try {
+    return await save({
+      title,
+      defaultPath: defaultName,
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
     });
   } catch (error) {
     throw toApiError(error);
