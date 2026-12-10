@@ -198,6 +198,10 @@ describe('the student list', () => {
     expect(
       await screen.findByRole('region', { name: '1. semester' }),
     ).toBeVisible();
+    // The button that had focus is gone with the problem.
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Elever' }),
+    ).toHaveFocus();
   });
 });
 

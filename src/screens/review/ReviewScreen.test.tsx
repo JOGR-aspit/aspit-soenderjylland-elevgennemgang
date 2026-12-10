@@ -1006,5 +1006,21 @@ describe('when the review cannot be read', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: /Gennemgang 9/ }),
     ).toBeVisible();
+    expect(summary()).toHaveFocus();
+  });
+
+  it('puts focus on the heading when there is no review yet', async () => {
+    vi.mocked(api.reviewPage).mockRejectedValueOnce(
+      new api.ApiError('cannotOpen'),
+    );
+    const user = await showReview(pageWith(null));
+
+    await user.click(screen.getByRole('button', { name: 'Prøv igen' }));
+
+    expect(await screen.findByText('Ingen gennemgange endnu')).toBeVisible();
+    // The button that had focus is gone with the problem.
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Gennemgang' }),
+    ).toHaveFocus();
   });
 });

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -211,7 +211,8 @@ describe('an overview without reviews or students', () => {
 });
 
 describe('when the overview cannot be read', () => {
-  it('says so, shows nothing as if it were complete, and tries again', async () => {
+  /** Opens the overview, whose first read fails. */
+  async function showFailingOverview() {
     vi.mocked(api.overview).mockRejectedValueOnce(
       new api.ApiError('cannotOpen'),
     );
@@ -230,13 +231,38 @@ describe('when the overview cannot be read', () => {
     );
     await screen.findByRole('heading', { level: 1, name: 'Gennemgang' });
     await user.click(screen.getByRole('button', { name: 'Overblik' }));
+    await screen.findByText(/kan ikke læse overblikket/);
+    return user;
+  }
 
-    expect(await screen.findByText(/kan ikke læse overblikket/)).toBeVisible();
+  it('says so, shows nothing as if it were complete, and tries again', async () => {
+    const user = await showFailingOverview();
+
+    expect(screen.getByText(/kan ikke læse overblikket/)).toBeVisible();
     expect(screen.getByText('C:\\elevgennemgang.sqlite')).toBeVisible();
     expect(screen.queryByRole('table')).toBeNull();
 
     vi.mocked(api.overview).mockResolvedValue(overviewOf([mads]));
     await user.click(screen.getByRole('button', { name: 'Prøv igen' }));
     expect(await screen.findByRole('table')).toBeVisible();
+    // The button that had focus is gone with the problem.
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Overblik' }),
+    ).toHaveFocus();
+  });
+
+  it('keeps focus on Prøv igen when the file still cannot be read', async () => {
+    const user = await showFailingOverview();
+
+    vi.mocked(api.overview).mockRejectedValueOnce(
+      new api.ApiError('cannotOpen'),
+    );
+    await user.click(screen.getByRole('button', { name: 'Prøv igen' }));
+
+    await waitFor(() => {
+      expect(api.overview).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.getByText(/kan ikke læse overblikket/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Prøv igen' })).toHaveFocus();
   });
 });

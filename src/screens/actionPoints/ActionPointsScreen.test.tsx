@@ -358,5 +358,12 @@ describe('the action point list', () => {
     await waitFor(() => {
       expect(listedNames()).toHaveLength(4);
     });
+    // The button that had focus is gone with the problem.
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: 'Handlinger fra gennemgangen 9. december 2026',
+      }),
+    ).toHaveFocus();
   });
 });
