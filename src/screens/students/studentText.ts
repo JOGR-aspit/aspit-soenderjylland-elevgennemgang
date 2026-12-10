@@ -1,9 +1,22 @@
 // Danish text for the Elever screen's form.
 
-import type { Student } from '../../api';
+import type { NameProblem, Student } from '../../api';
 import { termText } from '../../text/students';
 
 const andList = new Intl.ListFormat('da', { type: 'conjunction' });
+
+/** Why the typed name cannot be saved. */
+export function nameProblemText(
+  problem: NameProblem,
+  maxChars: number,
+): string {
+  switch (problem) {
+    case 'missing':
+      return 'Skriv elevens navn.';
+    case 'tooLong':
+      return `Navnet er for langt. Det må højst være ${String(maxChars)} tegn.`;
+  }
+}
 
 /** The warning when other students have the name that was typed. It names
  * them as stored, which is how the staff know them. */
