@@ -3,19 +3,19 @@ import { useCallback, useState } from 'react';
 import { closeWindow, type DatabaseInfo, type Theme } from '../api';
 import { AppHeader } from '../components/AppHeader';
 import { BackupBanner } from '../components/BackupBanner';
-import type { ScreenName } from '../components/MainNav';
 import { SaveBanner } from '../components/SaveBanner';
 import { useSaver } from '../components/useSaver';
 import { ActionPointsScreen } from './actionPoints/ActionPointsScreen';
 import { HistoryScreen } from './history/HistoryScreen';
 import styles from './MainShell.module.css';
 import { OverviewScreen } from './overview/OverviewScreen';
-import type { ReviewMemory, StudentInReview } from './review/reviewPlace';
+import type { ReviewMemory } from './review/reviewPlace';
 import { ReviewScreen } from './review/ReviewScreen';
 import { StudentsScreen } from './students/StudentsScreen';
 import { UnsavedDialog, type Leaving } from './UnsavedDialog';
 import { useBackupProblem } from './useBackupProblem';
 import { useCloseWhenSaved } from './useCloseWhenSaved';
+import { useShellPlace } from './useShellPlace';
 
 interface MainShellProps {
   database: DatabaseInfo;
@@ -36,14 +36,7 @@ export function MainShell({
 }: MainShellProps) {
   const saver = useSaver();
   const { saving, retry, flush } = saver;
-  const [screen, setScreen] = useState<ScreenName>('review');
-  /** The student whose history is open in place of `screen`. */
-  const [history, setHistory] = useState<number | null>(null);
-  /** The student whose history was just closed, so `screen` can put focus
-   * back where the user left it. */
-  const [returnTo, setReturnTo] = useState<number | null>(null);
-  /** The student chosen on Handlinger, whom the review screen opens at. */
-  const [reviewAt, setReviewAt] = useState<StudentInReview | null>(null);
+  const place = useShellPlace(flush);
   const [reviewMemory, setReviewMemory] = useState<ReviewMemory | null>(null);
   const [leaving, setLeaving] = useState<Leaving | null>(null);
 
@@ -59,58 +52,31 @@ export function MainShell({
     else setLeaving('otherFile');
   }
 
-  // Every change of screen sends what is waiting first.
-  function showScreen(next: ScreenName) {
-    void flush();
-    setHistory(null);
-    setReturnTo(null);
-    setReviewAt(null);
-    setScreen(next);
-  }
-
-  function showReviewAt(reviewId: number, studentId: number) {
-    showScreen('review');
-    setReviewAt({ reviewId, studentId });
-  }
-
-  function showHistory(studentId: number) {
-    void flush();
-    setReturnTo(null);
-    // Back from the history, the review opens where the user left it.
-    setReviewAt(null);
-    setHistory(studentId);
-  }
-
-  function closeHistory() {
-    setReturnTo(history);
-    setHistory(null);
-  }
-
   function chooseAnotherFile() {
     void openAnotherFile();
   }
 
   function content() {
-    if (history !== null) {
+    if (place.history !== null) {
       return (
         <HistoryScreen
-          key={history}
-          studentId={history}
+          key={place.history}
+          studentId={place.history}
           flush={flush}
-          onBack={closeHistory}
+          onBack={place.closeHistory}
           onUseAnotherFile={chooseAnotherFile}
         />
       );
     }
-    switch (screen) {
+    switch (place.screen) {
       case 'review':
         return (
           <ReviewScreen
             saver={saver}
             memory={reviewMemory}
-            openAt={reviewAt}
+            openAt={place.reviewAt}
             onLeave={setReviewMemory}
-            onShowHistory={showHistory}
+            onShowHistory={place.showHistory}
             onUseAnotherFile={chooseAnotherFile}
           />
         );
@@ -118,10 +84,10 @@ export function MainShell({
         return (
           <OverviewScreen
             flush={flush}
-            returnTo={returnTo}
-            onShowHistory={showHistory}
+            returnTo={place.returnTo}
+            onShowHistory={place.showHistory}
             onShowStudents={() => {
-              showScreen('students');
+              place.showScreen('students');
             }}
             onUseAnotherFile={chooseAnotherFile}
           />
@@ -130,7 +96,7 @@ export function MainShell({
         return (
           <ActionPointsScreen
             flush={flush}
-            onOpenStudent={showReviewAt}
+            onOpenStudent={place.showReviewAt}
             onUseAnotherFile={chooseAnotherFile}
           />
         );
@@ -138,8 +104,8 @@ export function MainShell({
         return (
           <StudentsScreen
             save={saver.save}
-            returnTo={returnTo}
-            onShowHistory={showHistory}
+            returnTo={place.returnTo}
+            onShowHistory={place.showHistory}
             onUseAnotherFile={chooseAnotherFile}
           />
         );
@@ -151,8 +117,8 @@ export function MainShell({
       <div className={styles.top}>
         <AppHeader
           database={database}
-          screen={screen}
-          onScreenChange={showScreen}
+          screen={place.screen}
+          onScreenChange={place.showScreen}
           saving={saving}
           notSaved={retry !== null}
           theme={theme}
