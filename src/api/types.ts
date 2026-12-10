@@ -263,6 +263,9 @@ export interface HistoryReview {
   reviewId: number;
   /** YYYY-MM-DD. */
   heldOn: string;
+  /** The semester on the review date, calculated by the core; null if the
+   * student's start term was changed to after it. */
+  semester: number | null;
   /** null when the student had no entry in the review. */
   entry: Entry | null;
 }
@@ -272,6 +275,26 @@ export interface History {
   student: Student;
   /** Oldest first. */
   reviews: HistoryReview[];
+  /** YYYY-MM-DD: the day it was read, which a PDF of it is dated. */
+  today: string;
+}
+
+/** How a paragraph of a PDF looks (src-tauri/src/storage/pdf.rs). */
+export type PdfStyle =
+  'title' | 'heading' | 'label' | 'text' | 'point' | 'note';
+
+/** A paragraph of a PDF. Line breaks in the text are kept. */
+export interface PdfBlock {
+  style: PdfStyle;
+  text: string;
+}
+
+/** The text of a PDF, which the core lays out on pages. */
+export interface PdfDocument {
+  /** The title in the PDF's properties. */
+  title: string;
+  /** In reading order. */
+  blocks: PdfBlock[];
 }
 
 /** A student with action points in the review. */

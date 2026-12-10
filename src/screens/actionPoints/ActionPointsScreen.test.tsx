@@ -142,6 +142,7 @@ beforeEach(() => {
         current: true,
       },
       reviews: [],
+      today: TODAY,
     }),
   );
 });

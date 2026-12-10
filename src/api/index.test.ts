@@ -21,10 +21,12 @@ import {
   overview,
   pickExistingDatabasePath,
   pickNewDatabasePath,
+  pickPdfPath,
   listStudents,
   restoreStudent,
   reviewPage,
   saveEntry,
+  savePdf,
   setTheme,
   startReview,
   studentHistory,
@@ -185,6 +187,21 @@ describe('commands', () => {
     expect((error as ApiError).path).toBe(copy);
   });
 
+  it('saves a PDF and gives the path it was saved at', async () => {
+    const pdf = 'C:\\Data\\Mads.pdf';
+    const document = {
+      title: 'Mads',
+      blocks: [{ style: 'title' as const, text: 'Mads' }],
+    };
+    vi.mocked(invoke).mockResolvedValue(pdf);
+
+    await expect(savePdf('C:\\Data\\Mads', document)).resolves.toBe(pdf);
+    expect(invoke).toHaveBeenLastCalledWith('save_pdf', {
+      path: 'C:\\Data\\Mads',
+      document,
+    });
+  });
+
   it("gives the remembered file's error as a checked kind", async () => {
     vi.mocked(invoke).mockResolvedValue({
       status: 'failed',
@@ -243,6 +260,19 @@ describe('file dialogs', () => {
       multiple: false,
       directory: false,
       filters: [expect.objectContaining({ extensions: ['sqlite'] })],
+    });
+  });
+
+  it('shows the given title and name, and only .pdf files, when saving a PDF', async () => {
+    vi.mocked(save).mockResolvedValue(null);
+
+    await expect(
+      pickPdfPath({ title: 'Gem som PDF', defaultName: 'Mads.pdf' }),
+    ).resolves.toBeNull();
+    expect(save).toHaveBeenCalledWith({
+      title: 'Gem som PDF',
+      defaultPath: 'Mads.pdf',
+      filters: [expect.objectContaining({ extensions: ['pdf'] })],
     });
   });
 });

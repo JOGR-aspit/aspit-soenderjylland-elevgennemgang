@@ -3,3 +3,33 @@
   flex-wrap: wrap;
   gap: var(--stack-md);
 }
+
+/* Under "Tilbage" and the buttons, across the row, so a long path wraps
+   instead of pushing the buttons away. */
+.saved,
+.notSaved {
+  flex-basis: 100%;
+}
+
+.saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--stack-sm);
+  font: var(--body-md);
+  color: var(--on-surface);
+}
+
+.check {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  color: var(--primary);
+}
+
+/* The path, for whoever looks for the file. */
+.path {
+  font: var(--body-sm);
+  color: var(--on-surface-variant);
+  overflow-wrap: anywhere;
+}

@@ -16,6 +16,8 @@ vi.mock('../../api', async (importOriginal) => {
     listStudents: vi.fn(),
     studentHistory: vi.fn(),
     deleteStudent: vi.fn(),
+    pickPdfPath: vi.fn(),
+    savePdf: vi.fn(),
   };
 });
 
@@ -62,6 +64,7 @@ beforeEach(() => {
   vi.mocked(api.studentHistory).mockResolvedValue({
     student: mads,
     reviews: [],
+    today: TODAY,
   });
   vi.mocked(api.listStudents).mockResolvedValue({
     current: [],
@@ -75,6 +78,8 @@ beforeEach(() => {
   vi.mocked(api.deleteStudent).mockReset();
   vi.mocked(api.deleteStudent).mockResolvedValue(undefined);
   vi.mocked(api.saveEntry).mockReset();
+  vi.mocked(api.pickPdfPath).mockReset();
+  vi.mocked(api.savePdf).mockReset();
 });
 
 /** The app on the review screen, then Mads's history. */
@@ -235,5 +240,53 @@ describe('deleting a student', () => {
       'Noget af det, du har skrevet, er ikke gemt endnu. Vælg Annuller og derefter Prøv igen øverst, før du sletter eleven.',
     );
     expect(confirmButton(dialog)).toBeDisabled();
+  });
+});
+
+const PDF = 'C:\\Users\\lærer\\Elevgennemgang - Mads Hansen - 2026-12-09.pdf';
+
+describe('saving a PDF of the student', () => {
+  it('asks where, suggests a name, and says where it was saved', async () => {
+    vi.mocked(api.pickPdfPath).mockResolvedValue(PDF);
+    vi.mocked(api.savePdf).mockResolvedValue(PDF);
+    const user = await showHistory();
+
+    await user.click(screen.getByRole('button', { name: 'Gem som PDF' }));
+
+    expect(api.pickPdfPath).toHaveBeenCalledWith({
+      title: 'Gem som PDF',
+      defaultName: 'Elevgennemgang - Mads Hansen - 2026-12-09.pdf',
+    });
+    expect(api.savePdf).toHaveBeenCalledWith(
+      PDF,
+      expect.objectContaining({ title: 'Mads Hansen' }),
+    );
+    const saved = await screen.findByText("PDF'en er gemt.");
+    expect(saved.closest('[role="status"]')).toHaveTextContent(PDF);
+    expect(api.deleteStudent).not.toHaveBeenCalled();
+  });
+
+  it('saves nothing when the user cancels the dialog', async () => {
+    vi.mocked(api.pickPdfPath).mockResolvedValue(null);
+    const user = await showHistory();
+
+    await user.click(screen.getByRole('button', { name: 'Gem som PDF' }));
+
+    expect(api.savePdf).not.toHaveBeenCalled();
+    expect(screen.queryByText("PDF'en er gemt.")).not.toBeInTheDocument();
+  });
+
+  it('says so with the path when the PDF cannot be saved', async () => {
+    vi.mocked(api.pickPdfPath).mockResolvedValue(PDF);
+    vi.mocked(api.savePdf).mockRejectedValue(new api.ApiError('cannotWrite'));
+    const user = await showHistory();
+
+    await user.click(screen.getByRole('button', { name: 'Gem som PDF' }));
+
+    const problem = await screen.findByRole('alert');
+    expect(problem).toHaveTextContent(
+      "PDF'en kunne ikke gemmes. Elevens oplysninger er ikke ændret. Vælg et andet sted, og prøv igen.",
+    );
+    expect(problem).toHaveTextContent(PDF);
   });
 });

@@ -9,7 +9,8 @@
   height: calc(100vh - var(--header-height) - 2 * var(--stack-xl));
 }
 
-/* "Tilbage" at the start, the actions on the student at the end. */
+/* "Tilbage" at the start, the actions on the student at the end, and
+   their message under both. */
 .top {
   display: flex;
   flex-wrap: wrap;
