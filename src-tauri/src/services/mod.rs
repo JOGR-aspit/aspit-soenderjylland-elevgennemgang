@@ -4,6 +4,8 @@
 pub mod action_points;
 pub mod backup;
 pub mod database_file;
+#[cfg(test)]
+mod example_file;
 pub mod gdpr;
 pub mod history;
 pub mod overview;
