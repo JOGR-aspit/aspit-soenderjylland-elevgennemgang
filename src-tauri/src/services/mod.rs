@@ -7,6 +7,8 @@ pub mod database_file;
 pub mod gdpr;
 pub mod history;
 pub mod overview;
+#[cfg(test)]
+mod release_checks;
 pub mod reviews;
 pub mod settings;
 mod strips;
