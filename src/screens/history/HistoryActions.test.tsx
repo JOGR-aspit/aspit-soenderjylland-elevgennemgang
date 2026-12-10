@@ -160,6 +160,39 @@ describe('deleting a student', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('says nothing about a deletion once the user has moved on to another history', async () => {
+    const ase: Student = { ...mads, id: 2, name: 'Åse Bøgh' };
+    vi.mocked(api.listStudents).mockResolvedValue({
+      current: [ase],
+      former: [],
+      startTerms: {
+        suggested: { term: 'august', year: 2026 },
+        firstYear: 2000,
+        lastYear: 2027,
+      },
+    });
+    vi.mocked(api.studentHistory).mockImplementation((id) =>
+      Promise.resolve({
+        student: id === ase.id ? ase : mads,
+        reviews: [],
+        today: TODAY,
+      }),
+    );
+    const user = await showHistory();
+    const dialog = await openDeleteDialog(user);
+    await user.type(nameField(dialog), 'Mads Hansen');
+    await user.click(confirmButton(dialog));
+    await screen.findByText('Eleven er slettet.');
+
+    await user.click(screen.getByRole('button', { name: 'Se historik' }));
+    await screen.findByRole('heading', { level: 1, name: 'Åse Bøgh' });
+    await user.click(screen.getByRole('button', { name: 'Tilbage' }));
+
+    const back = await screen.findByRole('button', { name: 'Se historik' });
+    expect(back).toHaveFocus();
+    expect(screen.queryByText('Eleven er slettet.')).not.toBeInTheDocument();
+  });
+
   it('deletes nothing when cancelled', async () => {
     const user = await showHistory();
     const dialog = await openDeleteDialog(user);
