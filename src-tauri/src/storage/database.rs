@@ -133,6 +133,10 @@ fn configure(conn: &mut Connection) -> Result<(), AppError> {
         .map_err(write)?;
     conn.pragma_update(None, "journal_mode", "DELETE")
         .map_err(write)?;
+    // SQLite's default, set so no build setting can weaken it: a save is on
+    // the disk before the core answers it, also if the power fails (NFR-02).
+    conn.pragma_update(None, "synchronous", "FULL")
+        .map_err(write)?;
     Ok(())
 }
 
@@ -232,9 +236,13 @@ mod tests {
             let journal_mode: String = conn
                 .pragma_query_value(None, "journal_mode", |row| row.get(0))
                 .unwrap();
+            let synchronous: i64 = conn
+                .pragma_query_value(None, "synchronous", |row| row.get(0))
+                .unwrap();
             assert_eq!(foreign_keys, 1);
             assert_eq!(secure_delete, 1);
             assert_eq!(journal_mode, "delete");
+            assert_eq!(synchronous, 2, "synchronous=FULL");
         }
     }
 
