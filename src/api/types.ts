@@ -25,6 +25,19 @@ export type FileErrorKind =
 export interface DatabaseInfo {
   path: string;
   fileName: string;
+  /** The backup made before the file was updated to this version of the
+   * app failed; the file opened anyway. */
+  backupProblem: BackupProblem | null;
+}
+
+/** Why a backup could not be made (src-tauri/src/storage/backups.rs). */
+export type BackupFailure = 'cannotWrite' | 'failed';
+
+/** A backup that could not be made. The work goes on without it. */
+export interface BackupProblem {
+  /** The backup folder, for whoever helps. */
+  folder: string;
+  reason: BackupFailure;
 }
 
 export type DatabaseStatus =

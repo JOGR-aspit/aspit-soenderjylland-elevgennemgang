@@ -3,19 +3,37 @@
   align-items: center;
   gap: var(--stack-md);
   padding: var(--stack-md) var(--gutter);
-  border-bottom: 1px solid var(--error);
+  border-bottom: 1px solid;
+}
+
+.problem {
+  border-color: var(--error);
   background: var(--surface);
+}
+
+.warning {
+  border-color: var(--outline);
+  background: var(--surface-container);
 }
 
 .icon {
   flex: none;
   width: var(--icon-size);
   height: var(--icon-size);
+}
+
+.problem .icon {
   color: var(--error);
+}
+
+.warning .icon {
+  color: var(--on-surface);
 }
 
 .text {
   flex: 1;
+  display: grid;
+  gap: var(--stack-xs);
   font: var(--body-md);
   color: var(--on-surface);
 }

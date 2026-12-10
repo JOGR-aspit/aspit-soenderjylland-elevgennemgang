@@ -133,7 +133,11 @@ async function showApp(page: ReviewPage = noReview) {
   const user = userEvent.setup();
   render(
     <MainShell
-      database={{ path: 'C:\\elevgennemgang.sqlite', fileName: 'x.sqlite' }}
+      database={{
+        path: 'C:\\elevgennemgang.sqlite',
+        fileName: 'x.sqlite',
+        backupProblem: null,
+      }}
       theme="light"
       onThemeChange={vi.fn()}
       onUseAnotherFile={vi.fn()}

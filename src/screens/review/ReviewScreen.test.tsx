@@ -134,7 +134,11 @@ async function showReview(page: ReviewPage, onUseAnotherFile = vi.fn()) {
   const user = userEvent.setup();
   render(
     <MainShell
-      database={{ path: 'C:\\elevgennemgang.sqlite', fileName: 'x.sqlite' }}
+      database={{
+        path: 'C:\\elevgennemgang.sqlite',
+        fileName: 'x.sqlite',
+        backupProblem: null,
+      }}
       theme="light"
       onThemeChange={vi.fn()}
       onUseAnotherFile={onUseAnotherFile}
@@ -675,7 +679,11 @@ describe('saving', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     render(
       <MainShell
-        database={{ path: 'C:\\elevgennemgang.sqlite', fileName: 'x.sqlite' }}
+        database={{
+          path: 'C:\\elevgennemgang.sqlite',
+          fileName: 'x.sqlite',
+          backupProblem: null,
+        }}
         theme="light"
         onThemeChange={vi.fn()}
         onUseAnotherFile={vi.fn()}

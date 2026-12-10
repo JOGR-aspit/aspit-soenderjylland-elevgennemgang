@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -12,6 +13,7 @@ import {
   closeWindow,
   createDatabase,
   initialTheme,
+  onBackupProblem,
   onWindowClose,
   openDatabase,
   openRememberedDatabase,
@@ -29,11 +31,12 @@ import {
 } from '.';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
+vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: vi.fn() }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn(), save: vi.fn() }));
 
 const path = 'C:\\Data\\Gennemgange på Sønderjylland\\elevgennemgang.sqlite';
-const info = { path, fileName: 'elevgennemgang.sqlite' };
+const info = { path, fileName: 'elevgennemgang.sqlite', backupProblem: null };
 
 describe('commands', () => {
   it('calls each command with its arguments and returns its result', async () => {
@@ -294,5 +297,37 @@ describe('closing the window', () => {
     await closeWindow();
 
     expect(window.destroy).toHaveBeenCalled();
+  });
+});
+
+describe('backup problems', () => {
+  it('passes each backup problem the core reports on, until stopped', async () => {
+    let deliver: (event: { payload: unknown }) => void = () => undefined;
+    const stop = vi.fn();
+    vi.mocked(listen).mockImplementation((_name, handler) => {
+      deliver = handler as typeof deliver;
+      return Promise.resolve(stop);
+    });
+    const problem = {
+      folder: 'C:\\Data\\elevgennemgang-sikkerhedskopier',
+      reason: 'cannotWrite',
+    };
+    const seen = vi.fn();
+
+    const stopListening = await onBackupProblem(seen);
+    deliver({ payload: problem });
+    stopListening();
+
+    expect(listen).toHaveBeenCalledWith('backup-failed', expect.any(Function));
+    expect(seen).toHaveBeenCalledWith(problem);
+    expect(stop).toHaveBeenCalled();
+  });
+
+  it('turns a failure to listen into an error from the core', async () => {
+    vi.mocked(listen).mockRejectedValue(new Error('no IPC'));
+
+    await expect(onBackupProblem(vi.fn())).rejects.toEqual(
+      new ApiError('unexpected'),
+    );
   });
 });

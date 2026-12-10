@@ -59,6 +59,7 @@ function studentList(current: Student[], former: Student[] = []): StudentList {
 const file = {
   path: 'C:\\Users\\lærer\\elevgennemgang.sqlite',
   fileName: 'elevgennemgang.sqlite',
+  backupProblem: null,
 };
 
 /** The app opens on Gennemgang; the user chooses Elever. */
