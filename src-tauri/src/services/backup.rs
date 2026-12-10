@@ -3,12 +3,12 @@
 //! the file. A failed backup never stops the work: it is reported, and the
 //! next session tries again.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use chrono::NaiveDateTime;
 
 use crate::error::AppError;
-use crate::state::AppState;
+use crate::state::{AppState, OpenDatabase};
 use crate::storage::backups::{BackupFolder, BackupProblem};
 use crate::storage::database::Database;
 
@@ -22,13 +22,49 @@ pub fn change_file<T>(
 ) -> Result<T, AppError> {
     state.with_open_file(|open| {
         if !open.backed_up {
-            open.backed_up = true;
-            if let Some(problem) = make(state, &open.database, &open.path, now) {
-                state.report_backup_problem(&problem);
-            }
+            make_sessions_backup(state, open, now);
         }
         work(&mut open.database)
     })
+}
+
+/// Makes the open file's backup for its session, reporting a failure to
+/// the interface; the next session tries again.
+pub fn make_sessions_backup(state: &AppState, open: &mut OpenDatabase, now: NaiveDateTime) {
+    open.backed_up = true;
+    if let Some(problem) = make(state, &open.database, &open.path, now) {
+        state.report_backup_problem(&problem);
+    }
+}
+
+/// Deletes every copy in every backup folder: the known ones and the one
+/// next to the open file, which holds the session's backup even if the
+/// configuration could not be saved. Stops at the first copy that cannot
+/// be deleted. Known folders that are gone are forgotten. Any copy deleted
+/// may be the session's, so the next change makes one again.
+pub fn delete_every_copy(state: &AppState, open: &mut OpenDatabase) -> Result<(), AppError> {
+    open.backed_up = false;
+    for folder in backup_folders(state, &open.path) {
+        folder.delete_all()?;
+    }
+    Ok(())
+}
+
+fn backup_folders(state: &AppState, open_file: &Path) -> Vec<BackupFolder> {
+    let known = state.config().backup_folders.clone();
+    let (existing, gone): (Vec<PathBuf>, Vec<PathBuf>) =
+        known.into_iter().partition(|path| path.is_dir());
+    if !gone.is_empty() {
+        state.update_config(|config| config.backup_folders.retain(|path| !gone.contains(path)));
+    }
+    let current = BackupFolder::next_to(open_file);
+    let mut folders: Vec<BackupFolder> = existing
+        .iter()
+        .filter_map(|path| BackupFolder::at(path))
+        .filter(|folder| *folder != current)
+        .collect();
+    folders.push(current);
+    folders
 }
 
 /// Copies `database`, the file at `path`, into its backup folder. The
