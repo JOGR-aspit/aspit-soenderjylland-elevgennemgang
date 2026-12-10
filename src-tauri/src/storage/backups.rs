@@ -176,10 +176,14 @@ impl BackupFolder {
 
     /// The copies in the folder that the app made: files whose names it
     /// gives. A folder that does not exist, or a file in its place, has
-    /// none.
+    /// none; a folder that cannot be reached, such as one on a drive that
+    /// is not connected, is an error, because it may hold copies.
     fn copies(&self) -> io::Result<Vec<Copy>> {
-        if !self.path.is_dir() {
-            return Ok(Vec::new());
+        match fs::metadata(&self.path) {
+            Ok(found) if found.is_dir() => {}
+            Ok(_) => return Ok(Vec::new()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(error),
         }
         let entries = fs::read_dir(&self.path)?;
         let mut copies = Vec::new();
@@ -552,6 +556,24 @@ mod tests {
                 })
             );
         }
+        #[test]
+        fn a_folder_that_cannot_be_reached_is_not_taken_for_an_empty_one() {
+            let app = database_called("elevgennemgang.sqlite");
+            app.folder().copy(&app.database, NOW).unwrap();
+            set_folder_mode(app.dir.path(), 0o000);
+
+            let result = app.folder().delete_all();
+
+            set_folder_mode(app.dir.path(), 0o755);
+            assert_eq!(
+                result,
+                Err(AppError::BackupNotDeleted {
+                    path: app.backup_dir().to_string_lossy().into_owned(),
+                })
+            );
+            assert_eq!(names(&app.backup_dir()).len(), 1);
+        }
+
         #[test]
         fn a_copy_that_cannot_be_deleted_is_named() {
             let app = database_called("elevgennemgang.sqlite");
