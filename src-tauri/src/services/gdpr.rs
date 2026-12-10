@@ -298,6 +298,43 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn a_known_folder_that_cannot_be_reached_stops_the_deletion_and_is_kept() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let app = app_with_new_file();
+        app.with_mads_and_ase();
+        let drive = app.dir.path().join("usb");
+        let earlier = drive.join("elevgennemgang-sikkerhedskopier");
+        fs::create_dir_all(&earlier).unwrap();
+        app.state
+            .update_config(|config| config.backup_folders.push(earlier.clone()));
+        fs::set_permissions(&drive, fs::Permissions::from_mode(0o000)).unwrap();
+
+        let result = app.delete(1);
+
+        fs::set_permissions(&drive, fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(
+            result,
+            Err(AppError::BackupNotDeleted {
+                path: earlier.to_string_lossy().into_owned(),
+            })
+        );
+        assert_eq!(
+            history::history(&app.state, 1, TODAY)
+                .unwrap()
+                .reviews
+                .len(),
+            2
+        );
+        let restarted = AppState::load(&config_dir(app.dir.path()));
+        assert!(
+            restarted.config().backup_folders.contains(&earlier),
+            "still known"
+        );
+    }
+
     impl App {
         /// A new session on the same file, with a change, so its folder
         /// holds a second copy.

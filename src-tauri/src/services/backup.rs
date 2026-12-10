@@ -52,13 +52,16 @@ pub fn delete_every_copy(state: &AppState, open: &mut OpenDatabase) -> Result<()
 
 fn backup_folders(state: &AppState, open_file: &Path) -> Vec<BackupFolder> {
     let known = state.config().backup_folders.clone();
-    let (existing, gone): (Vec<PathBuf>, Vec<PathBuf>) =
-        known.into_iter().partition(|path| path.is_dir());
+    // Only a folder known not to exist is gone. One that cannot be reached
+    // may hold copies and stays, so deleting from it fails and says so.
+    let (gone, kept): (Vec<PathBuf>, Vec<PathBuf>) = known
+        .into_iter()
+        .partition(|path| matches!(path.try_exists(), Ok(false)));
     if !gone.is_empty() {
         state.update_config(|config| config.backup_folders.retain(|path| !gone.contains(path)));
     }
     let current = BackupFolder::next_to(open_file);
-    let mut folders: Vec<BackupFolder> = existing
+    let mut folders: Vec<BackupFolder> = kept
         .iter()
         .filter_map(|path| BackupFolder::at(path))
         .filter(|folder| *folder != current)
