@@ -38,7 +38,8 @@ Run them from the repository root, in WSL. Cargo fetches the Rust crates on the 
 * Lint: `npm run lint && npm run format:check && npm run lint:core`
 * Format: `npm run format && cargo fmt --manifest-path src-tauri/Cargo.toml`
 * Everything CI runs: `npm run check`
-* Write the file NFR-01 is timed with (50 students, 30 reviews) and time the core on it: `ELEVGENNEMGANG_TIMING_FILE=<absolute path of a new .sqlite file> npm run test:core -- --release timing_file -- --ignored --nocapture`
+* Write the README's example file `docs/elevgennemgang-eksempel.sqlite` again (50 made-up students, 30 reviews) after changing the schema or its made-up data; a test fails until you do: `npm run test:core -- write_the_example_file -- --ignored`
+* Time the core on a copy of the example file, the data NFR-01 is timed with: `npm run test:core -- --release example_file_timings -- --ignored --nocapture`
 * Release: bump `version` in `package.json` and `src-tauri/Cargo.toml` in its own PR, then push the tag `vX.Y.Z` from `main`. The Release workflow builds the unsigned Windows installer and attaches it to a draft GitHub release.
 
 ## Conventions
