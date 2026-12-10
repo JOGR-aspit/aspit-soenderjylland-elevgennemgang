@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Student } from '../../api';
-import { nameProblemText, sameNameText } from './studentText';
+import { movedText, nameProblemText, sameNameText } from './studentText';
 
 const laura: Student = {
   id: 1,
@@ -17,6 +17,17 @@ describe('the name problems', () => {
     expect(nameProblemText('missing', 100)).toBe('Skriv elevens navn.');
     expect(nameProblemText('tooLong', 100)).toBe(
       'Navnet er for langt. Det må højst være 100 tegn.',
+    );
+  });
+});
+
+describe('the message after a move', () => {
+  it('says where the student went', () => {
+    expect(movedText('archive', 'Laura Due')).toBe(
+      'Laura Due er flyttet til tidligere elever.',
+    );
+    expect(movedText('restore', 'Laura Due')).toBe(
+      'Laura Due er flyttet tilbage til de nuværende elever.',
     );
   });
 });

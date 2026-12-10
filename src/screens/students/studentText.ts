@@ -2,8 +2,19 @@
 
 import type { NameProblem, Student } from '../../api';
 import { termText } from '../../text/students';
+import type { MoveAction } from './StudentRow';
 
 const andList = new Intl.ListFormat('da', { type: 'conjunction' });
+
+/** What happened when a student was moved to or from the former students. */
+export function movedText(action: MoveAction, name: string): string {
+  switch (action) {
+    case 'archive':
+      return `${name} er flyttet til tidligere elever.`;
+    case 'restore':
+      return `${name} er flyttet tilbage til de nuværende elever.`;
+  }
+}
 
 /** Why the typed name cannot be saved. */
 export function nameProblemText(
