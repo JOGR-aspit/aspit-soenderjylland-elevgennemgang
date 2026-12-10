@@ -1,12 +1,12 @@
-import { ArrowLeft, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowLeft } from 'lucide-react';
+import { useCallback, useEffect, useRef } from 'react';
 
 import { studentHistory } from '../../api';
 import { Button } from '../../components/Button';
 import { ReadProblem } from '../../components/ReadProblem';
 import { useLoaded } from '../../components/useLoaded';
 import type { Saver } from '../../components/useSaver';
-import { DeleteStudentDialog } from './DeleteStudentDialog';
+import { HistoryActions } from './HistoryActions';
 import { HistoryView } from './HistoryView';
 import styles from './HistoryScreen.module.css';
 
@@ -41,13 +41,6 @@ export function HistoryScreen({
     [flush, studentId],
   );
   const loaded = useLoaded(read);
-  /** The deletion dialog is open; `unsaved` if something typed could not
-   * be saved when it opened. */
-  const [deleting, setDeleting] = useState<{ unsaved: boolean } | null>(null);
-
-  async function askToDelete() {
-    setDeleting({ unsaved: !(await flush()) });
-  }
 
   // Escape goes back, from anywhere in the window. Not while a dialog is
   // open, and not from the settings menu or its button, where Escape
@@ -80,17 +73,12 @@ export function HistoryScreen({
           Tilbage
         </Button>
         {loaded.state === 'loaded' && (
-          <div className={styles.actions}>
-            <Button
-              variant="danger"
-              icon={<Trash2 aria-hidden="true" />}
-              onClick={() => {
-                void askToDelete();
-              }}
-            >
-              Slet eleven helt
-            </Button>
-          </div>
+          <HistoryActions
+            history={loaded.data}
+            flush={flush}
+            saveOnce={saveOnce}
+            onDeleted={onDeleted}
+          />
         )}
       </div>
       {loaded.state === 'failed' && (
@@ -104,17 +92,6 @@ export function HistoryScreen({
         </div>
       )}
       {loaded.state === 'loaded' && <HistoryView history={loaded.data} />}
-      {loaded.state === 'loaded' && deleting && (
-        <DeleteStudentDialog
-          student={loaded.data.student}
-          unsaved={deleting.unsaved}
-          saveOnce={saveOnce}
-          onDeleted={onDeleted}
-          onClose={() => {
-            setDeleting(null);
-          }}
-        />
-      )}
     </div>
   );
 }
