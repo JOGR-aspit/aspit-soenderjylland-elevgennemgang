@@ -1,12 +1,12 @@
 //! Checks of the non-functional requirements that need more than one
-//! service call: a process killed while it saves (NFR-02), and the file with
-//! 50 students and 30 reviews that NFR-01 is timed with.
+//! service call: a process killed while it saves (NFR-02), and the core's
+//! timings in the example file that NFR-01 is timed with.
 
-use std::env;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
+use std::{env, fs};
 
 use crate::domain::reviews::Colour;
 use crate::domain::semester::{StartTerm, Term};
@@ -119,32 +119,17 @@ fn saved_number(state: &AppState) -> u32 {
         .unwrap()
 }
 
-/// Where `timing_file` writes its file.
-const TIMING_FILE: &str = "ELEVGENNEMGANG_TIMING_FILE";
-
-/// Writes a file with 50 students and 30 reviews where `TIMING_FILE` says,
-/// for timing NFR-01 on the meeting laptop, and prints how long the core
-/// takes to read what the screens show and to save an entry in it. Run it
-/// with the command in CLAUDE.md; without `TIMING_FILE` it does nothing.
+/// Prints how long the core takes to read what the screens show and to save
+/// an entry, in a copy of the example file (50 students and 30 reviews), for
+/// timing NFR-01. Run it with the command in CLAUDE.md, in a release build.
 #[test]
-#[ignore = "writes a file outside the test's own folder; run it on purpose"]
-fn timing_file() {
-    let Some(file) = env::var_os(TIMING_FILE) else {
-        eprintln!("Set {TIMING_FILE} to the absolute path of the file to write.");
-        return;
-    };
-    let file = Path::new(&file);
-    assert!(
-        file.is_absolute(),
-        "{} is not an absolute path",
-        file.display()
-    );
-    assert!(!file.exists(), "{} exists already", file.display());
-    let config = tempfile::tempdir().unwrap();
-    let state = AppState::load(config.path());
-    database_file::open(&state, file, OpenMode::Create, NOW).unwrap();
-
-    example_file::write(&state);
+#[ignore = "prints timings and checks nothing; run it on purpose"]
+fn example_file_timings() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("eksempel.sqlite");
+    fs::copy(example_file::PATH, &file).unwrap();
+    let state = AppState::load(folder.path());
+    database_file::open(&state, &file, OpenMode::Existing, NOW).unwrap();
 
     print_timings(&state);
 }

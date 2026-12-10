@@ -1,15 +1,112 @@
-//! Made-up students and reviews: 50 students and 30 reviews, the amount of
-//! data NFR-01 is timed with.
+//! The example file the README offers for download: 50 made-up students
+//! and 30 reviews, the amount of data NFR-01 is timed with. It is the one
+//! database file in git, so a test checks that it holds nothing but what
+//! `write` makes.
+
+use std::path::{Path, PathBuf};
 
 use chrono::NaiveDate;
+use rusqlite::types::Value;
+use rusqlite::{Connection, OpenFlags};
+use tempfile::TempDir;
 
 use crate::domain::reviews::{Colour, Entry};
 use crate::domain::semester::{StartTerm, Term};
 use crate::services::reviews::StartOutcome;
 use crate::services::students::StudentInput;
 use crate::services::test_support::{NOW, date, entry};
-use crate::services::{reviews, students};
+use crate::services::{database_file, reviews, students};
 use crate::state::AppState;
+use crate::storage::database::OpenMode;
+
+/// Where the example file is kept, next to the README's pictures.
+pub const PATH: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../docs/elevgennemgang-eksempel.sqlite"
+);
+
+#[test]
+fn the_example_file_holds_only_the_made_up_data() {
+    let (_folder, written) = written_now();
+
+    assert!(
+        contents(Path::new(PATH)) == contents(&written),
+        "{PATH} is not what write makes now. Write it again with the command in CLAUDE.md."
+    );
+}
+
+/// Writes the example file again from `write`. Run it with the command in
+/// CLAUDE.md after changing the schema or the made-up data.
+#[test]
+#[ignore = "writes the example file in docs/; run it on purpose"]
+fn write_the_example_file() {
+    let (_folder, written) = written_now();
+    std::fs::copy(written, PATH).unwrap();
+}
+
+/// A new file that `write` has filled, in a folder of its own.
+fn written_now() -> (TempDir, PathBuf) {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("eksempel.sqlite");
+    let state = AppState::load(folder.path());
+    database_file::open(&state, &file, OpenMode::Create, NOW).unwrap();
+    write(&state);
+    drop(state);
+    (folder, file)
+}
+
+/// What a file holds: its ID and schema version, its schema, and every row
+/// of every table, as text that compares equal when the contents are equal.
+fn contents(file: &Path) -> Vec<String> {
+    let conn = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .unwrap_or_else(|error| panic!("{}: {error}", file.display()));
+    let mut lines = Vec::new();
+    for pragma in ["application_id", "user_version"] {
+        let value: i64 = conn
+            .pragma_query_value(None, pragma, |row| row.get(0))
+            .unwrap();
+        lines.push(format!("{pragma} = {value}"));
+    }
+    let mut schema = conn
+        .prepare("SELECT type, name, sql FROM sqlite_master ORDER BY type, name")
+        .unwrap();
+    let objects = schema
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, Option<String>>(2)?,
+            ))
+        })
+        .unwrap()
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .unwrap();
+    for (kind, name, sql) in objects {
+        lines.push(format!("{kind} {name}: {sql:?}"));
+        if kind == "table" {
+            lines.extend(rows(&conn, &name));
+        }
+    }
+    lines
+}
+
+/// Every row of `table`, sorted, since rows have no fixed order.
+fn rows(conn: &Connection, table: &str) -> Vec<String> {
+    let mut statement = conn.prepare(&format!("SELECT * FROM \"{table}\"")).unwrap();
+    let columns = statement.column_count();
+    let mut rows = statement
+        .query_map([], |row| {
+            let values = (0..columns)
+                .map(|column| row.get::<_, Value>(column))
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            Ok(format!("{table} {values:?}"))
+        })
+        .unwrap()
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .unwrap();
+    rows.sort();
+    rows
+}
 
 /// Adds the 50 students and holds the 30 reviews in the open file, which
 /// must be new.

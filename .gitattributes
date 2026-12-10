@@ -5,3 +5,6 @@
 # Markdown ends a line with two trailing spaces to force a line break, so the
 # pre-commit whitespace check does not flag trailing spaces in Markdown files.
 *.md whitespace=-blank-at-eol
+
+# A database file is binary: a line-ending conversion would damage it.
+*.sqlite binary

@@ -24,5 +24,8 @@ coverage/
 # app's backup folders and exported PDFs.
 *.sqlite
 *.sqlite-journal
+# Except the README's example file, which holds only made-up students: a test
+# checks that it holds nothing but what services::example_file writes.
+!/docs/elevgennemgang-eksempel.sqlite
 *-sikkerhedskopier/
 *.pdf
