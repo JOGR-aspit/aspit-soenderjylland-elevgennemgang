@@ -18,12 +18,6 @@
   gap: var(--stack-md);
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--stack-md);
-}
-
 .failed {
   display: grid;
   gap: var(--stack-md);
