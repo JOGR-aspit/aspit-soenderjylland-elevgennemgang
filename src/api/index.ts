@@ -72,11 +72,15 @@ export type {
 
 export class ApiError extends Error {
   readonly kind: ErrorKind;
+  /** The file the error is about, when the core names one: the backup
+   * copy that could not be deleted. */
+  readonly path: string | null;
 
-  constructor(kind: ErrorKind) {
+  constructor(kind: ErrorKind, path: string | null = null) {
     super(`Elevgennemgang core error: ${kind}`);
     this.name = 'ApiError';
     this.kind = kind;
+    this.path = path;
   }
 }
 
@@ -91,6 +95,7 @@ const ERROR_KINDS: readonly ErrorKind[] = [
   'studentNotFound',
   'reviewClosed',
   'invalidEntry',
+  'backupNotDeleted',
 ];
 
 /** The kind of an error from the core, or `unexpected` for anything else. */
@@ -103,7 +108,14 @@ function errorKind(error: unknown): ErrorKind {
 }
 
 function toApiError(error: unknown): ApiError {
-  return new ApiError(errorKind(error));
+  const path =
+    typeof error === 'object' &&
+    error !== null &&
+    'path' in error &&
+    typeof error.path === 'string'
+      ? error.path
+      : null;
+  return new ApiError(errorKind(error), path);
 }
 
 async function call<T>(
@@ -221,6 +233,13 @@ export function studentHistory(studentId: number): Promise<History> {
  * before the first review. */
 export function actionPointList(): Promise<ActionPointList | null> {
   return call('action_point_list');
+}
+
+/** Deletes a student and everything about them, including every backup
+ * (features/gdpr.md). A backup that cannot be deleted stops it before the
+ * student is touched: `backupNotDeleted`, with the copy's path. */
+export function deleteStudent(id: number): Promise<void> {
+  return call('delete_student', { id });
 }
 
 /** Calls `beforeClose` when the user closes the window. The window closes

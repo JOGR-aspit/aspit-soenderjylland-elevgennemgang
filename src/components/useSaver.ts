@@ -20,6 +20,11 @@ export interface Saver {
    * that has not been sent. A later change replaces the write without
    * postponing it, so the file keeps up while the typist keeps typing. */
   saveSoon: (write: Write, key: string) => void;
+  /** Runs a write after the writes before it and gives its answer. A
+   * failure is the caller's to show and is never repeated: for a change
+   * the user confirms in a dialog that answers there, such as deleting a
+   * student. */
+  saveOnce: <T>(write: () => Promise<T>) => Promise<T>;
   /** Sends every waiting change now. Resolves true once everything is saved,
    * false if a write has failed and not been saved since. */
   flush: () => Promise<boolean>;
@@ -138,6 +143,16 @@ export function useSaver(): Saver {
     [save],
   );
 
+  const saveOnce = useCallback(<T>(write: () => Promise<T>) => {
+    setRunning((count) => count + 1);
+    const done = queue.current.then(write).finally(() => {
+      setRunning((count) => count - 1);
+    });
+    // The next write waits for this one, whatever its answer.
+    queue.current = done.catch(() => undefined);
+    return done;
+  }, []);
+
   const flush = useCallback(async () => {
     for (const [key, change] of [...waiting.current]) {
       void save(change.write, key);
@@ -159,6 +174,7 @@ export function useSaver(): Saver {
   return {
     save,
     saveSoon,
+    saveOnce,
     flush,
     saving: running > 0 || waitingCount > 0,
     // A second press while a retry runs does not save the same thing twice.

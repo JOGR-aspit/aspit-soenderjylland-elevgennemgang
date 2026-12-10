@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { listStudents } from '../../api';
 import { ReadProblem } from '../../components/ReadProblem';
@@ -12,6 +12,8 @@ const CANNOT_READ =
 
 interface StudentsScreenProps {
   save: Save;
+  /** A student was just deleted from their history. */
+  studentDeleted: boolean;
   /** The student whose history was just closed; their row gets focus. */
   returnTo: number | null;
   onShowHistory: (studentId: number) => void;
@@ -21,12 +23,17 @@ interface StudentsScreenProps {
 /** "Elever": keeping the list of students up to date (features/students.md). */
 export function StudentsScreen({
   save,
+  studentDeleted,
   returnTo,
   onShowHistory,
   onUseAnotherFile,
 }: StudentsScreenProps) {
   const students = useLoaded(listStudents);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  // The button that opened the deletion is gone with the history.
+  useEffect(() => {
+    if (studentDeleted) headingRef.current?.focus();
+  }, [studentDeleted]);
   return (
     <div className={styles.screen}>
       <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
@@ -44,6 +51,7 @@ export function StudentsScreen({
           list={students.data}
           onListChange={students.set}
           save={save}
+          message={studentDeleted ? 'Eleven er slettet.' : ''}
           headingRef={headingRef}
           returnTo={returnTo}
           onShowHistory={onShowHistory}

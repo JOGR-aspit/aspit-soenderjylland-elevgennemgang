@@ -60,6 +60,7 @@
   --focus: #194541;
   --error: #9a3f55;
   --on-error: #ffffff;
+  --error-strong: #7a2f42;
 
   /* Student status: fills and marks only, never text colour. Yellow gets a
      darker edge, because the yellow alone does not reach 3:1. */
@@ -89,6 +90,7 @@
   --focus: #a0d2c4;
   --error: #e58ca2;
   --on-error: #101714;
+  --error-strong: #f0aebe;
 
   --status-red: #f26457;
   --status-yellow: #f5c84c;

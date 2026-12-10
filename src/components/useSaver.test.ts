@@ -47,6 +47,35 @@ describe('useSaver', () => {
     expect(result.current.saving).toBe(false);
   });
 
+  it('runs a confirmed write after the writes before it, and leaves its failure to the caller', async () => {
+    const { result } = renderHook(() => useSaver());
+    const before = pendingWrite();
+    const confirmed = vi.fn(() => Promise.reject(new Error('cannot write')));
+
+    let answer: Promise<unknown> = Promise.resolve();
+    act(() => {
+      void result.current.save(before.write);
+      answer = result.current.saveOnce(confirmed);
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(confirmed).not.toHaveBeenCalled();
+
+    await act(async () => {
+      before.finish();
+      await answer.catch(() => undefined);
+    });
+
+    expect(confirmed).toHaveBeenCalledTimes(1);
+    await expect(answer).rejects.toThrow('cannot write');
+    expect(result.current.retry).toBeNull();
+    expect(result.current.saving).toBe(false);
+    await act(async () => {
+      expect(await result.current.flush()).toBe(true);
+    });
+  });
+
   it('keeps a failed write for a retry, and ignores a retry while one runs', async () => {
     const { result } = renderHook(() => useSaver());
     const write = vi.fn<() => Promise<void>>(() =>

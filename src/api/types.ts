@@ -10,7 +10,9 @@ export type ErrorKind =
   | 'noFileOpen'
   | 'studentNotFound'
   | 'reviewClosed'
-  | 'invalidEntry';
+  | 'invalidEntry'
+  /** Comes with the path of the copy (`ApiError.path`). */
+  | 'backupNotDeleted';
 
 /** The error kinds that opening or creating a file can give. */
 export type FileErrorKind =

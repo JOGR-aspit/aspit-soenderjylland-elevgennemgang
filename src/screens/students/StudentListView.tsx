@@ -27,6 +27,8 @@ interface StudentListViewProps {
   list: StudentList;
   onListChange: (list: StudentList) => void;
   save: Save;
+  /** The status text the list starts with. */
+  message: string;
   /** Takes focus when the row it would otherwise go to is gone. */
   headingRef: RefObject<HTMLHeadingElement | null>;
   /** The student whose history was just closed: their "Se historik" gets
@@ -47,6 +49,7 @@ export function StudentListView({
   list,
   onListChange,
   save,
+  message: startMessage,
   headingRef,
   returnTo,
   onShowHistory,
@@ -57,7 +60,7 @@ export function StudentListView({
   const [dialog, setDialog] = useState<{ student: Student | null } | null>(
     null,
   );
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState(startMessage);
   const viewRef = useRef<HTMLDivElement>(null);
   const formerRef = useRef<HTMLElement>(null);
   const focusTarget = useRef<FocusTarget | null>(

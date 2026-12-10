@@ -12,6 +12,7 @@ import {
   changeReviewDate,
   closeWindow,
   createDatabase,
+  deleteStudent,
   initialTheme,
   onBackupProblem,
   onWindowClose,
@@ -166,6 +167,22 @@ describe('commands', () => {
 
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).kind).toBe('notElevgennemgang');
+  });
+
+  it('deletes a student, and names a backup that could not be deleted', async () => {
+    vi.mocked(invoke).mockResolvedValue(null);
+    await deleteStudent(4);
+    expect(invoke).toHaveBeenLastCalledWith('delete_student', { id: 4 });
+
+    const copy = 'C:\\Data\\elevgennemgang-sikkerhedskopier\\kopi.sqlite';
+    vi.mocked(invoke).mockRejectedValue({
+      kind: 'backupNotDeleted',
+      path: copy,
+    });
+    const error: unknown = await deleteStudent(4).catch((e: unknown) => e);
+
+    expect((error as ApiError).kind).toBe('backupNotDeleted');
+    expect((error as ApiError).path).toBe(copy);
   });
 
   it("gives the remembered file's error as a checked kind", async () => {

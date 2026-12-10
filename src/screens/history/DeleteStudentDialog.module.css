@@ -1,0 +1,29 @@
+.form {
+  display: grid;
+  gap: var(--stack-lg);
+}
+
+.who {
+  font: var(--body-md);
+  color: var(--on-surface-variant);
+}
+
+.text {
+  display: grid;
+  gap: var(--stack-sm);
+  font: var(--body-md);
+  color: var(--on-surface);
+}
+
+/* The copy that could not be deleted, for whoever helps. */
+.path {
+  font: var(--body-sm);
+  color: var(--on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+.buttons {
+  display: flex;
+  align-items: center;
+  gap: var(--stack-md);
+}
