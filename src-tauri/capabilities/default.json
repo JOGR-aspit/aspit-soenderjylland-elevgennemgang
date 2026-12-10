@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the interface in the main window may call: the app's own commands, the file dialog, and hearing and finishing a close of its own window, nothing else.",
+  "description": "What the interface in the main window may call: the app's own commands, the file dialog, hearing events (the core's backup-failed and the window's close request), and closing its own window once everything is saved, nothing else.",
   "windows": ["main"],
   "permissions": [
     "allow-open-remembered-database",
