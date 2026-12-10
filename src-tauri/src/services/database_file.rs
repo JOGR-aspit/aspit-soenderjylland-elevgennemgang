@@ -8,7 +8,7 @@ use serde::Serialize;
 
 use crate::error::AppError;
 use crate::services::backup;
-use crate::state::{AppState, OpenDatabase};
+use crate::state::AppState;
 use crate::storage::backups::BackupProblem;
 use crate::storage::database::{Database, OpenMode};
 
@@ -38,8 +38,8 @@ pub enum DatabaseStatus {
 /// Opens the remembered file, unless a file is already open. A file that
 /// cannot be opened is reported, never created.
 pub fn open_remembered(state: &AppState, now: NaiveDateTime) -> DatabaseStatus {
-    if let Some(open) = state.database().as_ref() {
-        return DatabaseStatus::Open(DatabaseInfo::of(&open.path, None));
+    if let Some(path) = state.open_path() {
+        return DatabaseStatus::Open(DatabaseInfo::of(&path, None));
     }
     let Some(path) = state.config().database_path.clone() else {
         return DatabaseStatus::None;
@@ -95,11 +95,7 @@ fn keep_open(
     problem: Option<BackupProblem>,
 ) -> DatabaseInfo {
     let info = DatabaseInfo::of(&path, problem);
-    *state.database() = Some(OpenDatabase {
-        path,
-        database,
-        backed_up: false,
-    });
+    state.open_file(path, database);
     info
 }
 

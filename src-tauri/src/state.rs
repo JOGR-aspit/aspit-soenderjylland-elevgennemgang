@@ -54,8 +54,23 @@ impl AppState {
         (self.report_backup_problem)(problem);
     }
 
-    pub fn database(&self) -> MutexGuard<'_, Option<OpenDatabase>> {
+    fn database(&self) -> MutexGuard<'_, Option<OpenDatabase>> {
         self.database.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Where the open file is, if one is open.
+    pub fn open_path(&self) -> Option<PathBuf> {
+        self.database().as_ref().map(|open| open.path.clone())
+    }
+
+    /// Makes `database` the open file, in place of any other, and starts its
+    /// session: no backup has been made in it yet.
+    pub fn open_file(&self, path: PathBuf, database: Database) {
+        *self.database() = Some(OpenDatabase {
+            path,
+            database,
+            backed_up: false,
+        });
     }
 
     /// Runs `work` with the open file to read it.
