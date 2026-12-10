@@ -2,11 +2,13 @@
 // call these functions and can be tested against a fake of this module.
 
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open, save } from '@tauri-apps/plugin-dialog';
 
 import type {
   ActionPointList,
+  BackupProblem,
   ChangeDateResult,
   DatabaseInfo,
   DatabaseStatus,
@@ -28,6 +30,8 @@ import type {
 
 export type {
   ActionPointList,
+  BackupFailure,
+  BackupProblem,
   ChangeDateResult,
   Colour,
   ColourDrop,
@@ -228,6 +232,24 @@ export async function onWindowClose(
   try {
     return await getCurrentWindow().onCloseRequested(async (event) => {
       if (!(await beforeClose())) event.preventDefault();
+    });
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+/** The event the core sends when a backup made before a change failed
+ * (src-tauri/src/commands.rs). */
+const BACKUP_FAILED_EVENT = 'backup-failed';
+
+/** Calls `onProblem` each time a backup made before a change fails; the
+ * change itself was saved. Gives a function that stops listening. */
+export async function onBackupProblem(
+  onProblem: (problem: BackupProblem) => void,
+): Promise<() => void> {
+  try {
+    return await listen<BackupProblem>(BACKUP_FAILED_EVENT, (event) => {
+      onProblem(event.payload);
     });
   } catch (error) {
     throw toApiError(error);

@@ -44,6 +44,7 @@ const folder = 'C:\\Users\\lærer\\Documents\\Gennemgange på Sønderjylland';
 const file = (name: string) => ({
   path: `${folder}\\${name}`,
   fileName: name,
+  backupProblem: null,
 });
 const current = file('elevgennemgang.sqlite');
 const other = file('andet.sqlite');

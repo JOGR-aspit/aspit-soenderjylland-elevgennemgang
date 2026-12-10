@@ -1,0 +1,6 @@
+/* The folder is for whoever helps, never the only explanation. */
+.folder {
+  font: var(--body-sm);
+  color: var(--on-surface-variant);
+  overflow-wrap: anywhere;
+}

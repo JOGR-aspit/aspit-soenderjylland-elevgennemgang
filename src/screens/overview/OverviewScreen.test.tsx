@@ -84,7 +84,11 @@ async function showOverview(shown: Overview) {
   const user = userEvent.setup();
   render(
     <MainShell
-      database={{ path: 'C:\\elevgennemgang.sqlite', fileName: 'x.sqlite' }}
+      database={{
+        path: 'C:\\elevgennemgang.sqlite',
+        fileName: 'x.sqlite',
+        backupProblem: null,
+      }}
       theme="light"
       onThemeChange={vi.fn()}
       onUseAnotherFile={vi.fn()}
@@ -214,7 +218,11 @@ describe('when the overview cannot be read', () => {
     const user = userEvent.setup();
     render(
       <MainShell
-        database={{ path: 'C:\\elevgennemgang.sqlite', fileName: 'x.sqlite' }}
+        database={{
+          path: 'C:\\elevgennemgang.sqlite',
+          fileName: 'x.sqlite',
+          backupProblem: null,
+        }}
         theme="light"
         onThemeChange={vi.fn()}
         onUseAnotherFile={vi.fn()}

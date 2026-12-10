@@ -7,7 +7,10 @@ export const NOT_SAVED_TEXT =
 /** Under the header while a save has failed (DESIGN.md Save Status). */
 export function SaveBanner({ onRetry }: { onRetry: () => void }) {
   return (
-    <Banner action={<Button onClick={onRetry}>Prøv igen</Button>}>
+    <Banner
+      tone="problem"
+      action={<Button onClick={onRetry}>Prøv igen</Button>}
+    >
       <p>{NOT_SAVED_TEXT}</p>
     </Banner>
   );

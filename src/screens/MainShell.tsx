@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 
 import { closeWindow, type DatabaseInfo, type Theme } from '../api';
 import { AppHeader } from '../components/AppHeader';
+import { BackupBanner } from '../components/BackupBanner';
 import type { ScreenName } from '../components/MainNav';
 import { SaveBanner } from '../components/SaveBanner';
 import { useSaver } from '../components/useSaver';
@@ -13,6 +14,7 @@ import type { ReviewMemory, StudentInReview } from './review/reviewPlace';
 import { ReviewScreen } from './review/ReviewScreen';
 import { StudentsScreen } from './students/StudentsScreen';
 import { UnsavedDialog, type Leaving } from './UnsavedDialog';
+import { useBackupProblem } from './useBackupProblem';
 import { useCloseWhenSaved } from './useCloseWhenSaved';
 
 interface MainShellProps {
@@ -44,6 +46,8 @@ export function MainShell({
   const [reviewAt, setReviewAt] = useState<StudentInReview | null>(null);
   const [reviewMemory, setReviewMemory] = useState<ReviewMemory | null>(null);
   const [leaving, setLeaving] = useState<Leaving | null>(null);
+
+  const backup = useBackupProblem(database.backupProblem);
 
   const askBeforeClosing = useCallback(() => {
     setLeaving('close');
@@ -156,6 +160,9 @@ export function MainShell({
           onUseAnotherFile={chooseAnotherFile}
         />
         {retry && <SaveBanner onRetry={retry} />}
+        {backup.problem && (
+          <BackupBanner problem={backup.problem} onHide={backup.hide} />
+        )}
       </div>
       <main className={styles.content}>{content()}</main>
       {leaving && (
