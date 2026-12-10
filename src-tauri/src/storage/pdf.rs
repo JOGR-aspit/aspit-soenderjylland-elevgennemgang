@@ -51,41 +51,68 @@ pub enum Style {
 }
 
 /// Writes `document` as a PDF at `path`, adding the ending `.pdf` if the
-/// path lacks it. Gives the path written. If the file cannot be written
+/// path lacks it. Gives the path written. A file the user chose is
+/// replaced, but never one that only the added ending names, because the
+/// save dialog did not ask about it. If the file cannot be written
 /// completely, what was written is deleted.
 pub fn write(path: &Path, document: &PdfDocument) -> Result<PathBuf, AppError> {
-    let path = with_pdf_ending(path);
+    let (path, ending_added) = with_pdf_ending(path);
     let bytes = render(document).ok_or_else(|| {
         log::error!("could not make the PDF");
         AppError::CannotWrite
     })?;
-    let mut file = File::create(&path).map_err(|error| {
-        log::warn!("could not create the PDF: {:?}", error.kind());
-        AppError::CannotWrite
-    })?;
-    if let Err(error) = file.write_all(&bytes).and_then(|()| file.sync_all()) {
+    let file = File::options()
+        .write(true)
+        .truncate(true)
+        .create(!ending_added)
+        .create_new(ending_added)
+        .open(&path)
+        .map_err(|error| {
+            log::warn!("could not create the PDF: {:?}", error.kind());
+            AppError::CannotWrite
+        })?;
+    fill(&path, file, &bytes)?;
+    Ok(path)
+}
+
+/// Where a PDF's bytes go: a file, which is made durable once written.
+trait Sink: Write {
+    fn sync(&mut self) -> io::Result<()>;
+}
+
+impl Sink for File {
+    fn sync(&mut self) -> io::Result<()> {
+        self.sync_all()
+    }
+}
+
+/// Writes `bytes` to `file`, just opened at `path`. If that fails part way,
+/// `path` is deleted, so no half-written PDF is left there.
+fn fill(path: &Path, mut file: impl Sink, bytes: &[u8]) -> Result<(), AppError> {
+    if let Err(error) = file.write_all(bytes).and_then(|()| file.sync()) {
         log::warn!("could not write the PDF: {:?}", error.kind());
         drop(file);
-        if let Err(error) = fs::remove_file(&path)
+        if let Err(error) = fs::remove_file(path)
             && error.kind() != io::ErrorKind::NotFound
         {
             log::warn!("could not delete a partly written PDF: {:?}", error.kind());
         }
         return Err(AppError::CannotWrite);
     }
-    Ok(path)
+    Ok(())
 }
 
-fn with_pdf_ending(path: &Path) -> PathBuf {
+/// The path with the ending `.pdf`, and whether it had to be added.
+fn with_pdf_ending(path: &Path) -> (PathBuf, bool) {
     let is_pdf = path
         .extension()
         .is_some_and(|ending| ending.eq_ignore_ascii_case("pdf"));
     if is_pdf {
-        path.to_path_buf()
+        (path.to_path_buf(), false)
     } else {
         let mut name = path.as_os_str().to_owned();
         name.push(".pdf");
-        PathBuf::from(name)
+        (PathBuf::from(name), true)
     }
 }
 
@@ -478,8 +505,69 @@ mod tests {
         assert!(written.is_file());
         assert_eq!(
             with_pdf_ending(Path::new("Mads.PDF")),
-            PathBuf::from("Mads.PDF")
+            (PathBuf::from("Mads.PDF"), false)
         );
+    }
+
+    #[test]
+    fn an_added_ending_never_replaces_a_file_the_user_did_not_choose() {
+        let dir = tempfile::tempdir().unwrap();
+        let existing = dir.path().join("Mads.pdf");
+        fs::write(&existing, "en anden PDF").unwrap();
+
+        let result = write(&dir.path().join("Mads"), &document(Vec::new()));
+
+        assert_eq!(result, Err(AppError::CannotWrite));
+        assert_eq!(fs::read_to_string(&existing).unwrap(), "en anden PDF");
+    }
+
+    #[test]
+    fn a_chosen_pdf_is_replaced() {
+        let dir = tempfile::tempdir().unwrap();
+        let chosen = dir.path().join("Mads.pdf");
+        fs::write(&chosen, "den gamle").unwrap();
+
+        write(&chosen, &document(Vec::new())).unwrap();
+
+        assert!(fs::read(&chosen).unwrap().starts_with(b"%PDF-"));
+    }
+
+    /// Takes a few bytes, then fails, as a full disk does.
+    struct FailsPartWay {
+        taken: usize,
+    }
+
+    impl Write for FailsPartWay {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if self.taken >= 10 {
+                return Err(io::Error::other("the disk is full"));
+            }
+            let taken = bytes.len().min(5);
+            self.taken += taken;
+            Ok(taken)
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl Sink for FailsPartWay {
+        fn sync(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_pdf_written_part_way_is_deleted() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Mads.pdf");
+        fs::write(&path, "%PDF-1.7 halv").unwrap();
+
+        let result = fill(&path, FailsPartWay { taken: 0 }, &[b'x'; 100]);
+
+        assert_eq!(result, Err(AppError::CannotWrite));
+        assert!(!path.exists());
     }
 
     #[test]
