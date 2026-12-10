@@ -9,6 +9,21 @@
   height: calc(100vh - var(--header-height) - 2 * var(--stack-xl));
 }
 
+/* "Tilbage" at the start, the actions on the student at the end. */
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--stack-md);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--stack-md);
+}
+
 .failed {
   display: grid;
   gap: var(--stack-md);

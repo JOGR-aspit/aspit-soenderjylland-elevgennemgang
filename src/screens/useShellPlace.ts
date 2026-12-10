@@ -15,12 +15,15 @@ export function useShellPlace(flush: () => Promise<boolean>) {
   const [returnTo, setReturnTo] = useState<number | null>(null);
   /** The student chosen on Handlinger, whom the review screen opens at. */
   const [reviewAt, setReviewAt] = useState<StudentInReview | null>(null);
+  /** Elever opens after a student was deleted, and says so. */
+  const [studentDeleted, setStudentDeleted] = useState(false);
 
   function showScreen(next: ScreenName) {
     void flush();
     setHistory(null);
     setReturnTo(null);
     setReviewAt(null);
+    setStudentDeleted(false);
     setScreen(next);
   }
 
@@ -42,14 +45,22 @@ export function useShellPlace(flush: () => Promise<boolean>) {
     setHistory(null);
   }
 
+  /** The history's student is gone, so the user lands on Elever. */
+  function showStudentDeleted() {
+    showScreen('students');
+    setStudentDeleted(true);
+  }
+
   return {
     screen,
     history,
     returnTo,
     reviewAt,
+    studentDeleted,
     showScreen,
     showReviewAt,
     showHistory,
     closeHistory,
+    showStudentDeleted,
   };
 }

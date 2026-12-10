@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Colour, ReviewStudent } from '../../api';
-import { studentToOpen } from './reviewPlace';
+import { draftFor } from './drafts';
+import { forgetStudent, studentToOpen } from './reviewPlace';
 
 function student(id: number, colour: Colour | null = null): ReviewStudent {
   return {
@@ -75,5 +76,30 @@ describe('the student the review screen opens at', () => {
     expect(
       studentToOpen(students, 8, { reviewId: 7, studentId: 3, index: 2 })?.id,
     ).toBe(2);
+  });
+});
+
+describe('forgetting a deleted student', () => {
+  it('drops what was typed about them and keeps the rest', () => {
+    const typed = draftFor({
+      colour: 'red',
+      summary: 'Sover dårligt.',
+      actionPoints: [],
+    });
+    const memory = {
+      reviewId: 7,
+      studentId: 3,
+      index: 2,
+      drafts: new Map([
+        [3, typed],
+        [4, draftFor(null)],
+      ]),
+    };
+
+    const after = forgetStudent(memory, 3);
+
+    expect([...after.drafts.keys()]).toEqual([4]);
+    expect(after.studentId).toBe(3);
+    expect(memory.drafts.has(3)).toBe(true);
   });
 });

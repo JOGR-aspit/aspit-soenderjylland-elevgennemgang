@@ -41,3 +41,15 @@ export function studentToOpen(
   }
   return students.find(({ colour }) => colour === null) ?? students[0];
 }
+
+/** The memory without what was typed about a deleted student, so the
+ * window keeps nothing about them (features/gdpr.md). Where the screen
+ * was stays: `studentToOpen` moves on from a student who is gone. */
+export function forgetStudent(
+  memory: ReviewMemory,
+  studentId: number,
+): ReviewMemory {
+  const drafts = new Map(memory.drafts);
+  drafts.delete(studentId);
+  return { ...memory, drafts };
+}

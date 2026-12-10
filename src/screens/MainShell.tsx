@@ -9,7 +9,7 @@ import { ActionPointsScreen } from './actionPoints/ActionPointsScreen';
 import { HistoryScreen } from './history/HistoryScreen';
 import styles from './MainShell.module.css';
 import { OverviewScreen } from './overview/OverviewScreen';
-import type { ReviewMemory } from './review/reviewPlace';
+import { forgetStudent, type ReviewMemory } from './review/reviewPlace';
 import { ReviewScreen } from './review/ReviewScreen';
 import { StudentsScreen } from './students/StudentsScreen';
 import { UnsavedDialog, type Leaving } from './UnsavedDialog';
@@ -52,6 +52,12 @@ export function MainShell({
     else setLeaving('otherFile');
   }
 
+  /** Nothing typed about a deleted student stays in the window. */
+  function forgetDrafts(studentId: number | null) {
+    if (studentId === null) return;
+    setReviewMemory((memory) => memory && forgetStudent(memory, studentId));
+  }
+
   function chooseAnotherFile() {
     void openAnotherFile();
   }
@@ -63,7 +69,12 @@ export function MainShell({
           key={place.history}
           studentId={place.history}
           flush={flush}
+          saveOnce={saver.saveOnce}
           onBack={place.closeHistory}
+          onDeleted={() => {
+            forgetDrafts(place.history);
+            place.showStudentDeleted();
+          }}
           onUseAnotherFile={chooseAnotherFile}
         />
       );
@@ -104,6 +115,7 @@ export function MainShell({
         return (
           <StudentsScreen
             save={saver.save}
+            studentDeleted={place.studentDeleted}
             returnTo={place.returnTo}
             onShowHistory={place.showHistory}
             onUseAnotherFile={chooseAnotherFile}

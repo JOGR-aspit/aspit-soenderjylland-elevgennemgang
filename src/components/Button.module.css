@@ -55,3 +55,22 @@
   background: var(--surface-container-high);
   color: var(--primary-strong);
 }
+
+.danger {
+  background: var(--surface);
+  border-color: var(--outline);
+  color: var(--error);
+}
+
+.danger:hover:not(:disabled) {
+  background: var(--surface-container);
+}
+
+.destructive {
+  background: var(--error);
+  color: var(--on-error);
+}
+
+.destructive:hover:not(:disabled) {
+  background: var(--error-strong);
+}
