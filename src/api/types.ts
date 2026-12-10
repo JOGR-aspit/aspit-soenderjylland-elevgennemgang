@@ -83,9 +83,11 @@ export type Student = {
   semester: number | null;
 } & (
   | { current: true; archivedOn: null }
-  /** `archivedOn`: the day the student became a former student, as
-   * YYYY-MM-DD. */
-  | { current: false; archivedOn: string }
+  | {
+      current: false;
+      /** The day the student became a former student, as YYYY-MM-DD. */
+      archivedOn: string;
+    }
 );
 
 /** What the form offers when a start term is chosen. */
