@@ -3,8 +3,6 @@
 import type { DateProblem, Progress } from '../../api';
 import { longDate } from '../../text/dates';
 
-export const NOT_STARTED_ON_REVIEW_DATE = 'Ikke startet på gennemgangens dato';
-
 export const LACKS_COLOUR = 'Mangler farve';
 
 /** Why a new review cannot start (features/review.md Empty States). */

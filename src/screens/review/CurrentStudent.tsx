@@ -6,12 +6,14 @@ import type {
   ReviewStudent,
   Strip,
 } from '../../api';
-import { semesterTitle } from '../../text/semesters';
+import {
+  NOT_STARTED_ON_REVIEW_DATE,
+  semesterTitle,
+} from '../../text/semesters';
 import styles from './CurrentStudent.module.css';
 import type { Draft } from './drafts';
 import { EntryEditor, type CursorStart } from './EntryEditor';
 import { PreviousEntryPanel } from './PreviousEntryPanel';
-import { NOT_STARTED_ON_REVIEW_DATE } from './reviewText';
 import { StudentStrip } from './StudentStrip';
 
 interface CurrentStudentProps {
