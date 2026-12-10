@@ -26,6 +26,8 @@ interface ReviewScreenProps {
   onLeave: (memory: ReviewMemory) => void;
   onShowHistory: (studentId: number) => void;
   onUseAnotherFile: () => void;
+  /** The open file, which a problem reading it names. */
+  filePath: string;
 }
 
 /** "Gennemgang": the app's start screen (features/review.md). It shows the
@@ -37,6 +39,7 @@ export function ReviewScreen({
   onLeave,
   onShowHistory,
   onUseAnotherFile,
+  filePath,
 }: ReviewScreenProps) {
   const { flush } = saver;
   // Read after `flush`, so changes made just before the screen opened are
@@ -54,6 +57,7 @@ export function ReviewScreen({
       <div className={styles.screen}>
         <h1 className={styles.title}>Gennemgang</h1>
         <ReadProblem
+          path={filePath}
           message={CANNOT_READ}
           onRetry={page.reload}
           onUseAnotherFile={onUseAnotherFile}

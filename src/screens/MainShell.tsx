@@ -76,6 +76,7 @@ export function MainShell({
             place.showStudentDeleted();
           }}
           onUseAnotherFile={chooseAnotherFile}
+          filePath={database.path}
         />
       );
     }
@@ -89,6 +90,7 @@ export function MainShell({
             onLeave={setReviewMemory}
             onShowHistory={place.showHistory}
             onUseAnotherFile={chooseAnotherFile}
+            filePath={database.path}
           />
         );
       case 'overview':
@@ -101,6 +103,7 @@ export function MainShell({
               place.showScreen('students');
             }}
             onUseAnotherFile={chooseAnotherFile}
+            filePath={database.path}
           />
         );
       case 'actionPoints':
@@ -109,6 +112,7 @@ export function MainShell({
             flush={flush}
             onOpenStudent={place.showReviewAt}
             onUseAnotherFile={chooseAnotherFile}
+            filePath={database.path}
           />
         );
       case 'students':
@@ -119,6 +123,7 @@ export function MainShell({
             returnTo={place.returnTo}
             onShowHistory={place.showHistory}
             onUseAnotherFile={chooseAnotherFile}
+            filePath={database.path}
           />
         );
     }
@@ -137,7 +142,7 @@ export function MainShell({
           onThemeChange={onThemeChange}
           onUseAnotherFile={chooseAnotherFile}
         />
-        {retry && <SaveBanner onRetry={retry} />}
+        {retry && <SaveBanner path={database.path} onRetry={retry} />}
         {backup.problem && (
           <BackupBanner problem={backup.problem} onHide={backup.hide} />
         )}

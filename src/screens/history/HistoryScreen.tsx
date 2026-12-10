@@ -23,6 +23,8 @@ interface HistoryScreenProps {
   /** The student is deleted; the history can no longer be shown. */
   onDeleted: () => void;
   onUseAnotherFile: () => void;
+  /** The open file, which a problem reading it names. */
+  filePath: string;
 }
 
 /** A student's history, read-only (features/overview-and-history.md). It
@@ -36,6 +38,7 @@ export function HistoryScreen({
   onBack,
   onDeleted,
   onUseAnotherFile,
+  filePath,
 }: HistoryScreenProps) {
   const read = useCallback(
     () => flush().then(() => studentHistory(studentId)),
@@ -74,6 +77,7 @@ export function HistoryScreen({
         <div className={styles.failed}>
           <h1 className={styles.title}>Elevens historik</h1>
           <ReadProblem
+            path={filePath}
             message={CANNOT_READ}
             onRetry={loaded.reload}
             onUseAnotherFile={onUseAnotherFile}

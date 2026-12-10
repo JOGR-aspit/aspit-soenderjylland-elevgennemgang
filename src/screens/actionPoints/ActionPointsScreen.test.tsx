@@ -350,6 +350,7 @@ describe('the action point list', () => {
     await openList(user);
 
     expect(await screen.findByText(/kan ikke læse handlingerne/)).toBeVisible();
+    expect(screen.getByText('C:\\elevgennemgang.sqlite')).toBeVisible();
     expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Prøv igen' }));

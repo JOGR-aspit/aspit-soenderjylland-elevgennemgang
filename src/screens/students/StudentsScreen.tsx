@@ -18,6 +18,8 @@ interface StudentsScreenProps {
   returnTo: number | null;
   onShowHistory: (studentId: number) => void;
   onUseAnotherFile: () => void;
+  /** The open file, which a problem reading it names. */
+  filePath: string;
 }
 
 /** "Elever": keeping the list of students up to date (features/students.md). */
@@ -27,6 +29,7 @@ export function StudentsScreen({
   returnTo,
   onShowHistory,
   onUseAnotherFile,
+  filePath,
 }: StudentsScreenProps) {
   const students = useLoaded(listStudents);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -41,6 +44,7 @@ export function StudentsScreen({
       </h1>
       {students.state === 'failed' && (
         <ReadProblem
+          path={filePath}
           message={CANNOT_READ}
           onRetry={students.reload}
           onUseAnotherFile={onUseAnotherFile}

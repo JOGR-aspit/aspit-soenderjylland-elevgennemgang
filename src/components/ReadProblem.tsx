@@ -1,10 +1,13 @@
 import { Button } from './Button';
+import { FilePath } from './FilePath';
 import { Notice } from './Notice';
 import styles from './ReadProblem.module.css';
 
 interface ReadProblemProps {
   /** What could not be read, and that the file is unchanged. */
   message: string;
+  /** The file, for whoever helps find it. */
+  path: string;
   onRetry: () => void;
   onUseAnotherFile: () => void;
 }
@@ -14,6 +17,7 @@ interface ReadProblemProps {
  * shown as if it were complete. */
 export function ReadProblem({
   message,
+  path,
   onRetry,
   onUseAnotherFile,
 }: ReadProblemProps) {
@@ -21,6 +25,7 @@ export function ReadProblem({
     <div className={styles.problem}>
       <Notice tone="problem">
         <p>{message}</p>
+        <FilePath path={path} />
       </Notice>
       <div className={styles.actions}>
         <Button variant="primary" onClick={onRetry}>

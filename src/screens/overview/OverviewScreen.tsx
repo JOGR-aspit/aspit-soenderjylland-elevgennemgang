@@ -18,6 +18,8 @@ interface OverviewScreenProps {
   onShowHistory: (studentId: number) => void;
   onShowStudents: () => void;
   onUseAnotherFile: () => void;
+  /** The open file, which a problem reading it names. */
+  filePath: string;
 }
 
 /** "Overblik": every current student with their colours in the most recent
@@ -30,6 +32,7 @@ export function OverviewScreen({
   onShowHistory,
   onShowStudents,
   onUseAnotherFile,
+  filePath,
 }: OverviewScreenProps) {
   const read = useCallback(() => flush().then(overview), [flush]);
   const loaded = useLoaded(read);
@@ -39,6 +42,7 @@ export function OverviewScreen({
       <h1 className={styles.title}>Overblik</h1>
       {loaded.state === 'failed' && (
         <ReadProblem
+          path={filePath}
           message={CANNOT_READ}
           onRetry={loaded.reload}
           onUseAnotherFile={onUseAnotherFile}
