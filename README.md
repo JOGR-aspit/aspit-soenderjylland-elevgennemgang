@@ -2,19 +2,19 @@
 
 Elevgennemgang er et Windows-program til AspIT Sønderjyllands elevgennemgange. Én person skriver i programmet på projektoren, mens I taler om eleverne. Programmet gemmer hver gennemgang, så I kan se, hvordan hver elev har udviklet sig over tid.
 
-![Gennemgangen af en elev: elevens farver fra de seneste gennemgange, den forrige vurdering og den nye vurdering med farve, opsummering og handlinger.](docs/billeder/gennemgang.png)
+![Gennemgangen af en elev: elevens farver for trivsel og parathed fra de seneste gennemgange, den forrige vurdering og den nye vurdering med farve og opsummering for trivsel og parathed og handlinger.](docs/billeder/gennemgang.png)
 
 ## Det kan programmet
 
-- **Gennemgang:** Programmet viser eleverne én ad gangen med den forrige vurdering ved siden af. For hver elev vælger du en farve (grøn, gul eller rød), skriver en kort opsummering og tilføjer handlinger. Du kan gøre det hele fra tastaturet, og programmet gemmer selv.
-- **Overblik:** Alle nuværende elever, delt op efter semester, med deres farver fra de seneste seks gennemgange. En elev, hvis seneste farve er dårligere end farven før, er markeret med "Faldet".
-- **Historik:** Én elevs farver, opsummeringer og handlinger fra alle gennemgange. Du åbner den fra gennemgangen, overblikket, handlingerne eller elevlisten.
+- **Gennemgang:** Programmet viser eleverne én ad gangen med den forrige vurdering ved siden af. Hver elev får en farve (grøn, gul eller rød) og en kort opsummering for to ting: **trivsel**, altså hvordan eleven har det, og **parathed**, altså hvor klar eleven er til det næste skridt, for eksempel praktik eller job. Parathed kan I springe over for en elev. Til sidst tilføjer du handlinger. Du kan gøre det hele fra tastaturet, og programmet gemmer selv.
+- **Overblik:** Alle nuværende elever, delt op efter semester, med deres farver fra de seneste seks gennemgange. Øverst vælger du, om du vil se trivsel eller parathed. En elev, hvis seneste farve er dårligere end farven før, er markeret med "Faldet".
+- **Historik:** Én elevs farver, opsummeringer og handlinger fra alle gennemgange, både for trivsel og parathed. Du åbner den fra gennemgangen, overblikket, handlingerne eller elevlisten.
 - **Handlinger:** Alle handlinger fra den seneste gennemgang på én liste, elev for elev.
 - **Elever:** Du tilføjer elever med navn og startmåned (januar eller august), og programmet regner selv elevens semester ud. En elev, der er stoppet, flytter du til tidligere elever. Historikken bliver bevaret.
 
 ![Overblikket: eleverne delt op efter semester med farverne fra de seneste seks gennemgange. Elever, der er faldet, er markeret.](docs/billeder/overblik.png)
 
-![Historikken for en elev: hver gennemgang med farve, opsummering og handlinger, den nyeste først.](docs/billeder/historik.png)
+![Historikken for en elev: hver gennemgang med farve og opsummering for trivsel og parathed og handlinger, den nyeste først.](docs/billeder/historik.png)
 
 ## Installér programmet
 
@@ -42,14 +42,15 @@ Programmet åbner den fil, der sidst var åben. Skift tilbage til jeres egen fil
 
 ## Under mødet
 
-Brug venstre Alt-tast. AltGr virker ikke, fordi AltGr+2 skriver @.
+Brug venstre Alt-tast. AltGr virker ikke, fordi AltGr+2 skriver @ og AltGr+4 skriver $.
 
 | Tast | Det sker |
 | --- | --- |
-| Alt+1, Alt+2, Alt+3 | Vælger grøn, gul eller rød. Tryk igen for at fjerne farven. |
+| Alt+1, Alt+2, Alt+3 | Vælger grøn, gul eller rød for trivsel. Tryk igen for at fjerne farven. |
+| Alt+4, Alt+5, Alt+6 | Vælger grøn, gul eller rød for parathed. Tryk igen for at fjerne farven. |
 | Alt+↓ og Alt+↑ | Går til næste eller forrige elev. |
 | Alt+H | Åbner elevens historik. Esc lukker den igen. |
-| Tab og Shift+Tab | Går mellem farve, opsummering og handlinger. |
+| Tab og Shift+Tab | Går mellem trivsel, parathed og handlinger. |
 | Enter i en handling | Går til feltet til den næste handling. |
 | Backspace i en tom handling | Fjerner handlingen. |
 
