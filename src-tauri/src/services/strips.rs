@@ -27,14 +27,14 @@ pub type Strip = Vec<Option<Swatch>>;
 
 /// Every review, and every student's colour in the reviews they took part
 /// in.
-pub struct Colours {
+pub struct ColourHistory {
     /// Oldest first.
     pub reviews: Vec<ReviewRecord>,
     /// By review and student ID.
     taken_part: HashMap<(i64, i64), Option<Colour>>,
 }
 
-impl Colours {
+impl ColourHistory {
     pub fn read(database: &Database) -> Result<Self, AppError> {
         let taken_part = database
             .participations()?

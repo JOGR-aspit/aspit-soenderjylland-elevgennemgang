@@ -9,7 +9,7 @@ use crate::domain::history::{self, ColourDrop};
 use crate::domain::semester::semester_on;
 use crate::domain::students;
 use crate::error::AppError;
-use crate::services::strips::{Colours, Strip};
+use crate::services::strips::{ColourHistory, Strip};
 use crate::state::AppState;
 
 /// A current student as the overview shows them.
@@ -41,7 +41,7 @@ pub struct Overview {
 
 pub fn overview(state: &AppState, today: NaiveDate) -> Result<Overview, AppError> {
     state.with_database(|database| {
-        let colours = Colours::read(database)?;
+        let colours = ColourHistory::read(database)?;
         let recent = history::most_recent(&colours.reviews);
         let (current, former): (Vec<_>, Vec<_>) = database
             .students()?
