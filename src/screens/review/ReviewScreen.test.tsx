@@ -67,6 +67,7 @@ function participant(
     semester,
     colours: colours(colour),
     lacksWellbeing: false,
+    rated: colour !== null,
   };
 }
 
@@ -134,6 +135,7 @@ function answerSaves(review: Review) {
             ...student,
             colours: coloursOf(entry),
             lacksWellbeing: entry.wellbeing.colour === null && hasContent,
+            rated: entry.wellbeing.colour !== null,
           }
         : student,
     );
@@ -369,7 +371,7 @@ describe('the review screen', () => {
         reviewOf([
           zenia,
           mads,
-          { ...bo, colours: colours('green') },
+          { ...bo, colours: colours('green'), rated: true },
           aase,
           later,
         ]),
@@ -441,8 +443,8 @@ describe('the review screen', () => {
     await showReview(
       pageWith(
         reviewOf([
-          { ...mads, colours: colours('green') },
-          { ...bo, colours: colours('red') },
+          { ...mads, colours: colours('green'), rated: true },
+          { ...bo, colours: colours('red'), rated: true },
         ]),
       ),
     );
@@ -963,7 +965,9 @@ describe('the colour history strips', () => {
       () =>
         new Promise((resolve) => {
           finishSave = () => {
-            resolve(reviewOf([{ ...mads, colours: colours('red') }]));
+            resolve(
+              reviewOf([{ ...mads, colours: colours('red'), rated: true }]),
+            );
           };
         }),
     );

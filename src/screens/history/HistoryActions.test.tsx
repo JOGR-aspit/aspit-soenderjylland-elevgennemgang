@@ -50,6 +50,7 @@ const review: ReviewPage = {
           semester: 3,
           colours: NO_COLOURS,
           lacksWellbeing: false,
+          rated: false,
         },
       ],
       progress: { coloured: 0, total: 1, complete: false },

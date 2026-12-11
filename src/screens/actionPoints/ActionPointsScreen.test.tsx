@@ -37,7 +37,14 @@ function participant(
   name: string,
   semester: number | null,
 ): ReviewStudent {
-  return { id, name, semester, colours: NO_COLOURS, lacksWellbeing: false };
+  return {
+    id,
+    name,
+    semester,
+    colours: NO_COLOURS,
+    lacksWellbeing: false,
+    rated: false,
+  };
 }
 
 /** In the order they were added, as the core sends them. */
@@ -56,6 +63,7 @@ function review(): Review {
   const students = participants.map((student) => ({
     ...student,
     colours: coloursOf(entries.get(student.id) ?? null),
+    rated: entries.get(student.id)?.wellbeing.colour != null,
   }));
   const coloured = students.filter(
     ({ colours }) => colours.wellbeing !== null,
