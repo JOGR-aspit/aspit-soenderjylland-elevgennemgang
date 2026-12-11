@@ -1,5 +1,5 @@
 import type { Entry } from '../api';
-import { ratingText } from '../text/colours';
+import { ratingText, swatchLabel } from '../text/colours';
 import { longDate } from '../text/dates';
 import { SCALES } from './scales';
 import styles from './PastEntry.module.css';
@@ -19,14 +19,19 @@ export function EntryDate({ heldOn, as: Tag = 'p' }: EntryDateProps) {
 
 interface EntryTextProps {
   entry: Entry;
+  /** The date of the review the entry is from, which each swatch's name
+   * gives. */
+  heldOn: string;
   /** One level below the heading the entry sits under. */
   headingLevel: 3 | 4;
 }
 
 /** An entry's ratings, Trivsel then Parathed, each with its swatch, its
  * colour's name and its text with its line breaks, then the action points
- * or "Ingen handlinger". Read-only (features/trivsel-and-parathed.md). */
-export function EntryText({ entry, headingLevel }: EntryTextProps) {
+ * or "Ingen handlinger". Read-only (features/trivsel-and-parathed.md). The
+ * swatch is named like every swatch, with the scale and the date, so the
+ * words beside it are not read a second time. */
+export function EntryText({ entry, heldOn, headingLevel }: EntryTextProps) {
   const Heading = headingLevel === 3 ? 'h3' : 'h4';
   return (
     <>
@@ -35,8 +40,11 @@ export function EntryText({ entry, headingLevel }: EntryTextProps) {
         return (
           <div key={scale} className={styles.rating}>
             <p className={styles.colour}>
-              <StatusSwatch colour={colour} />
-              <span>{ratingText(scale, colour)}</span>
+              <StatusSwatch
+                colour={colour}
+                label={swatchLabel(scale, colour, heldOn)}
+              />
+              <span aria-hidden="true">{ratingText(scale, colour)}</span>
             </p>
             {text && <p className={styles.text}>{text}</p>}
           </div>

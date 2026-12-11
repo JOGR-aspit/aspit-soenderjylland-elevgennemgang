@@ -20,7 +20,11 @@ export function PreviousEntryPanel({
       {previous ? (
         <>
           <EntryDate heldOn={previous.heldOn} />
-          <EntryText entry={previous} headingLevel={4} />
+          <EntryText
+            entry={previous}
+            heldOn={previous.heldOn}
+            headingLevel={4}
+          />
         </>
       ) : (
         <p className={styles.none}>Ingen tidligere gennemgang</p>
