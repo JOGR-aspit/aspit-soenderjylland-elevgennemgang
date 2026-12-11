@@ -425,6 +425,14 @@ describe('the review screen', () => {
     const previous = screen.getByRole('region', { name: 'Forrige vurdering' });
     expect(within(previous).getByText('12. august 2026')).toBeVisible();
     expect(within(previous).getByText('Trivsel: Gul')).toBeVisible();
+    expect(
+      within(previous)
+        .getAllByRole('img')
+        .map((swatch) => swatch.getAttribute('title')),
+    ).toEqual([
+      'Trivsel: Gul, 12. august 2026',
+      'Parathed: Grøn, 12. august 2026',
+    ]);
     expect(within(previous).getByText('Sover dårligt.')).toBeVisible();
     expect(within(previous).getByText('Parathed: Grøn')).toBeVisible();
     expect(within(previous).getByText('Klar til praktik.')).toBeVisible();

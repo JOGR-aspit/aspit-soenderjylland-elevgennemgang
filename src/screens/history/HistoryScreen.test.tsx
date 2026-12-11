@@ -221,6 +221,11 @@ describe("a student's history", () => {
     expect(entries[0]).toHaveTextContent('Ikke klar.');
     expect(entries[2]).toHaveTextContent('Trivsel: Grøn');
     expect(entries[2]).toHaveTextContent('Parathed: Ingen farve');
+    expect(
+      within(entries[0] as HTMLElement).getByRole('img', {
+        name: 'Parathed: Rød, 9. december 2026',
+      }),
+    ).toBeVisible();
     expect(entries[0]).toHaveTextContent('Ingen handlinger');
     expect(entries[1]).toHaveTextContent('Ingen vurdering i denne gennemgang');
     expect(
