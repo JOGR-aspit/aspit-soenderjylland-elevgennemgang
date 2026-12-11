@@ -24,8 +24,8 @@ export interface ReviewMemory extends ReviewPlace {
 /** The student the review screen opens at: the one chosen on another
  * screen (features/action-points.md); else the one who was open
  * (features/review.md), or the one now at their place in the list if they
- * are gone; otherwise the first student without a Trivsel colour, or the
- * first. Parathed may be left out, so it does not count. */
+ * are gone; otherwise the first student the core does not count as rated
+ * yet, or the first. */
 export function studentToOpen(
   students: readonly ReviewStudent[],
   reviewId: number,
@@ -40,9 +40,7 @@ export function studentToOpen(
     const wasOpen = students.find(({ id }) => id === place.studentId);
     return wasOpen ?? students[Math.min(place.index, students.length - 1)];
   }
-  return (
-    students.find(({ colours }) => colours.wellbeing === null) ?? students[0]
-  );
+  return students.find(({ rated }) => !rated) ?? students[0];
 }
 
 /** The memory without what was typed about a deleted student, so the

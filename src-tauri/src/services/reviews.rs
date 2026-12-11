@@ -30,6 +30,9 @@ pub struct ReviewStudent {
     pub colours: Colours,
     /// The entry has content but no Trivsel colour ("Mangler trivsel").
     pub lacks_wellbeing: bool,
+    /// The student counts as done in the review; the screen opens at the
+    /// first student who does not.
+    pub rated: bool,
 }
 
 /// The latest review: what its student list and header show.
@@ -316,12 +319,14 @@ fn review_in(
         .into_iter()
         .map(|student| {
             let entry = entries.get(&student.id);
+            let colours = entry.map(Entry::colours).unwrap_or_default();
             ReviewStudent {
                 semester: semester_on(student.start, review.held_on),
                 id: student.id,
                 name: student.name,
-                colours: entry.map(Entry::colours).unwrap_or_default(),
+                colours,
                 lacks_wellbeing: entry.is_some_and(Entry::lacks_wellbeing),
+                rated: reviews::is_rated(colours),
             }
         })
         .collect();
@@ -594,6 +599,7 @@ mod tests {
         for student in &review.students {
             assert_eq!(student.colours.wellbeing, None);
             assert!(student.lacks_wellbeing);
+            assert!(!student.rated);
         }
         assert_eq!(review.progress.coloured, 0);
         assert!(app.entries()[&1].entry.is_some());
@@ -880,6 +886,7 @@ mod tests {
                                 "semester": 3,
                                 "colours": { "wellbeing": null, "readiness": null },
                                 "lacksWellbeing": false,
+                                "rated": false,
                             }],
                             "progress": { "coloured": 0, "total": 1, "complete": false },
                         },

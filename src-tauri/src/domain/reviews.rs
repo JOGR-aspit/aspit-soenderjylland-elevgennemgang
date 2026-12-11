@@ -78,16 +78,20 @@ pub struct Progress {
     pub complete: bool,
 }
 
+/// Whether a student with `colours` counts as done in a review: they have a
+/// Trivsel colour. Parathed may be left out for any student, so it does not
+/// count.
+pub const fn is_rated(colours: Colours) -> bool {
+    colours.wellbeing.is_some()
+}
+
 /// The progress of a review whose students have `colours`. A review without
 /// students is not complete, because nobody has been given a colour.
 pub fn progress(colours: impl IntoIterator<Item = Colours>) -> Progress {
     let (coloured, total) = colours
         .into_iter()
         .fold((0, 0), |(coloured, total), colours| {
-            (
-                coloured + usize::from(colours.wellbeing.is_some()),
-                total + 1,
-            )
+            (coloured + usize::from(is_rated(colours)), total + 1)
         });
     Progress {
         coloured,
@@ -425,6 +429,13 @@ mod tests {
             }
         );
         assert!(progress([coloured(green, None), coloured(Some(Colour::Yellow), None)]).complete);
+    }
+
+    #[test]
+    fn a_student_is_rated_once_they_have_a_trivsel_colour() {
+        assert!(is_rated(coloured(Some(Colour::Red), None)));
+        assert!(!is_rated(coloured(None, Some(Colour::Green))));
+        assert!(!is_rated(coloured(None, None)));
     }
 
     #[test]

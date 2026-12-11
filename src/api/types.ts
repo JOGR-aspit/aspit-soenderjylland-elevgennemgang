@@ -163,6 +163,9 @@ export interface ReviewStudent {
   colours: Colours;
   /** The entry has content but no Trivsel colour ("Mangler trivsel"). */
   lacksWellbeing: boolean;
+  /** The student counts as done in the review, decided by the core; the
+   * screen opens at the first student who does not. */
+  rated: boolean;
 }
 
 export interface Progress {

@@ -89,6 +89,7 @@ const reviewWithMads: ReviewPage = {
           semester: 3,
           colours: NO_COLOURS,
           lacksWellbeing: false,
+          rated: false,
         },
         {
           id: 3,
@@ -96,6 +97,7 @@ const reviewWithMads: ReviewPage = {
           semester: 3,
           colours: NO_COLOURS,
           lacksWellbeing: false,
+          rated: false,
         },
       ],
       progress: { coloured: 0, total: 2, complete: false },

@@ -17,6 +17,8 @@ function student(
     semester: 1,
     colours: colours(colour, readiness),
     lacksWellbeing: false,
+    // As the core decides it: a Trivsel colour.
+    rated: colour !== null,
   };
 }
 
@@ -32,7 +34,7 @@ describe('the student the review screen opens at', () => {
     expect(studentToOpen(students, 7, null)?.id).toBe(2);
   });
 
-  it('counts only Trivsel, because Parathed may be left out', () => {
+  it('goes by what the core counts as rated, not by Parathed', () => {
     const onlyReadiness = [
       student(1, 'green'),
       student(2, null, 'green'),
