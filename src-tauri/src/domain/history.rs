@@ -1,9 +1,10 @@
 //! A student's colour history (features/overview-and-history.md): which
-//! reviews a colour history strip shows, and when a student has dropped.
+//! reviews a colour history strip shows, and when a student has dropped on
+//! a scale (features/trivsel-and-parathed.md).
 
 use serde::Serialize;
 
-use crate::domain::reviews::Colour;
+use crate::domain::reviews::{ByScale, Colour, Colours};
 
 /// The overview and the review screen show each student's colours in this
 /// many of the most recent reviews (FR-021).
@@ -44,6 +45,13 @@ pub fn colour_drop(colours: impl IntoIterator<Item = Option<Colour>>) -> Option<
         .fold((None, None), |(_, latest), colour| (latest, Some(colour)));
     let (from, to) = (before?, latest?);
     (rank(to) < rank(from)).then_some(ColourDrop { from, to })
+}
+
+/// Whether a student whose colours, oldest first, are `colours` has dropped
+/// on each scale, each scale on its own: a drop on one never shows on the
+/// other.
+pub fn colour_drops(colours: &[Colours]) -> ByScale<Option<ColourDrop>> {
+    ByScale::each(|scale| colour_drop(colours.iter().map(|each| *each.get(scale))))
 }
 
 /// Green is better than yellow, and yellow is better than red.
@@ -123,6 +131,29 @@ mod tests {
         });
         assert_eq!(drop_of(&[Some(Green), Some(Red), None]), dropped);
         assert_eq!(drop_of(&[Some(Green), None, None, Some(Red)]), dropped);
+    }
+
+    #[test]
+    fn each_scale_drops_on_its_own() {
+        let colours = |wellbeing, readiness| ByScale {
+            wellbeing,
+            readiness,
+        };
+        let drops = colour_drops(&[
+            colours(Some(Green), Some(Yellow)),
+            colours(Some(Green), None),
+            colours(None, Some(Red)),
+        ]);
+
+        assert_eq!(drops.wellbeing, None);
+        assert_eq!(
+            drops.readiness,
+            Some(ColourDrop {
+                from: Yellow,
+                to: Red,
+            })
+        );
+        assert_eq!(colour_drops(&[]), ByScale::default());
     }
 
     #[test]

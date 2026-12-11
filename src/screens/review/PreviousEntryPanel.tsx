@@ -1,7 +1,7 @@
 import { useId } from 'react';
 
 import type { PreviousEntry } from '../../api';
-import { ColourOnDate, EntryText } from '../../components/PastEntry';
+import { EntryDate, EntryText } from '../../components/PastEntry';
 import styles from './PreviousEntryPanel.module.css';
 
 /** The student's most recent entry from an earlier review, read-only
@@ -19,7 +19,7 @@ export function PreviousEntryPanel({
       </h3>
       {previous ? (
         <>
-          <ColourOnDate colour={previous.colour} heldOn={previous.heldOn} />
+          <EntryDate heldOn={previous.heldOn} />
           <EntryText entry={previous} headingLevel={4} />
         </>
       ) : (

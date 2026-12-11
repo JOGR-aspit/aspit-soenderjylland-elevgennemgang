@@ -112,7 +112,8 @@ fn saved_number(state: &AppState) -> u32 {
     let page = reviews::page(state, TODAY).unwrap();
     let entry = page.latest.unwrap().entries[0].entry.clone().unwrap();
     entry
-        .summary
+        .wellbeing
+        .text
         .strip_prefix("Gemt ")
         .unwrap()
         .parse()

@@ -5,7 +5,7 @@
 use chrono::NaiveDate;
 use serde::Serialize;
 
-use crate::domain::reviews::Colour;
+use crate::domain::reviews::{Colours, Entry};
 use crate::domain::semester::semester_on;
 use crate::error::AppError;
 use crate::state::AppState;
@@ -20,7 +20,7 @@ pub struct StudentActionPoints {
     /// review's student list; `None` if the student's start term was
     /// changed to after it.
     pub semester: Option<u32>,
-    pub colour: Option<Colour>,
+    pub colours: Colours,
     /// In the order they were typed.
     pub action_points: Vec<String>,
 }
@@ -54,7 +54,7 @@ pub fn action_point_list(state: &AppState) -> Result<Option<ActionPointList>, Ap
                     semester: semester_on(student.start, latest.held_on),
                     id: student.id,
                     name: student.name,
-                    colour: entry.colour,
+                    colours: Entry::colours(&entry),
                     action_points: entry.action_points,
                 })
             })
@@ -71,9 +71,10 @@ pub fn action_point_list(state: &AppState) -> Result<Option<ActionPointList>, Ap
 mod tests {
     use super::*;
     use crate::domain::reviews::Colour::{Green, Red};
+    use crate::domain::reviews::{ByScale, Colour};
     use crate::domain::semester::test_terms::august;
     use crate::services::students;
-    use crate::services::test_support::{App, NOW, TODAY, app_with_new_file, date, entry};
+    use crate::services::test_support::{App, NOW, TODAY, app_with_new_file, date, entry, rating};
 
     impl App {
         fn action_points(&self) -> Option<ActionPointList> {
@@ -81,13 +82,20 @@ mod tests {
         }
     }
 
-    fn listed(student: StudentActionPoints) -> (String, Option<u32>, Option<Colour>, Vec<String>) {
+    fn listed(student: StudentActionPoints) -> (String, Option<u32>, Colours, Vec<String>) {
         (
             student.name,
             student.semester,
-            student.colour,
+            student.colours,
             student.action_points,
         )
+    }
+
+    fn colours(wellbeing: Option<Colour>, readiness: Option<Colour>) -> Colours {
+        ByScale {
+            wellbeing,
+            readiness,
+        }
     }
 
     fn points(texts: &[&str]) -> Vec<String> {
@@ -106,7 +114,10 @@ mod tests {
         app.save(
             2,
             1,
-            entry(Some(Green), "Trives.", &["Ring til mor", "Tal med Søren"]),
+            Entry {
+                readiness: rating(Some(Red), ""),
+                ..entry(Some(Green), "Trives.", &["Ring til mor", "Tal med Søren"])
+            },
         );
         app.save(2, 2, entry(None, "", &["Følg op"]));
         app.save(2, 3, entry(Some(Red), "Sover dårligt.", &[]));
@@ -121,10 +132,15 @@ mod tests {
                 (
                     "Mads Hansen".into(),
                     Some(3),
-                    Some(Green),
+                    colours(Some(Green), Some(Red)),
                     points(&["Ring til mor", "Tal med Søren"]),
                 ),
-                ("Åse Bøgh".into(), Some(1), None, points(&["Følg op"])),
+                (
+                    "Åse Bøgh".into(),
+                    Some(1),
+                    colours(None, None),
+                    points(&["Følg op"]),
+                ),
             ],
             "Peter has no action points, and the earlier review is not shown"
         );
@@ -201,7 +217,7 @@ mod tests {
                         "id": 1,
                         "name": "Mads Hansen",
                         "semester": 3,
-                        "colour": "green",
+                        "colours": { "wellbeing": "green", "readiness": null },
                         "actionPoints": ["Ring til mor"],
                     },
                 ],

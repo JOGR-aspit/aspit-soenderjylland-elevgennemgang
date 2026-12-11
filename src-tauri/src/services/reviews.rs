@@ -8,7 +8,7 @@ use serde::Serialize;
 
 use crate::domain::history;
 use crate::domain::reviews::{
-    self, Colour, DateProblem, Entry, MAX_ACTION_POINT_CHARS, MAX_SUMMARY_CHARS, Progress,
+    self, Colours, DateProblem, Entry, MAX_ACTION_POINT_CHARS, MAX_TEXT_CHARS, Progress,
 };
 use crate::domain::semester::semester_on;
 use crate::error::AppError;
@@ -27,9 +27,9 @@ pub struct ReviewStudent {
     /// The semester on the review date, or `None` if the student's start
     /// term was changed to after it.
     pub semester: Option<u32>,
-    pub colour: Option<Colour>,
-    /// The entry has text but no colour ("Mangler farve").
-    pub lacks_colour: bool,
+    pub colours: Colours,
+    /// The entry has content but no Trivsel colour ("Mangler trivsel").
+    pub lacks_wellbeing: bool,
 }
 
 /// The latest review: what its student list and header show.
@@ -64,7 +64,7 @@ pub struct StudentEntries {
     pub entry: Option<Entry>,
     pub previous: Option<PreviousEntry>,
     /// The student's colours in the most recent reviews before this one;
-    /// the interface adds this review's colour as it is typed.
+    /// the interface adds this review's colours as they are chosen.
     pub strip: Strip,
 }
 
@@ -80,7 +80,8 @@ pub struct LatestReview {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EntryLimits {
-    pub summary_max_chars: usize,
+    /// For the text of each rating.
+    pub text_max_chars: usize,
     pub action_point_max_chars: usize,
 }
 
@@ -265,7 +266,7 @@ fn page_in(database: &Database, today: NaiveDate) -> Result<ReviewPage, AppError
         earliest_start_date,
         can_start,
         limits: EntryLimits {
-            summary_max_chars: MAX_SUMMARY_CHARS,
+            text_max_chars: MAX_TEXT_CHARS,
             action_point_max_chars: MAX_ACTION_POINT_CHARS,
         },
     })
@@ -319,12 +320,12 @@ fn review_in(
                 semester: semester_on(student.start, review.held_on),
                 id: student.id,
                 name: student.name,
-                colour: entry.and_then(|entry| entry.colour),
-                lacks_colour: entry.is_some_and(Entry::lacks_colour),
+                colours: entry.map(Entry::colours).unwrap_or_default(),
+                lacks_wellbeing: entry.is_some_and(Entry::lacks_wellbeing),
             }
         })
         .collect();
-    let progress = reviews::progress(students.iter().map(|student| student.colour));
+    let progress = reviews::progress(students.iter().map(|student| student.colours));
     Ok(Review {
         id: review.id,
         held_on: review.held_on,
@@ -337,12 +338,13 @@ fn review_in(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::reviews::{ByScale, Colour};
     use crate::domain::semester::test_terms::{august, january};
     use crate::services::database_file;
     use crate::services::strips::Swatch;
     use crate::services::students::{self, StudentInput};
     use crate::services::test_support::{
-        self, App, FailingWrites, NOW, TODAY, app_with_new_file, date, entry,
+        self, App, FailingWrites, NOW, TODAY, app_with_new_file, coloured, date, entry, rating,
     };
     use crate::test_log;
 
@@ -384,7 +386,7 @@ mod tests {
                 earliest_start_date: None,
                 can_start: false,
                 limits: EntryLimits {
-                    summary_max_chars: 2000,
+                    text_max_chars: 2000,
                     action_point_max_chars: 300,
                 },
             }
@@ -525,24 +527,30 @@ mod tests {
     }
 
     #[test]
-    fn records_a_colour_a_summary_and_action_points() {
+    fn records_both_ratings_and_action_points() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
         app.add_student("Peter Jensen", august(2025));
         app.start(TODAY);
-
-        let review = app.save(
-            1,
-            2,
-            entry(
+        let typed = |points: &[&str]| Entry {
+            readiness: rating(Some(Colour::Green), "Klar til praktik."),
+            ..entry(
                 Some(Colour::Yellow),
                 "Sover dårligt.\nTrives i klassen.",
-                &[" Ring til mor ", "", "Tal med Søren"],
-            ),
-        );
+                points,
+            )
+        };
 
-        assert_eq!(review.students[1].colour, Some(Colour::Yellow));
-        assert!(!review.students[1].lacks_colour);
+        let review = app.save(1, 2, typed(&[" Ring til mor ", "", "Tal med Søren"]));
+
+        assert_eq!(
+            review.students[1].colours,
+            ByScale {
+                wellbeing: Some(Colour::Yellow),
+                readiness: Some(Colour::Green),
+            }
+        );
+        assert!(!review.students[1].lacks_wellbeing);
         assert_eq!(
             review.progress,
             Progress {
@@ -553,44 +561,47 @@ mod tests {
         );
         assert_eq!(
             app.entries()[&2].entry,
-            Some(entry(
-                Some(Colour::Yellow),
-                "Sover dårligt.\nTrives i klassen.",
-                &["Ring til mor", "Tal med Søren"],
-            ))
+            Some(typed(&["Ring til mor", "Tal med Søren"]))
         );
         assert_eq!(app.latest().review, review);
     }
 
     #[test]
-    fn the_review_is_complete_when_every_student_has_a_colour() {
+    fn the_review_is_complete_when_every_student_has_a_trivsel_colour() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
         app.add_student("Peter Jensen", august(2025));
         app.start(TODAY);
 
         app.save(1, 1, entry(Some(Colour::Green), "", &[]));
-        let review = app.save(1, 2, entry(Some(Colour::Red), "", &[]));
+        let review = app.save(1, 2, coloured(None, Some(Colour::Green)));
+        assert!(!review.progress.complete, "Parathed does not count");
 
-        assert!(review.progress.complete);
+        let review = app.save(1, 2, entry(Some(Colour::Red), "", &[]));
+        assert!(review.progress.complete, "Parathed may be left out");
     }
 
     #[test]
-    fn an_entry_with_text_and_no_colour_is_kept_and_lacks_a_colour() {
+    fn an_entry_without_a_trivsel_colour_is_kept_and_lacks_trivsel() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
+        app.add_student("Peter Jensen", august(2025));
         app.start(TODAY);
 
-        let review = app.save(1, 1, entry(None, "Ikke drøftet færdig.", &[]));
+        app.save(1, 1, entry(None, "Ikke drøftet færdig.", &[]));
+        let review = app.save(1, 2, coloured(None, Some(Colour::Red)));
 
-        assert_eq!(review.students[0].colour, None);
-        assert!(review.students[0].lacks_colour);
+        for student in &review.students {
+            assert_eq!(student.colours.wellbeing, None);
+            assert!(student.lacks_wellbeing);
+        }
         assert_eq!(review.progress.coloured, 0);
         assert!(app.entries()[&1].entry.is_some());
+        assert!(app.entries()[&2].entry.is_some());
     }
 
     #[test]
-    fn a_student_left_without_colour_summary_or_action_points_has_no_entry() {
+    fn a_student_left_without_colours_texts_or_action_points_has_no_entry() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
         app.start(TODAY);
@@ -602,8 +613,8 @@ mod tests {
 
         let review = app.save(1, 1, entry(None, "  ", &[""]));
 
-        assert_eq!(review.students[0].colour, None);
-        assert!(!review.students[0].lacks_colour);
+        assert_eq!(review.students[0].colours, ByScale::default());
+        assert!(!review.students[0].lacks_wellbeing);
         assert_eq!(app.entries()[&1].entry, None);
     }
 
@@ -664,7 +675,10 @@ mod tests {
             .map(|&held_on| {
                 Some(Swatch {
                     held_on,
-                    colour: Some(Colour::Green),
+                    colours: ByScale {
+                        wellbeing: Some(Colour::Green),
+                        readiness: None,
+                    },
                 })
             })
             .collect();
@@ -684,7 +698,7 @@ mod tests {
 
         let previous = app.entries()[&1].previous.clone().unwrap();
 
-        assert_eq!(previous.entry.summary, "Anden.");
+        assert_eq!(previous.entry.wellbeing.text, "Anden.");
     }
 
     #[test]
@@ -717,7 +731,7 @@ mod tests {
         };
         assert_eq!(review.held_on, date(2026, 7, 31));
         assert_eq!(review.students[0].semester, Some(2), "follows the new date");
-        assert_eq!(review.students[0].colour, Some(Colour::Green));
+        assert_eq!(review.students[0].colours.wellbeing, Some(Colour::Green));
         assert_eq!(app.latest().review, review);
     }
 
@@ -761,8 +775,18 @@ mod tests {
         app.add_student("Mads Hansen", august(2025));
         app.start(TODAY);
 
+        let long = "x".repeat(2001);
+        let long_readiness = Entry {
+            readiness: rating(None, &long),
+            ..Entry::default()
+        };
+
         assert_eq!(
-            save_entry(&app.state, 1, 1, entry(None, &"x".repeat(2001), &[]), NOW),
+            save_entry(&app.state, 1, 1, entry(None, &long, &[]), NOW),
+            Err(AppError::InvalidEntry)
+        );
+        assert_eq!(
+            save_entry(&app.state, 1, 1, long_readiness, NOW),
             Err(AppError::InvalidEntry)
         );
         assert_eq!(app.entries()[&1].entry, None);
@@ -833,7 +857,11 @@ mod tests {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
         app.start(date(2026, 8, 12));
-        app.save(1, 1, entry(Some(Colour::Red), "August.", &["Følg op"]));
+        let typed = Entry {
+            readiness: rating(Some(Colour::Green), "Klar."),
+            ..entry(Some(Colour::Red), "August.", &["Følg op"])
+        };
+        app.save(1, 1, typed);
 
         assert_eq!(
             json(start(&app.state, TODAY, NOW).unwrap()),
@@ -850,8 +878,8 @@ mod tests {
                                 "id": 1,
                                 "name": "Mads Hansen",
                                 "semester": 3,
-                                "colour": null,
-                                "lacksColour": false,
+                                "colours": { "wellbeing": null, "readiness": null },
+                                "lacksWellbeing": false,
                             }],
                             "progress": { "coloured": 0, "total": 1, "complete": false },
                         },
@@ -860,16 +888,19 @@ mod tests {
                             "entry": null,
                             "previous": {
                                 "heldOn": "2026-08-12",
-                                "colour": "red",
-                                "summary": "August.",
+                                "wellbeing": { "colour": "red", "text": "August." },
+                                "readiness": { "colour": "green", "text": "Klar." },
                                 "actionPoints": ["Følg op"],
                             },
-                            "strip": [{ "heldOn": "2026-08-12", "colour": "red" }],
+                            "strip": [{
+                                "heldOn": "2026-08-12",
+                                "colours": { "wellbeing": "red", "readiness": "green" },
+                            }],
                         }],
                     },
                     "earliestStartDate": "2026-12-09",
                     "canStart": true,
-                    "limits": { "summaryMaxChars": 2000, "actionPointMaxChars": 300 },
+                    "limits": { "textMaxChars": 2000, "actionPointMaxChars": 300 },
                 },
             })
         );
@@ -895,8 +926,8 @@ mod tests {
         );
 
         let typed: Entry = serde_json::from_value(serde_json::json!({
-            "colour": "yellow",
-            "summary": "Trives.",
+            "wellbeing": { "colour": "yellow", "text": "Trives." },
+            "readiness": { "colour": null, "text": "" },
             "actionPoints": ["Følg op", ""],
         }))
         .unwrap();
@@ -904,23 +935,20 @@ mod tests {
             typed,
             entry(Some(Colour::Yellow), "Trives.", &["Følg op", ""])
         );
-        let typed: Entry = serde_json::from_value(serde_json::json!({
-            "colour": null,
-            "summary": "",
-            "actionPoints": [],
-        }))
-        .unwrap();
-        assert_eq!(typed.colour, None);
     }
 
     #[test]
-    fn no_summary_or_action_point_reaches_the_log() {
+    fn no_text_or_action_point_reaches_the_log() {
         test_log::capture();
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
         let summary = "Zebulon sover på Ærøskøbing";
+        let readiness = "Xenia søger læreplads i Yderby";
         let action_point = "Qvortrup ringer til Ølgod";
-        let typed = || entry(Some(Colour::Red), summary, &[action_point]);
+        let typed = || Entry {
+            readiness: rating(Some(Colour::Green), readiness),
+            ..entry(Some(Colour::Red), summary, &[action_point])
+        };
 
         app.start(date(2026, 8, 12));
         app.save(1, 1, typed());
@@ -941,6 +969,17 @@ mod tests {
             save_entry(&app.state, 2, 1, typed(), NOW).unwrap_err();
             save_entry(&app.state, 2, 1, entry(None, "", &[]), NOW).unwrap_err();
         }
+        save_entry(
+            &app.state,
+            2,
+            1,
+            Entry {
+                readiness: rating(None, &readiness.repeat(100)),
+                ..Entry::default()
+            },
+            NOW,
+        )
+        .unwrap_err();
 
         let lines = test_log::lines_from_this_test();
         assert!(
@@ -948,7 +987,14 @@ mod tests {
             "the refused and failed saves were logged"
         );
         for line in lines {
-            for word in ["Zebulon", "Ærøskøbing", "Qvortrup", "Ølgod"] {
+            for word in [
+                "Zebulon",
+                "Ærøskøbing",
+                "Xenia",
+                "Yderby",
+                "Qvortrup",
+                "Ølgod",
+            ] {
                 assert!(
                     !line.contains(word),
                     "text from an entry reached the log: {line}"

@@ -1,13 +1,29 @@
+/* The scale's name to the left of its colours, in a column as wide as the
+   names before the strips, so the two pickers line up. */
 .picker {
+  display: grid;
+  grid-template-columns: var(--scale-name-width) 1fr;
+  align-items: center;
+  gap: var(--stack-md);
   margin: 0;
   padding: 0;
   border: 0;
 }
 
+/* Too narrow for the name beside the three colours, as at the 1280 px
+   minimum: the name goes above them, so the colours stay side by side. */
+@container new-entry (width < 30rem) {
+  .picker {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--stack-sm);
+  }
+}
+
+/* Floated, a legend is laid out as a grid item like the options. */
 .legend {
+  float: left;
   padding: 0;
-  margin-bottom: var(--stack-sm);
-  font: var(--label-md);
+  font: var(--label-lg);
   color: var(--on-surface);
 }
 
@@ -25,7 +41,7 @@
   justify-items: start;
   align-items: baseline;
   gap: var(--stack-sm) var(--stack-sm);
-  padding: var(--stack-sm);
+  padding: var(--stack-xs) var(--stack-sm);
   border-radius: var(--rounded-sm);
   cursor: pointer;
   transition: background-color var(--transition);

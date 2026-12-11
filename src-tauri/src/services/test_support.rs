@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use chrono::{NaiveDate, NaiveDateTime, NaiveTime};
 
-use crate::domain::reviews::{Colour, Entry};
+use crate::domain::reviews::{Colour, Entry, Rating};
 use crate::domain::semester::StartTerm;
 use crate::services::database_file;
 use crate::services::reviews::{self, Review, ReviewPage, StartOutcome};
@@ -92,11 +92,28 @@ pub fn date(year: i32, month: u32, day: u32) -> NaiveDate {
     NaiveDate::from_ymd_opt(year, month, day).unwrap()
 }
 
-pub fn entry(colour: Option<Colour>, summary: &str, action_points: &[&str]) -> Entry {
+/// An entry with a Trivsel colour and text and no Parathed.
+pub fn entry(colour: Option<Colour>, text: &str, action_points: &[&str]) -> Entry {
     Entry {
-        colour,
-        summary: summary.into(),
+        wellbeing: rating(colour, text),
+        readiness: Rating::default(),
         action_points: action_points.iter().map(|&point| point.into()).collect(),
+    }
+}
+
+/// An entry with a colour on each scale and nothing else.
+pub fn coloured(wellbeing: Option<Colour>, readiness: Option<Colour>) -> Entry {
+    Entry {
+        wellbeing: rating(wellbeing, ""),
+        readiness: rating(readiness, ""),
+        action_points: Vec::new(),
+    }
+}
+
+pub fn rating(colour: Option<Colour>, text: &str) -> Rating {
+    Rating {
+        colour,
+        text: text.into(),
     }
 }
 

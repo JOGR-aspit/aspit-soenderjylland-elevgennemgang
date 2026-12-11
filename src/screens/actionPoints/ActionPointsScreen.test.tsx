@@ -10,6 +10,8 @@ import type {
   ReviewPage,
   ReviewStudent,
 } from '../../api';
+import { coloursOf } from '../../components/scales';
+import { entry, NO_COLOURS, rating } from '../../test/fixtures';
 import { MainShell } from '../MainShell';
 
 vi.mock('../../api', async (importOriginal) => {
@@ -35,7 +37,7 @@ function participant(
   name: string,
   semester: number | null,
 ): ReviewStudent {
-  return { id, name, semester, colour: null, lacksColour: false };
+  return { id, name, semester, colours: NO_COLOURS, lacksWellbeing: false };
 }
 
 /** In the order they were added, as the core sends them. */
@@ -53,9 +55,11 @@ let entries: Map<number, Entry>;
 function review(): Review {
   const students = participants.map((student) => ({
     ...student,
-    colour: entries.get(student.id)?.colour ?? null,
+    colours: coloursOf(entries.get(student.id) ?? null),
   }));
-  const coloured = students.filter(({ colour }) => colour !== null).length;
+  const coloured = students.filter(
+    ({ colours }) => colours.wellbeing !== null,
+  ).length;
   return {
     id: REVIEW_ID,
     heldOn: TODAY,
@@ -70,7 +74,7 @@ function page(): ReviewPage {
     today: TODAY,
     canStart: true,
     earliestStartDate: TODAY,
-    limits: { summaryMaxChars: 2000, actionPointMaxChars: 300 },
+    limits: { textMaxChars: 2000, actionPointMaxChars: 300 },
     latest: {
       review: review(),
       entries: participants.map(({ id }) => ({
@@ -96,7 +100,7 @@ function list(): ActionPointList {
               id,
               name,
               semester,
-              colour: entry.colour,
+              colours: coloursOf(entry),
               actionPoints: entry.actionPoints,
             },
           ]
@@ -109,16 +113,17 @@ beforeEach(() => {
   entries = new Map<number, Entry>([
     [
       1,
-      {
-        colour: 'green',
-        summary: 'Trives.',
-        actionPoints: ['Ring til mor', 'Tal med Søren om praktik'],
-      },
+      entry(
+        'green',
+        'Trives.',
+        ['Ring til mor', 'Tal med Søren om praktik'],
+        rating('yellow'),
+      ),
     ],
-    [2, { colour: 'red', summary: '', actionPoints: ['Book et møde'] }],
-    [3, { colour: 'yellow', summary: 'Sover dårligt.', actionPoints: [] }],
-    [4, { colour: null, summary: '', actionPoints: ['Følg op'] }],
-    [5, { colour: 'yellow', summary: '', actionPoints: ['Byd velkommen'] }],
+    [2, entry('red', '', ['Book et møde'])],
+    [3, entry('yellow', 'Sover dårligt.')],
+    [4, entry(null, '', ['Følg op'])],
+    [5, entry('yellow', '', ['Byd velkommen'])],
   ]);
   vi.mocked(api.reviewPage).mockReset();
   vi.mocked(api.reviewPage).mockImplementation(() => Promise.resolve(page()));
@@ -217,13 +222,16 @@ describe('the action point list', () => {
     ]);
     expect(pointsOf('Ny Elev')).toEqual(['Byd velkommen']);
     expect(
-      within(headingOf('Mads Hansen')).getByRole('img', {
-        name: 'Grøn, 9. december 2026',
-      }),
-    ).toBeVisible();
+      within(headingOf('Mads Hansen'))
+        .getAllByRole('img')
+        .map((swatch) => swatch.getAttribute('aria-label')),
+    ).toEqual([
+      'Trivsel: Grøn, 9. december 2026',
+      'Parathed: Gul, 9. december 2026',
+    ]);
     expect(
       within(headingOf('Åse Bøgh')).getByRole('img', {
-        name: 'Ingen farve, 9. december 2026',
+        name: 'Trivsel: Ingen farve, 9. december 2026',
       }),
     ).toBeVisible();
     expect(screen.queryByText('1. semester')).not.toBeInTheDocument();
@@ -284,7 +292,7 @@ describe('the action point list', () => {
     ]);
   });
 
-  it('puts the cursor in the summary as usual once another student opens, and does not go back to the chosen one', async () => {
+  it('puts the cursor in the Trivsel text as usual once another student opens, and does not go back to the chosen one', async () => {
     const user = await showApp();
     await openList(user);
     await user.click(screen.getByRole('button', { name: 'Anna Berg' }));
@@ -292,10 +300,14 @@ describe('the action point list', () => {
 
     await user.keyboard(alt('{ArrowDown}'));
     expect(currentStudent()).toHaveTextContent('Mads Hansen');
-    expect(screen.getByRole('textbox', { name: 'Opsummering' })).toHaveFocus();
+    expect(
+      screen.getByRole('textbox', { name: 'Opsummering af trivsel' }),
+    ).toHaveFocus();
     await user.keyboard(alt('{ArrowUp}'));
     expect(currentStudent()).toHaveTextContent('Anna Berg');
-    expect(screen.getByRole('textbox', { name: 'Opsummering' })).toHaveFocus();
+    expect(
+      screen.getByRole('textbox', { name: 'Opsummering af trivsel' }),
+    ).toHaveFocus();
 
     await user.keyboard(alt('{ArrowDown}'));
     await user.keyboard(alt('h'));
@@ -304,7 +316,9 @@ describe('the action point list', () => {
 
     await reviewTitle();
     expect(currentStudent()).toHaveTextContent('Mads Hansen');
-    expect(screen.getByRole('textbox', { name: 'Opsummering' })).toHaveFocus();
+    expect(
+      screen.getByRole('textbox', { name: 'Opsummering af trivsel' }),
+    ).toHaveFocus();
   });
 
   it('says so when there are no reviews yet', async () => {

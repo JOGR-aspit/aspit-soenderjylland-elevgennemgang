@@ -1,18 +1,29 @@
 import { useCallback, useRef } from 'react';
 
-import { overview } from '../../api';
+import { overview, type Scale } from '../../api';
 import { Button } from '../../components/Button';
+import { SCALES } from '../../components/scales';
+import { SegmentedControl } from '../../components/SegmentedControl';
 import { EmptyState } from '../../components/EmptyState';
 import { ReadProblem } from '../../components/ReadProblem';
 import { useLoaded } from '../../components/useLoaded';
+import { SCALE_NAMES } from '../../text/colours';
 import { OverviewTable } from './OverviewTable';
 import styles from './OverviewScreen.module.css';
 
 const CANNOT_READ =
   'Elevgennemgang kan ikke læse overblikket fra filen. Filen er ikke ændret. Prøv igen, eller brug en anden fil.';
 
+const SCALE_OPTIONS = SCALES.map((value) => ({
+  value,
+  label: SCALE_NAMES[value],
+}));
+
 interface OverviewScreenProps {
   flush: () => Promise<boolean>;
+  /** The scale shown, which the shell keeps while the window is open. */
+  scale: Scale;
+  onScaleChange: (scale: Scale) => void;
   /** The student whose history was just closed; their row gets focus. */
   returnTo: number | null;
   onShowHistory: (studentId: number) => void;
@@ -23,11 +34,14 @@ interface OverviewScreenProps {
 }
 
 /** "Overblik": every current student with their colours in the most recent
- * reviews and a mark on those who dropped (features/overview-and-history.md).
- * It is read after waiting changes are saved, so a colour just chosen in
- * the review counts. */
+ * reviews and a mark on those who dropped (features/overview-and-history.md),
+ * on Trivsel or Parathed (features/trivsel-and-parathed.md). Switching the
+ * scale reads nothing, because the overview carries both. It is read after
+ * waiting changes are saved, so a colour just chosen in the review counts. */
 export function OverviewScreen({
   flush,
+  scale,
+  onScaleChange,
   returnTo,
   onShowHistory,
   onShowStudents,
@@ -38,11 +52,24 @@ export function OverviewScreen({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const loaded = useLoaded(read, headingRef);
 
+  const showsTable =
+    loaded.state === 'loaded' && loaded.data.students.length > 0;
+
   return (
     <div className={styles.screen}>
-      <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
-        Overblik
-      </h1>
+      <div className={styles.titleRow}>
+        <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
+          Overblik
+        </h1>
+        {showsTable && (
+          <SegmentedControl
+            label="Vis farver for"
+            options={SCALE_OPTIONS}
+            value={scale}
+            onChange={onScaleChange}
+          />
+        )}
+      </div>
       {loaded.state === 'failed' && (
         <ReadProblem
           path={filePath}
@@ -71,6 +98,7 @@ export function OverviewScreen({
         ) : (
           <OverviewTable
             overview={loaded.data}
+            scale={scale}
             returnTo={returnTo}
             onShowHistory={onShowHistory}
           />

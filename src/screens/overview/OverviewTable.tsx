@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 
-import type { Overview, OverviewStudent } from '../../api';
+import type { Overview, OverviewStudent, Scale } from '../../api';
 import { DropMarker } from '../../components/DropMarker';
 import { StatusSwatch } from '../../components/StatusSwatch';
-import { swatchLabel } from '../../text/colours';
+import { SCALE_NAMES, swatchLabel } from '../../text/colours';
 import { shortDate } from '../../text/dates';
 import { STARTS_LATER } from '../../text/students';
 import { groupBySemester } from '../semesterGroups';
@@ -11,16 +11,19 @@ import styles from './OverviewTable.module.css';
 
 interface OverviewTableProps {
   overview: Overview;
+  /** The overview carries both scales and shows this one. */
+  scale: Scale;
   /** The student whose history was just closed; their row gets focus. */
   returnTo: number | null;
   onShowHistory: (studentId: number) => void;
 }
 
 /** The students under their semester, one dated column per recent review,
- * oldest left (DESIGN.md Overview). The whole row opens the student's
- * history. */
+ * oldest left, with the colours and drops of one scale (DESIGN.md
+ * Overview). The whole row opens the student's history. */
 export function OverviewTable({
   overview,
+  scale,
   returnTo,
   onShowHistory,
 }: OverviewTableProps) {
@@ -28,6 +31,12 @@ export function OverviewTable({
   const groups = groupBySemester(overview.students, STARTS_LATER);
   // One column for the name, one per review, one for the drop marker.
   const columns = overview.dates.length + 2;
+  const name = SCALE_NAMES[scale].toLowerCase();
+  const noColours =
+    overview.dates.length > 0 &&
+    overview.students.every(({ strip }) =>
+      strip.every((place) => place?.colours[scale] == null),
+    );
 
   // Back from a history: on the row the user left from.
   useEffect(() => {
@@ -44,8 +53,17 @@ export function OverviewTable({
       {overview.dates.length === 0 && (
         <p className={styles.noReviews}>Der er ingen gennemgange endnu.</p>
       )}
+      {noColours && (
+        <p className={styles.noReviews}>
+          Ingen elever har fået en farve for {name} i disse gennemgange.
+        </p>
+      )}
       <div className={styles.panel}>
-        <table ref={tableRef} aria-label="Overblik" className={styles.table}>
+        <table
+          ref={tableRef}
+          aria-label={`Overblik over ${name}`}
+          className={styles.table}
+        >
           <thead>
             <tr>
               <th scope="col" className={styles.nameHeader}>
@@ -70,6 +88,7 @@ export function OverviewTable({
                 <StudentRow
                   key={student.id}
                   student={student}
+                  scale={scale}
                   onShowHistory={onShowHistory}
                 />
               ))}
@@ -83,10 +102,12 @@ export function OverviewTable({
 
 interface StudentRowProps {
   student: OverviewStudent;
+  scale: Scale;
   onShowHistory: (studentId: number) => void;
 }
 
-function StudentRow({ student, onShowHistory }: StudentRowProps) {
+function StudentRow({ student, scale, onShowHistory }: StudentRowProps) {
+  const dropped = student.dropped[scale];
   return (
     // A click anywhere on the row opens the history, as the name's button
     // does from the keyboard: its click reaches the row.
@@ -106,14 +127,14 @@ function StudentRow({ student, onShowHistory }: StudentRowProps) {
         <td key={index} className={styles.swatchCell}>
           {swatch && (
             <StatusSwatch
-              colour={swatch.colour}
-              label={swatchLabel(swatch.colour, swatch.heldOn)}
+              colour={swatch.colours[scale]}
+              label={swatchLabel(scale, swatch.colours[scale], swatch.heldOn)}
             />
           )}
         </td>
       ))}
       <td className={styles.dropCell}>
-        {student.dropped && <DropMarker dropped={student.dropped} />}
+        {dropped && <DropMarker scale={scale} dropped={dropped} />}
       </td>
     </tr>
   );

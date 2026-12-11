@@ -39,10 +39,12 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     use super::*;
-    use crate::domain::reviews::Colour::{Green, Red};
+    use crate::domain::reviews::Colour::{Green, Red, Yellow};
+    use crate::domain::reviews::Entry;
     use crate::domain::semester::test_terms::august;
     use crate::services::test_support::{
         App, FailingWrites, NOW, TODAY, app_with_new_file, config_dir, date, entry, files_in,
+        rating,
     };
     use crate::services::{database_file, history, reviews, students};
     use crate::storage::backups::{BackupFailure, BackupProblem};
@@ -51,6 +53,7 @@ mod tests {
 
     const NAME: &str = "Mads Bøgh-Hansen";
     const SUMMARY: &str = "Har det svært med de andre på holdet.";
+    const READINESS: &str = "Søger praktik hos Vestas i Lem.";
     const ACTION_POINT: &str = "Aftal møde med Mads' mor";
 
     impl App {
@@ -63,7 +66,14 @@ mod tests {
             self.save(1, 1, entry(Some(Green), "Trives.", &["Ros arbejdet"]));
             self.save(1, 2, entry(Some(Green), "Godt i gang.", &[]));
             self.start(TODAY);
-            self.save(2, 1, entry(Some(Red), SUMMARY, &[ACTION_POINT]));
+            self.save(
+                2,
+                1,
+                Entry {
+                    readiness: rating(Some(Yellow), READINESS),
+                    ..entry(Some(Red), SUMMARY, &[ACTION_POINT])
+                },
+            );
             self.save(2, 2, entry(None, "Ny i klassen.", &["Følg op"]));
             self.database_file()
         }
@@ -82,7 +92,7 @@ mod tests {
     }
 
     fn holds_any_of_mads(path: &Path) -> bool {
-        [NAME, SUMMARY, ACTION_POINT, "Ros arbejdet"]
+        [NAME, SUMMARY, READINESS, ACTION_POINT, "Ros arbejdet"]
             .iter()
             .any(|text| holds(path, text))
     }
@@ -301,7 +311,7 @@ mod tests {
         let lines = test_log::lines_from_this_test();
         assert!(!lines.is_empty(), "the failures were logged");
         for line in lines {
-            for text in [NAME, "Mads", SUMMARY, ACTION_POINT] {
+            for text in [NAME, "Mads", SUMMARY, READINESS, ACTION_POINT] {
                 assert!(!line.contains(text), "{line:?} holds {text:?}");
             }
         }

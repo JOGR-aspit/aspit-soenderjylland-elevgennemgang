@@ -1,8 +1,10 @@
+/* Both strips and the history button on one row on the projector; they
+   wrap in a narrow window. */
 .row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--stack-sm) var(--stack-lg);
+  gap: var(--stack-sm) var(--stack-xl);
 }
 
 .history {

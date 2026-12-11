@@ -1,11 +1,14 @@
 //! The overview (features/overview-and-history.md): every current student
 //! with their colours in the most recent reviews, and a mark on those who
-//! dropped. Drops are worked out each time, never stored.
+//! dropped. It carries both scales, so the interface switches between them
+//! without reading again (features/trivsel-and-parathed.md). Drops are
+//! worked out each time, never stored.
 
 use chrono::NaiveDate;
 use serde::Serialize;
 
 use crate::domain::history::{self, ColourDrop};
+use crate::domain::reviews::ByScale;
 use crate::domain::semester::semester_on;
 use crate::domain::students;
 use crate::error::AppError;
@@ -22,8 +25,9 @@ pub struct OverviewStudent {
     pub semester: Option<u32>,
     /// Over the overview's `dates`.
     pub strip: Strip,
-    /// Their most recent colour is worse than the one before it (FR-022).
-    pub dropped: Option<ColourDrop>,
+    /// On each scale, their most recent colour is worse than the one
+    /// before it (FR-022).
+    pub dropped: ByScale<Option<ColourDrop>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -52,7 +56,7 @@ pub fn overview(state: &AppState, today: NaiveDate) -> Result<Overview, AppError
             .map(|student| OverviewStudent {
                 semester: semester_on(student.start, today),
                 strip: colours.strip(student.id, recent),
-                dropped: colours.colour_drop(student.id),
+                dropped: colours.colour_drops(student.id),
                 id: student.id,
                 name: student.name,
             })
@@ -72,13 +76,16 @@ mod tests {
     use crate::domain::semester::test_terms::{august, january};
     use crate::services::strips::Swatch;
     use crate::services::students;
-    use crate::services::test_support::{App, NOW, TODAY, app_with_new_file, date, entry};
+    use crate::services::test_support::{
+        App, NOW, TODAY, app_with_new_file, coloured, date, entry,
+    };
 
     impl App {
         fn overview(&self) -> Overview {
             overview(&self.state, TODAY).unwrap()
         }
 
+        /// Gives the student a Trivsel colour.
         fn colour(&self, review: i64, student: i64, colour: Option<Colour>) {
             self.save(review, student, entry(colour, "", &[]));
         }
@@ -92,8 +99,15 @@ mod tests {
             .collect()
     }
 
+    /// A swatch with a Trivsel colour.
     fn swatch(held_on: NaiveDate, colour: Option<Colour>) -> Option<Swatch> {
-        Some(Swatch { held_on, colour })
+        Some(Swatch {
+            held_on,
+            colours: ByScale {
+                wellbeing: colour,
+                readiness: None,
+            },
+        })
     }
 
     #[test]
@@ -176,20 +190,23 @@ mod tests {
         app.colour(1, 1, Some(Green));
         app.colour(1, 2, Some(Yellow));
         app.start(TODAY);
-        assert_eq!(app.overview().students[0].dropped, None);
+        assert_eq!(app.overview().students[0].dropped.wellbeing, None);
 
         app.colour(2, 1, Some(Yellow));
         app.colour(2, 2, Some(Green));
 
         let overview = app.overview();
         assert_eq!(
-            overview.students[0].dropped,
+            overview.students[0].dropped.wellbeing,
             Some(ColourDrop {
                 from: Green,
                 to: Yellow,
             })
         );
-        assert_eq!(overview.students[1].dropped, None, "an improvement");
+        assert_eq!(
+            overview.students[1].dropped.wellbeing, None,
+            "an improvement"
+        );
     }
 
     #[test]
@@ -211,10 +228,38 @@ mod tests {
             overview.students[0]
                 .strip
                 .iter()
-                .all(|place| { place.is_some_and(|swatch| swatch.colour.is_none()) })
+                .all(|place| { place.is_some_and(|swatch| swatch.colours.wellbeing.is_none()) })
         );
         assert_eq!(
-            overview.students[0].dropped,
+            overview.students[0].dropped.wellbeing,
+            Some(ColourDrop {
+                from: Green,
+                to: Red,
+            })
+        );
+    }
+
+    #[test]
+    fn each_scale_has_its_own_colours_and_drops() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.start(date(2026, 8, 12));
+        app.save(1, 1, coloured(Some(Green), Some(Green)));
+        app.start(TODAY);
+        app.save(2, 1, coloured(Some(Green), Some(Red)));
+
+        let student = &app.overview().students[0];
+
+        assert_eq!(
+            student.strip[1].map(|swatch| swatch.colours),
+            Some(ByScale {
+                wellbeing: Some(Green),
+                readiness: Some(Red),
+            })
+        );
+        assert_eq!(student.dropped.wellbeing, None);
+        assert_eq!(
+            student.dropped.readiness,
             Some(ColourDrop {
                 from: Green,
                 to: Red,
@@ -238,7 +283,7 @@ mod tests {
         app.colour(1, 1, Some(Green));
         app.add_student("Åse Bøgh", august(2026));
         app.start(TODAY);
-        app.colour(2, 1, Some(Red));
+        app.save(2, 1, coloured(Some(Red), Some(Green)));
 
         assert_eq!(
             serde_json::to_value(app.overview()).unwrap(),
@@ -250,17 +295,32 @@ mod tests {
                         "name": "Mads Hansen",
                         "semester": 3,
                         "strip": [
-                            { "heldOn": "2026-08-12", "colour": "green" },
-                            { "heldOn": "2026-12-09", "colour": "red" },
+                            {
+                                "heldOn": "2026-08-12",
+                                "colours": { "wellbeing": "green", "readiness": null },
+                            },
+                            {
+                                "heldOn": "2026-12-09",
+                                "colours": { "wellbeing": "red", "readiness": "green" },
+                            },
                         ],
-                        "dropped": { "from": "green", "to": "red" },
+                        "dropped": {
+                            "wellbeing": { "from": "green", "to": "red" },
+                            "readiness": null,
+                        },
                     },
                     {
                         "id": 2,
                         "name": "Åse Bøgh",
                         "semester": 1,
-                        "strip": [null, { "heldOn": "2026-12-09", "colour": null }],
-                        "dropped": null,
+                        "strip": [
+                            null,
+                            {
+                                "heldOn": "2026-12-09",
+                                "colours": { "wellbeing": null, "readiness": null },
+                            },
+                        ],
+                        "dropped": { "wellbeing": null, "readiness": null },
                     },
                 ],
                 "anyFormer": false,

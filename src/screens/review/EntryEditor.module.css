@@ -3,6 +3,39 @@
   gap: var(--stack-lg);
 }
 
+/* A scale's name and colours, then its text under the colours, with the
+   limit note under the name. The columns match the colour picker's. */
+.rating {
+  display: grid;
+  grid-template-columns: var(--scale-name-width) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--stack-sm) var(--stack-md);
+}
+
+.rating > fieldset {
+  grid-column: 1 / -1;
+}
+
+.textLimit {
+  font: var(--body-sm);
+  color: var(--on-surface-variant);
+}
+
+/* With the name above the colours (ColourPicker), the text takes the whole
+   width, and the limit note sits at the end of the name's line, where
+   nothing moves when it appears. */
+@container new-entry (width < 30rem) {
+  .rating {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .textLimit {
+    grid-row: 1;
+    grid-column: 1;
+    justify-self: end;
+  }
+}
+
 .field {
   display: grid;
   gap: var(--stack-sm);
@@ -27,11 +60,12 @@
   color: var(--on-surface-variant);
 }
 
-/* A fixed height that scrolls, so the action points below never move
-   while the summary is typed. */
-.summary {
+/* A fixed height that scrolls, so nothing below moves while the text is
+   typed. Low enough that both scales and the first action point fit on the
+   projector. */
+.text {
   width: 100%;
-  height: calc(var(--summary-rows) * 1.5em + 26px);
+  height: calc(var(--text-rows) * 1.5em + 26px);
   padding: 12px;
   border: 1px solid var(--outline);
   border-radius: var(--rounded-sm);
@@ -39,6 +73,10 @@
   color: var(--on-surface);
   font: var(--body-lg);
   resize: none;
+}
+
+.text::placeholder {
+  color: var(--on-surface-variant);
 }
 
 .actionPoints {

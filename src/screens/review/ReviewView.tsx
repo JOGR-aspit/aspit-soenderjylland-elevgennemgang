@@ -25,7 +25,7 @@ import { useReviewShortcuts } from './useReviewShortcuts';
 
 interface ReviewViewProps {
   /** The review's heading, which takes focus after "Prøv igen" when no
-   * student's summary does. */
+   * student's Trivsel text does. */
   headingRef: RefObject<HTMLHeadingElement | null>;
   latest: LatestReview;
   today: string;
@@ -91,8 +91,8 @@ export function ReviewView({
     () => studentToOpen(ordered, review.id, remembered, openAt)?.id,
   );
   /** The student chosen on Handlinger to correct their action points: the
-   * cursor starts there instead of in the summary, until another student
-   * opens. */
+   * cursor starts there instead of in the Trivsel text, until another
+   * student opens. */
   const [correcting, setCorrecting] = useState(() =>
     openAt?.reviewId === review.id ? openAt.studentId : null,
   );
@@ -135,10 +135,15 @@ export function ReviewView({
   }
 
   useReviewShortcuts({
-    onColour: (colour) => {
+    onColour: (scale, colour) => {
       if (current && draft) {
-        const chosen = draft.colour === colour ? null : colour;
-        change(current.id, { ...draft, colour: chosen }, true);
+        const rating = draft[scale];
+        const chosen = rating.colour === colour ? null : colour;
+        change(
+          current.id,
+          { ...draft, [scale]: { ...rating, colour: chosen } },
+          true,
+        );
       }
     },
     onNext: () => {
@@ -176,7 +181,7 @@ export function ReviewView({
           draft={draft}
           earlier={earlier.get(current.id)}
           limits={limits}
-          cursorIn={current.id === correcting ? 'actionPoints' : 'summary'}
+          cursorIn={current.id === correcting ? 'actionPoints' : 'wellbeing'}
           onChange={(next, now) => {
             change(current.id, next, now);
           }}

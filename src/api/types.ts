@@ -121,13 +121,28 @@ export type SaveStudentResult =
    * `allowSameName` saves anyway. */
   | { outcome: 'sameName'; others: Student[] };
 
-/** A student's colour in a review: Grøn, Gul or Rød. */
+/** A student's colour on a scale in a review: Grøn, Gul or Rød. */
 export type Colour = 'green' | 'yellow' | 'red';
 
-/** One student's entry in one review, as typed or as stored. */
-export interface Entry {
+/** What a student is rated on (features/trivsel-and-parathed.md): Trivsel,
+ * how they are doing, and Parathed, how ready they are for their next
+ * step. */
+export type Scale = 'wellbeing' | 'readiness';
+
+/** One value for each scale. */
+export type ByScale<T> = Record<Scale, T>;
+
+/** A student's colour on each scale; null without one. */
+export type Colours = ByScale<Colour | null>;
+
+/** A student's rating on one scale: a colour and a text. */
+export interface Rating {
   colour: Colour | null;
-  summary: string;
+  text: string;
+}
+
+/** One student's entry in one review, as typed or as stored. */
+export interface Entry extends ByScale<Rating> {
   /** In the order typed. The core leaves out empty ones. */
   actionPoints: string[];
 }
@@ -145,16 +160,17 @@ export interface ReviewStudent {
   /** The semester on the review date, calculated by the core; null if the
    * student's start term was changed to after it. */
   semester: number | null;
-  colour: Colour | null;
-  /** The entry has text but no colour ("Mangler farve"). */
-  lacksColour: boolean;
+  colours: Colours;
+  /** The entry has content but no Trivsel colour ("Mangler trivsel"). */
+  lacksWellbeing: boolean;
 }
 
 export interface Progress {
+  /** Students with a Trivsel colour. */
   coloured: number;
   total: number;
-  /** Every student has a colour: the review is done. Never true for a
-   * review without students. */
+  /** Every student has a Trivsel colour: the review is done, whatever
+   * their Parathed. Never true for a review without students. */
   complete: boolean;
 }
 
@@ -171,12 +187,13 @@ export interface Review {
   progress: Progress;
 }
 
-/** A student's place in one review of a colour history strip. */
+/** A student's place in one review of a colour history strip, with both
+ * scales; a strip shows one of them. */
 export interface Swatch {
   /** YYYY-MM-DD. */
   heldOn: string;
-  /** null when the student took part without a colour. */
-  colour: Colour | null;
+  /** null on a scale where the student took part without a colour. */
+  colours: Colours;
 }
 
 /** One place per review, oldest first: null where the student was not in
@@ -189,7 +206,7 @@ export interface StudentEntries {
   entry: Entry | null;
   previous: PreviousEntry | null;
   /** The student's colours in the most recent reviews before this one;
-   * this review's colour is the one being typed. */
+   * this review's colours are the ones being chosen. */
   strip: Strip;
 }
 
@@ -201,7 +218,8 @@ export interface LatestReview {
 
 /** The longest texts an entry can have, in characters. */
 export interface EntryLimits {
-  summaryMaxChars: number;
+  /** For the text of each rating. */
+  textMaxChars: number;
   actionPointMaxChars: number;
 }
 
@@ -252,7 +270,8 @@ export interface OverviewStudent {
   semester: number | null;
   /** Over the overview's `dates`. */
   strip: Strip;
-  dropped: ColourDrop | null;
+  /** On each scale on its own. */
+  dropped: ByScale<ColourDrop | null>;
 }
 
 export interface Overview {
@@ -312,7 +331,7 @@ export interface StudentActionPoints {
   /** The semester on the review date, calculated by the core; null if the
    * student's start term was changed to after it. */
   semester: number | null;
-  colour: Colour | null;
+  colours: Colours;
   /** In the order they were typed. */
   actionPoints: string[];
 }

@@ -16,7 +16,7 @@ vi.mock('../api', async (importOriginal) => {
         latest: null,
         earliestStartDate: null,
         canStart: false,
-        limits: { summaryMaxChars: 2000, actionPointMaxChars: 300 },
+        limits: { textMaxChars: 2000, actionPointMaxChars: 300 },
       }),
     ),
     onWindowClose: vi.fn(() => Promise.resolve(() => undefined)),

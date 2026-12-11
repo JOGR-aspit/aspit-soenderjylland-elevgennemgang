@@ -10,6 +10,7 @@ import type {
   Student,
   StudentList,
 } from '../../api';
+import { colours, entry, NO_COLOURS, rating } from '../../test/fixtures';
 import { MainShell } from '../MainShell';
 
 vi.mock('../../api', async (importOriginal) => {
@@ -50,18 +51,14 @@ const reviews: HistoryReview[] = [
     reviewId: 1,
     heldOn: '2026-03-10',
     semester: 2,
-    entry: {
-      colour: 'green',
-      summary: 'Trives.\nGod uge.',
-      actionPoints: ['Ring til mor'],
-    },
+    entry: entry('green', 'Trives.\nGod uge.', ['Ring til mor']),
   },
   { reviewId: 2, heldOn: '2026-08-12', semester: 3, entry: null },
   {
     reviewId: 3,
     heldOn: TODAY,
     semester: 3,
-    entry: { colour: 'yellow', summary: 'Sover dårligt.', actionPoints: [] },
+    entry: entry('yellow', 'Sover dårligt.', [], rating('red', 'Ikke klar.')),
   },
 ];
 
@@ -74,7 +71,7 @@ const noReview: ReviewPage = {
   latest: null,
   earliestStartDate: null,
   canStart: true,
-  limits: { summaryMaxChars: 2000, actionPointMaxChars: 300 },
+  limits: { textMaxChars: 2000, actionPointMaxChars: 300 },
 };
 
 const reviewWithMads: ReviewPage = {
@@ -90,15 +87,15 @@ const reviewWithMads: ReviewPage = {
           id: 1,
           name: 'Mads Hansen',
           semester: 3,
-          colour: null,
-          lacksColour: false,
+          colours: NO_COLOURS,
+          lacksWellbeing: false,
         },
         {
           id: 3,
           name: 'Bo Berg',
           semester: 3,
-          colour: null,
-          lacksColour: false,
+          colours: NO_COLOURS,
+          lacksWellbeing: false,
         },
       ],
       progress: { coloured: 0, total: 2, complete: false },
@@ -108,8 +105,8 @@ const reviewWithMads: ReviewPage = {
       entry: null,
       previous: null,
       strip: [
-        { heldOn: '2026-03-10', colour: 'green' },
-        { heldOn: '2026-08-12', colour: null },
+        { heldOn: '2026-03-10', colours: colours('green') },
+        { heldOn: '2026-08-12', colours: NO_COLOURS },
       ],
     })),
   },
@@ -149,7 +146,8 @@ async function showApp(page: ReviewPage = noReview) {
 const historyHeading = (name: string) =>
   screen.findByRole('heading', { level: 1, name });
 
-const summary = () => screen.getByRole('textbox', { name: 'Opsummering' });
+const summary = () =>
+  screen.getByRole('textbox', { name: 'Opsummering af trivsel' });
 
 beforeEach(() => {
   vi.mocked(api.studentHistory).mockReset();
@@ -167,11 +165,14 @@ beforeEach(() => {
         name: 'Mads Hansen',
         semester: 3,
         strip: [
-          { heldOn: '2026-03-10', colour: 'green' },
+          { heldOn: '2026-03-10', colours: colours('green') },
           null,
-          { heldOn: TODAY, colour: 'yellow' },
+          { heldOn: TODAY, colours: colours('yellow', 'red') },
         ],
-        dropped: { from: 'green', to: 'yellow' },
+        dropped: {
+          wellbeing: { from: 'green', to: 'yellow' },
+          readiness: null,
+        },
       },
     ],
     anyFormer: true,
@@ -192,27 +193,32 @@ describe("a student's history", () => {
     expect(
       screen.getByText('3. semester · Startede august 2025'),
     ).toBeVisible();
-    const strip = screen.getByRole('list', { name: 'Farver i gennemgangene' });
-    expect(
-      within(strip)
+    const swatches = (name: string) =>
+      within(screen.getByRole('list', { name }))
         .getAllByRole('button')
-        .map((swatch) => swatch.getAttribute('aria-label')),
-    ).toEqual([
-      'Grøn, 10. marts 2026',
-      'Ingen farve, 12. august 2026',
-      'Gul, 9. december 2026',
+        .map((swatch) => swatch.getAttribute('aria-label'));
+    expect(swatches('Trivsel i gennemgangene')).toEqual([
+      'Trivsel: Grøn, 10. marts 2026',
+      'Trivsel: Ingen farve, 12. august 2026',
+      'Trivsel: Gul, 9. december 2026',
+    ]);
+    expect(swatches('Parathed i gennemgangene')).toEqual([
+      'Parathed: Ingen farve, 10. marts 2026',
+      'Parathed: Ingen farve, 12. august 2026',
+      'Parathed: Rød, 9. december 2026',
     ]);
     const entries = screen.getAllByRole('article');
     expect(
       entries.map(
         (entry) => within(entry).getByRole('heading', { level: 2 }).textContent,
       ),
-    ).toEqual([
-      '9. december 2026 · Gul',
-      '12. august 2026',
-      '10. marts 2026 · Grøn',
-    ]);
+    ).toEqual(['9. december 2026', '12. august 2026', '10. marts 2026']);
+    expect(entries[0]).toHaveTextContent('Trivsel: Gul');
     expect(entries[0]).toHaveTextContent('Sover dårligt.');
+    expect(entries[0]).toHaveTextContent('Parathed: Rød');
+    expect(entries[0]).toHaveTextContent('Ikke klar.');
+    expect(entries[2]).toHaveTextContent('Trivsel: Grøn');
+    expect(entries[2]).toHaveTextContent('Parathed: Ingen farve');
     expect(entries[0]).toHaveTextContent('Ingen handlinger');
     expect(entries[1]).toHaveTextContent('Ingen vurdering i denne gennemgang');
     expect(
@@ -230,12 +236,19 @@ describe("a student's history", () => {
 
     const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
     await user.click(
-      screen.getByRole('button', { name: 'Ingen farve, 12. august 2026' }),
+      screen.getByRole('button', {
+        name: 'Trivsel: Ingen farve, 12. august 2026',
+      }),
     );
 
-    const [, august] = screen.getAllByRole('article');
+    const [december, august] = screen.getAllByRole('article');
     expect(august).toHaveFocus();
     expect(scrolled.mock.contexts).toContain(august);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Parathed: Rød, 9. december 2026' }),
+    );
+    expect(december).toHaveFocus();
   });
 
   it('says so when the student has not taken part in a review', async () => {
@@ -249,7 +262,7 @@ describe("a student's history", () => {
     await historyHeading('Mads Hansen');
     expect(screen.getByText('Ingen gennemgange endnu')).toBeVisible();
     expect(
-      screen.queryByRole('list', { name: 'Farver i gennemgangene' }),
+      screen.queryByRole('list', { name: 'Trivsel i gennemgangene' }),
     ).toBeNull();
   });
 
@@ -293,7 +306,7 @@ describe('opening a history from the overview', () => {
     const user = await showApp();
     await user.click(screen.getByRole('button', { name: 'Overblik' }));
     const swatch = await screen.findByRole('img', {
-      name: 'Gul, 9. december 2026',
+      name: 'Trivsel: Gul, 9. december 2026',
     });
 
     await user.click(swatch);
@@ -405,7 +418,7 @@ describe('opening a history from Elever', () => {
 });
 
 describe('opening a history from the review screen', () => {
-  it('opens the current student with Se historik and goes back to their summary', async () => {
+  it('opens the current student with Se historik and goes back to their Trivsel text', async () => {
     const user = await showApp(reviewWithMads);
     await user.click(screen.getByRole('button', { name: /^Mads Hansen/ }));
 
@@ -432,13 +445,9 @@ describe('opening a history from the review screen', () => {
     await user.keyboard('{Escape}');
 
     expect(
-      await screen.findByRole('textbox', { name: 'Opsummering' }),
+      await screen.findByRole('textbox', { name: 'Opsummering af trivsel' }),
     ).toHaveValue('Trives');
     expect(summary()).toHaveFocus();
-    expect(api.saveEntry).toHaveBeenCalledWith(3, 3, {
-      colour: null,
-      summary: 'Trives',
-      actionPoints: [],
-    });
+    expect(api.saveEntry).toHaveBeenCalledWith(3, 3, entry(null, 'Trives'));
   });
 });

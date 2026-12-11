@@ -19,7 +19,9 @@ import type {
   ReviewStudent,
   Strip,
 } from '../../api';
+import { coloursOf } from '../../components/scales';
 import { SAVE_DELAY_MS } from '../../components/useSaver';
+import { colours, entry, NO_COLOURS, rating } from '../../test/fixtures';
 import { MainShell } from '../MainShell';
 
 vi.mock('../../api', async (importOriginal) => {
@@ -50,22 +52,31 @@ vi.mock('../../api', async (importOriginal) => {
 });
 
 const TODAY = '2026-12-09';
-const limits = { summaryMaxChars: 2000, actionPointMaxChars: 300 };
+const limits = { textMaxChars: 2000, actionPointMaxChars: 300 };
 
+/** A participant with a Trivsel colour, if given, and no Parathed. */
 function participant(
   id: number,
   name: string,
   semester: number | null,
   colour: Colour | null = null,
 ): ReviewStudent {
-  return { id, name, semester, colour, lacksColour: false };
+  return {
+    id,
+    name,
+    semester,
+    colours: colours(colour),
+    lacksWellbeing: false,
+  };
 }
 
 function reviewOf(
   students: ReviewStudent[],
   { heldOn = TODAY, earliestDate = null as string | null, id = 1 } = {},
 ): Review {
-  const coloured = students.filter(({ colour }) => colour !== null).length;
+  const coloured = students.filter(
+    ({ colours }) => colours.wellbeing !== null,
+  ).length;
   return {
     id,
     heldOn,
@@ -108,18 +119,21 @@ function pageWith(
 }
 
 /** Answers saves as the core does: with the review's student list, the
- * student's colour and marker taken from the saved entry. */
+ * student's colours and marker taken from the saved entry. */
 function answerSaves(review: Review) {
   let current = review;
   vi.mocked(api.saveEntry).mockImplementation((_review, studentId, entry) => {
-    const hasText =
-      entry.summary.trim() !== '' || entry.actionPoints.length > 0;
+    const hasContent =
+      entry.wellbeing.text.trim() !== '' ||
+      entry.readiness.colour !== null ||
+      entry.readiness.text.trim() !== '' ||
+      entry.actionPoints.length > 0;
     const students = current.students.map((student) =>
       student.id === studentId
         ? {
             ...student,
-            colour: entry.colour,
-            lacksColour: entry.colour === null && hasText,
+            colours: coloursOf(entry),
+            lacksWellbeing: entry.wellbeing.colour === null && hasContent,
           }
         : student,
     );
@@ -161,7 +175,17 @@ const currentStudent = () =>
     .getAllByRole('heading', { level: 2 })
     .find((heading) => heading.closest('section[aria-labelledby]'));
 
-const summary = () => screen.getByRole('textbox', { name: 'Opsummering' });
+const wellbeingText = () =>
+  screen.getByRole('textbox', { name: 'Opsummering af trivsel' });
+
+const readinessText = () =>
+  screen.getByRole('textbox', { name: 'Opsummering af parathed' });
+
+/** A colour in the picker of one scale. */
+const colourIn = (scale: 'Trivsel' | 'Parathed', name: string) =>
+  within(screen.getByRole('group', { name: scale })).getByRole('radio', {
+    name,
+  });
 
 const rowOf = (name: string) =>
   screen.getByRole('button', { name: new RegExp(`^${name}`) });
@@ -228,7 +252,7 @@ describe('starting a review', () => {
       }),
     ).toBeVisible();
     expect(currentStudent()).toHaveTextContent('Bo Berg');
-    expect(summary()).toHaveFocus();
+    expect(wellbeingText()).toHaveFocus();
   });
 
   it('cannot start a review without students who can take part', async () => {
@@ -296,22 +320,20 @@ describe('starting a new review while one is open', () => {
   it('saves what was typed in the open review first', async () => {
     const user = await showReview(pageWith(reviewOf([mads])));
 
-    await user.type(summary(), 'Trives.');
+    await user.type(wellbeingText(), 'Trives.');
     await user.click(
       screen.getByRole('button', { name: 'Start ny gennemgang' }),
     );
 
     await screen.findByRole('dialog', { name: 'Start ny gennemgang' });
-    expect(savedFor(1)).toEqual([
-      { colour: null, summary: 'Trives.', actionPoints: [] },
-    ]);
+    expect(savedFor(1)).toEqual([entry(null, 'Trives.')]);
   });
 
   it('does not start while something typed is not saved', async () => {
     const user = await showReview(pageWith(reviewOf([mads])));
     vi.mocked(api.saveEntry).mockRejectedValue(new api.ApiError('cannotWrite'));
 
-    await user.type(summary(), 'Trives.');
+    await user.type(wellbeingText(), 'Trives.');
     await user.click(
       screen.getByRole('button', { name: 'Start ny gennemgang' }),
     );
@@ -344,7 +366,13 @@ describe('the review screen', () => {
     const later = participant(5, 'Ny Elev', null);
     await showReview(
       pageWith(
-        reviewOf([zenia, mads, { ...bo, colour: 'green' }, aase, later]),
+        reviewOf([
+          zenia,
+          mads,
+          { ...bo, colours: colours('green') },
+          aase,
+          later,
+        ]),
       ),
     );
 
@@ -366,11 +394,13 @@ describe('the review screen', () => {
         .getAllByRole('button')
         .map((row) => row.textContent),
     ).toEqual(['Mads Hansen', 'Zenia Holm', 'Åse Bøgh']);
-    expect(within(list).getByText('1 af 5 elever har en farve')).toBeVisible();
+    expect(
+      within(list).getByText('1 af 5 elever har en farve for trivsel'),
+    ).toBeVisible();
     expect(currentStudent()).toHaveTextContent('Mads Hansen');
     expect(rowOf('Mads Hansen')).toHaveAttribute('aria-current', 'true');
     expect(screen.getByText('3. semester', { selector: 'p' })).toBeVisible();
-    expect(summary()).toHaveFocus();
+    expect(wellbeingText()).toHaveFocus();
   });
 
   it('shows the previous entry next to the new one, or says there is none', async () => {
@@ -379,20 +409,23 @@ describe('the review screen', () => {
         1: {
           previous: {
             heldOn: '2026-08-12',
-            colour: 'yellow',
-            summary: 'Sover dårligt.',
-            actionPoints: ['Ring til mor'],
+            ...entry(
+              'yellow',
+              'Sover dårligt.',
+              ['Ring til mor'],
+              rating('green', 'Klar til praktik.'),
+            ),
           },
         },
       }),
     );
 
     const previous = screen.getByRole('region', { name: 'Forrige vurdering' });
-    expect(within(previous).getByText('12. august 2026 · Gul')).toBeVisible();
-    expect(
-      within(previous).getByRole('img', { name: 'Gul, 12. august 2026' }),
-    ).toBeVisible();
+    expect(within(previous).getByText('12. august 2026')).toBeVisible();
+    expect(within(previous).getByText('Trivsel: Gul')).toBeVisible();
     expect(within(previous).getByText('Sover dårligt.')).toBeVisible();
+    expect(within(previous).getByText('Parathed: Grøn')).toBeVisible();
+    expect(within(previous).getByText('Klar til praktik.')).toBeVisible();
     expect(within(previous).getByText('Ring til mor')).toBeVisible();
 
     await user.keyboard(alt('{ArrowDown}'));
@@ -408,13 +441,15 @@ describe('the review screen', () => {
     await showReview(
       pageWith(
         reviewOf([
-          { ...mads, colour: 'green' },
-          { ...bo, colour: 'red' },
+          { ...mads, colours: colours('green') },
+          { ...bo, colours: colours('red') },
         ]),
       ),
     );
 
-    expect(screen.getByText('Alle 2 elever har en farve')).toBeVisible();
+    expect(
+      screen.getByText('Alle 2 elever har en farve for trivsel'),
+    ).toBeVisible();
     expect(currentStudent()).toHaveTextContent('Bo Berg');
   });
 });
@@ -423,52 +458,126 @@ describe('recording a student', () => {
   it('chooses and clears a colour with Alt+1, Alt+2 and Alt+3 while typing, and saves it at once', async () => {
     const user = await showReview(pageWith(reviewOf([mads])));
 
-    await user.type(summary(), 'Trives');
+    await user.type(wellbeingText(), 'Trives');
     await user.keyboard(alt('2'));
 
-    expect(screen.getByRole('radio', { name: 'Gul' })).toBeChecked();
-    expect(summary()).toHaveValue('Trives');
-    expect(summary()).toHaveFocus();
+    expect(colourIn('Trivsel', 'Gul')).toBeChecked();
+    expect(colourIn('Parathed', 'Gul')).not.toBeChecked();
+    expect(wellbeingText()).toHaveValue('Trives');
+    expect(wellbeingText()).toHaveFocus();
     await waitFor(() => {
-      expect(savedFor(1).at(-1)).toEqual({
-        colour: 'yellow',
-        summary: 'Trives',
-        actionPoints: [],
-      });
+      expect(savedFor(1).at(-1)).toEqual(entry('yellow', 'Trives'));
     });
     expect(
       within(rowOf('Mads Hansen')).getByRole('img', {
-        name: 'Gul, 9. december 2026',
+        name: 'Trivsel: Gul, 9. december 2026',
       }),
     ).toBeVisible();
 
     await user.keyboard(alt('3'));
-    expect(screen.getByRole('radio', { name: 'Rød' })).toBeChecked();
+    expect(colourIn('Trivsel', 'Rød')).toBeChecked();
     await user.keyboard(alt('3'));
-    expect(screen.getByRole('radio', { name: 'Rød' })).not.toBeChecked();
+    expect(colourIn('Trivsel', 'Rød')).not.toBeChecked();
     await waitFor(() => {
-      expect(savedFor(1).at(-1)?.colour).toBeNull();
+      expect(savedFor(1).at(-1)?.wellbeing.colour).toBeNull();
     });
   });
 
-  it('lets AltGr+2 type "@" without changing the colour', async () => {
+  it('chooses and clears a Parathed colour with Alt+4, Alt+5 and Alt+6, apart from Trivsel', async () => {
+    const user = await showReview(pageWith(reviewOf([mads])));
+
+    await user.keyboard(alt('1'));
+    await user.keyboard(alt('6'));
+
+    expect(colourIn('Trivsel', 'Grøn')).toBeChecked();
+    expect(colourIn('Parathed', 'Rød')).toBeChecked();
+    await waitFor(() => {
+      expect(savedFor(1).at(-1)).toEqual(entry('green', '', [], rating('red')));
+    });
+    expect(
+      within(rowOf('Mads Hansen'))
+        .getAllByRole('img')
+        .map((swatch) => swatch.getAttribute('aria-label')),
+    ).toEqual([
+      'Trivsel: Grøn, 9. december 2026',
+      'Parathed: Rød, 9. december 2026',
+    ]);
+
+    await user.keyboard(alt('4'));
+    expect(colourIn('Parathed', 'Grøn')).toBeChecked();
+    await user.keyboard(alt('4'));
+    expect(colourIn('Parathed', 'Grøn')).not.toBeChecked();
+    expect(colourIn('Trivsel', 'Grøn')).toBeChecked();
+    await waitFor(() => {
+      expect(savedFor(1).at(-1)).toEqual(entry('green', ''));
+    });
+  });
+
+  it('counts a student with only Parathed as lacking Trivsel', async () => {
+    const user = await showReview(pageWith(reviewOf([mads, zenia])));
+
+    await user.keyboard(alt('5'));
+
+    expect(
+      await within(rowOf('Mads Hansen')).findByText('Mangler trivsel'),
+    ).toBeVisible();
+    expect(
+      screen.getByText('0 af 2 elever har en farve for trivsel'),
+    ).toBeVisible();
+  });
+
+  it('moves through Trivsel, Parathed and the action points with Tab', async () => {
+    const user = await showReview(pageWith(reviewOf([mads])));
+    expect(wellbeingText()).toHaveFocus();
+
+    await user.tab();
+    expect(colourIn('Parathed', 'Grøn')).toHaveFocus();
+    await user.tab();
+    expect(readinessText()).toHaveFocus();
+    await user.keyboard('Søger praktik.');
+    await user.tab();
+    expect(screen.getByRole('textbox', { name: 'Ny handling' })).toHaveFocus();
+
+    await user.tab({ shift: true });
+    await user.tab({ shift: true });
+    await user.tab({ shift: true });
+    expect(wellbeingText()).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(colourIn('Trivsel', 'Rød')).toHaveFocus();
+    await waitFor(() => {
+      expect(savedFor(1).at(-1)).toEqual(
+        entry(null, '', [], rating(null, 'Søger praktik.')),
+      );
+    });
+  });
+
+  it('lets AltGr+2 type "@" and AltGr+4 "$" without changing a colour', async () => {
     await showReview(pageWith(reviewOf([mads])));
 
-    const notPrevented = fireEvent.keyDown(summary(), {
+    const notPrevented = fireEvent.keyDown(wellbeingText(), {
       key: '@',
       code: 'Digit2',
       altKey: true,
       ctrlKey: true,
     });
 
+    const dollar = fireEvent.keyDown(wellbeingText(), {
+      key: '$',
+      code: 'Digit4',
+      altKey: true,
+      ctrlKey: true,
+    });
+
     expect(notPrevented).toBe(true);
-    expect(screen.getByRole('radio', { name: 'Gul' })).not.toBeChecked();
+    expect(dollar).toBe(true);
+    expect(colourIn('Trivsel', 'Gul')).not.toBeChecked();
+    expect(colourIn('Parathed', 'Grøn')).not.toBeChecked();
     expect(api.saveEntry).not.toHaveBeenCalled();
   });
 
   it('chooses a colour with the mouse too, and clears it by choosing it again', async () => {
     const user = await showReview(pageWith(reviewOf([mads])));
-    const green = screen.getByRole('radio', { name: 'Grøn' });
+    const green = colourIn('Parathed', 'Grøn');
 
     await user.click(green);
     expect(green).toBeChecked();
@@ -479,7 +588,7 @@ describe('recording a student', () => {
   it('keeps one empty action point field: Enter moves on, Backspace removes an empty one', async () => {
     const user = await showReview(pageWith(reviewOf([mads])));
 
-    await user.click(summary());
+    await user.click(readinessText());
     await user.tab();
     expect(screen.getByRole('textbox', { name: 'Ny handling' })).toHaveFocus();
     await user.keyboard('Ring til mor{Enter}Tal med Søren{Enter}Følg op');
@@ -508,11 +617,7 @@ describe('recording a student', () => {
     const user = await showReview(
       pageWith(reviewOf([mads]), {
         1: {
-          entry: {
-            colour: 'red',
-            summary: '',
-            actionPoints: ['Ring til mor', 'Følg op'],
-          },
+          entry: entry('red', '', ['Ring til mor', 'Følg op']),
         },
       }),
     );
@@ -527,32 +632,31 @@ describe('recording a student', () => {
     ).toEqual(['Følg op', '']);
   });
 
-  it('marks an entry with text but no colour in the list', async () => {
+  it('marks an entry with text but no Trivsel colour in the list', async () => {
     const user = await showReview(pageWith(reviewOf([mads, zenia])));
 
-    await user.type(summary(), 'Ikke drøftet færdig.');
+    await user.type(wellbeingText(), 'Ikke drøftet færdig.');
     await user.keyboard(alt('{ArrowDown}'));
 
     expect(
-      await within(rowOf('Mads Hansen')).findByText('Mangler farve'),
+      await within(rowOf('Mads Hansen')).findByText('Mangler trivsel'),
     ).toBeVisible();
   });
 
-  it('stops typing at the limit and says so beside the label', async () => {
+  it('stops typing at the limit and says so under the scale name', async () => {
     const user = await showReview(
       pageWith(reviewOf([mads]), {
         1: {
-          entry: { colour: null, summary: 'x'.repeat(1999), actionPoints: [] },
+          entry: entry(null, 'x'.repeat(1999)),
         },
       }),
     );
 
-    await user.type(summary(), 'yz');
+    await user.type(wellbeingText(), 'yz');
 
-    expect(summary()).toHaveValue(`${'x'.repeat(1999)}y`);
-    expect(summary()).toHaveAccessibleDescription(
-      'Opsummeringen kan højst have 2.000 tegn.',
-    );
+    expect(wellbeingText()).toHaveValue(`${'x'.repeat(1999)}y`);
+    expect(wellbeingText()).toHaveAccessibleDescription('Højst 2.000 tegn.');
+    expect(readinessText()).not.toHaveAccessibleDescription();
   });
 });
 
@@ -561,11 +665,7 @@ describe('an action point at its limit', () => {
     const user = await showReview(
       pageWith(reviewOf([mads]), {
         1: {
-          entry: {
-            colour: 'red',
-            summary: '',
-            actionPoints: ['x'.repeat(299)],
-          },
+          entry: entry('red', '', ['x'.repeat(299)]),
         },
       }),
     );
@@ -587,21 +687,19 @@ describe('moving between students', () => {
     await user.keyboard(alt('{ArrowUp}'));
     expect(currentStudent()).toHaveTextContent('Mads Hansen');
 
-    await user.type(summary(), 'Trives.');
+    await user.type(wellbeingText(), 'Trives.');
     await user.keyboard(alt('{ArrowDown}'));
-    expect(savedFor(1)).toEqual([
-      { colour: null, summary: 'Trives.', actionPoints: [] },
-    ]);
+    expect(savedFor(1)).toEqual([entry(null, 'Trives.')]);
     expect(currentStudent()).toHaveTextContent('Zenia Holm');
-    expect(summary()).toHaveFocus();
-    expect(summary()).toHaveValue('');
+    expect(wellbeingText()).toHaveFocus();
+    expect(wellbeingText()).toHaveValue('');
 
     await user.keyboard(alt('{ArrowDown}'));
     expect(currentStudent()).toHaveTextContent('Zenia Holm');
 
     await user.keyboard(alt('{ArrowUp}'));
     expect(currentStudent()).toHaveTextContent('Mads Hansen');
-    expect(summary()).toHaveValue('Trives.');
+    expect(wellbeingText()).toHaveValue('Trives.');
   });
 
   it('opens a student clicked in the list, with the cursor in the summary', async () => {
@@ -610,10 +708,10 @@ describe('moving between students', () => {
     await user.click(rowOf('Zenia Holm'));
 
     expect(currentStudent()).toHaveTextContent('Zenia Holm');
-    expect(summary()).toHaveFocus();
+    expect(wellbeingText()).toHaveFocus();
   });
 
-  it('runs a full review of five students with the keyboard only, leaving one without an entry', async () => {
+  it('runs a full review of five students with the keyboard only, with and without Parathed, leaving one without an entry', async () => {
     const students = [
       participant(1, 'Anna Andersen', 1),
       participant(2, 'Bo Berg', 1),
@@ -623,45 +721,50 @@ describe('moving between students', () => {
     ];
     const user = await showReview(pageWith(reviewOf(students)));
 
-    const record = async (colourKey: string, text: string, point: string) => {
+    /** Trivsel, then Parathed if given, then one action point. */
+    const record = async (
+      colourKey: string,
+      text: string,
+      readiness: [string, string] | null,
+      point: string,
+    ) => {
       await user.keyboard(alt(colourKey));
       await user.keyboard(text);
+      if (readiness) await user.keyboard(alt(readiness[0]));
+      await user.tab();
+      await user.tab();
+      if (readiness) await user.keyboard(readiness[1]);
       await user.tab();
       await user.keyboard(`${point}{Enter}`);
       await user.keyboard(alt('{ArrowDown}'));
     };
-    await record('1', 'Trives.', 'Følg op');
-    await record('2', 'Træt.', 'Ring hjem');
+    await record('1', 'Trives.', ['4', 'Klar til praktik.'], 'Følg op');
+    await record('2', 'Træt.', null, 'Ring hjem');
     // Carl is not discussed this time.
     await user.keyboard(alt('{ArrowDown}'));
-    await record('3', 'Mistrives.', 'Tal med UU');
+    await record('3', 'Mistrives.', ['6', 'Ikke klar.'], 'Tal med UU');
     await user.keyboard(alt('2'));
     await user.keyboard('Bedre.');
 
     await waitFor(() => {
-      expect(savedFor(5).at(-1)).toEqual({
-        colour: 'yellow',
-        summary: 'Bedre.',
-        actionPoints: [],
-      });
+      expect(savedFor(5).at(-1)).toEqual(entry('yellow', 'Bedre.'));
     });
-    expect(savedFor(1).at(-1)).toEqual({
-      colour: 'green',
-      summary: 'Trives.',
-      actionPoints: ['Følg op'],
-    });
-    expect(savedFor(2).at(-1)).toEqual({
-      colour: 'yellow',
-      summary: 'Træt.',
-      actionPoints: ['Ring hjem'],
-    });
+    expect(savedFor(1).at(-1)).toEqual(
+      entry(
+        'green',
+        'Trives.',
+        ['Følg op'],
+        rating('green', 'Klar til praktik.'),
+      ),
+    );
+    expect(savedFor(2).at(-1)).toEqual(entry('yellow', 'Træt.', ['Ring hjem']));
     expect(savedFor(3)).toEqual([]);
-    expect(savedFor(4).at(-1)).toEqual({
-      colour: 'red',
-      summary: 'Mistrives.',
-      actionPoints: ['Tal med UU'],
-    });
-    expect(screen.getByText('4 af 5 elever har en farve')).toBeVisible();
+    expect(savedFor(4).at(-1)).toEqual(
+      entry('red', 'Mistrives.', ['Tal med UU'], rating('red', 'Ikke klar.')),
+    );
+    expect(
+      screen.getByText('4 af 5 elever har en farve for trivsel'),
+    ).toBeVisible();
   });
 });
 
@@ -691,16 +794,22 @@ describe('saving', () => {
     );
     await screen.findByRole('heading', { level: 1 });
 
-    await user.type(summary(), 'Trives');
+    await user.type(wellbeingText(), 'Trives');
     expect(screen.getByText('Gemmer …')).toBeVisible();
     expect(api.saveEntry).not.toHaveBeenCalled();
 
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
 
-    expect(savedFor(1)).toEqual([
-      { colour: null, summary: 'Trives', actionPoints: [] },
-    ]);
+    expect(savedFor(1)).toEqual([entry(null, 'Trives')]);
     expect(await screen.findByText('Gemt')).toBeVisible();
+
+    await user.type(readinessText(), 'Klar');
+    expect(api.saveEntry).toHaveBeenCalledTimes(1);
+    await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
+
+    expect(savedFor(1).at(-1)).toEqual(
+      entry(null, 'Trives', [], rating(null, 'Klar')),
+    );
   });
 });
 
@@ -710,7 +819,7 @@ describe('a save that fails', () => {
     const answer = vi.mocked(api.saveEntry).getMockImplementation();
     vi.mocked(api.saveEntry).mockRejectedValue(new api.ApiError('cannotWrite'));
 
-    await user.type(summary(), 'Trives.');
+    await user.type(wellbeingText(), 'Trives.');
     await user.keyboard(alt('{ArrowDown}'));
 
     expect(await screen.findByText('Ikke gemt')).toBeVisible();
@@ -721,7 +830,7 @@ describe('a save that fails', () => {
       'C:\\elevgennemgang.sqlite',
     );
     await user.keyboard(alt('{ArrowUp}'));
-    expect(summary()).toHaveValue('Trives.');
+    expect(wellbeingText()).toHaveValue('Trives.');
 
     // The file can be written again: the next change, here for another
     // student, also sends Mads's entry.
@@ -732,12 +841,8 @@ describe('a save that fails', () => {
     await waitFor(() => {
       expect(screen.queryByText('Ikke gemt')).toBeNull();
     });
-    expect(savedFor(1).at(-1)).toEqual({
-      colour: null,
-      summary: 'Trives.',
-      actionPoints: [],
-    });
-    expect(savedFor(4).at(-1)?.colour).toBe('green');
+    expect(savedFor(1).at(-1)).toEqual(entry(null, 'Trives.'));
+    expect(savedFor(4).at(-1)?.wellbeing.colour).toBe('green');
   });
 
   it('tries again from the banner', async () => {
@@ -753,7 +858,7 @@ describe('a save that fails', () => {
     await waitFor(() => {
       expect(screen.queryByText('Ikke gemt')).toBeNull();
     });
-    expect(savedFor(1).at(-1)?.colour).toBe('yellow');
+    expect(savedFor(1).at(-1)?.wellbeing.colour).toBe('yellow');
   });
 });
 
@@ -803,47 +908,52 @@ describe('changing the date', () => {
   });
 });
 
-describe('the colour history strip', () => {
-  const strip = () =>
-    screen.getByRole('list', { name: 'Farver i de seneste gennemgange' });
-  const swatches = () =>
-    within(strip())
+describe('the colour history strips', () => {
+  const strip = (scale: 'Trivsel' | 'Parathed') =>
+    screen.getByRole('list', { name: `${scale} i de seneste gennemgange` });
+  const swatches = (scale: 'Trivsel' | 'Parathed') =>
+    within(strip(scale))
       .getAllByRole('img')
       .map((swatch) => swatch.getAttribute('aria-label'));
 
-  it("shows the student's recent colours and follows the colour as it is chosen", async () => {
+  it("shows the student's recent colours on each scale and follows the colours as they are chosen", async () => {
     const user = await showReview(
       pageWith(reviewOf([mads]), {
         1: {
           strip: [
             null,
-            { heldOn: '2026-03-10', colour: 'green' },
-            { heldOn: '2026-08-12', colour: null },
+            { heldOn: '2026-03-10', colours: colours('green', 'red') },
+            { heldOn: '2026-08-12', colours: NO_COLOURS },
           ],
         },
       }),
     );
 
-    expect(swatches()).toEqual([
-      'Grøn, 10. marts 2026',
-      'Ingen farve, 12. august 2026',
-      'Ingen farve, 9. december 2026',
+    expect(swatches('Trivsel')).toEqual([
+      'Trivsel: Grøn, 10. marts 2026',
+      'Trivsel: Ingen farve, 12. august 2026',
+      'Trivsel: Ingen farve, 9. december 2026',
+    ]);
+    expect(swatches('Parathed')).toEqual([
+      'Parathed: Rød, 10. marts 2026',
+      'Parathed: Ingen farve, 12. august 2026',
+      'Parathed: Ingen farve, 9. december 2026',
     ]);
     expect(
-      within(strip()).getAllByRole('listitem', { hidden: true }),
+      within(strip('Trivsel')).getAllByRole('listitem', { hidden: true }),
     ).toHaveLength(4);
 
-    // The save has not answered yet; the swatch changes all the same.
-    vi.mocked(api.saveEntry).mockImplementationOnce(
+    // The saves have not answered yet; the swatches change all the same.
+    vi.mocked(api.saveEntry).mockImplementation(
       () => new Promise<Review>(() => undefined),
     );
     await user.keyboard(alt('2'));
+    await user.keyboard(alt('4'));
 
-    expect(swatches()).toEqual([
-      'Grøn, 10. marts 2026',
-      'Ingen farve, 12. august 2026',
-      'Gul, 9. december 2026',
-    ]);
+    expect(swatches('Trivsel').at(-1)).toBe('Trivsel: Gul, 9. december 2026');
+    expect(swatches('Parathed').at(-1)).toBe(
+      'Parathed: Grøn, 9. december 2026',
+    );
   });
 
   it('lets the overview count a colour only once it is saved', async () => {
@@ -853,7 +963,7 @@ describe('the colour history strip', () => {
       () =>
         new Promise((resolve) => {
           finishSave = () => {
-            resolve(reviewOf([{ ...mads, colour: 'red' }]));
+            resolve(reviewOf([{ ...mads, colours: colours('red') }]));
           };
         }),
     );
@@ -880,25 +990,25 @@ describe('leaving and coming back', () => {
 
     await screen.findByRole('heading', { level: 1, name: /Gennemgang 9/ });
     expect(currentStudent()).toHaveTextContent('Zenia Holm');
-    expect(summary()).toHaveFocus();
+    expect(wellbeingText()).toHaveFocus();
   });
 
   it('keeps text that could not be saved while the user visits another screen', async () => {
     const user = await showReview(pageWith(reviewOf([mads])));
     const answer = vi.mocked(api.saveEntry).getMockImplementation();
     vi.mocked(api.saveEntry).mockRejectedValue(new api.ApiError('cannotWrite'));
-    await user.type(summary(), 'Trives.');
+    await user.type(wellbeingText(), 'Trives.');
 
     await user.click(screen.getByRole('button', { name: 'Elever' }));
     await screen.findByRole('heading', { level: 1, name: 'Elever' });
     await user.click(screen.getByRole('button', { name: 'Gennemgang' }));
     await screen.findByRole('heading', { level: 1, name: /Gennemgang 9/ });
 
-    expect(summary()).toHaveValue('Trives.');
+    expect(wellbeingText()).toHaveValue('Trives.');
     if (answer) vi.mocked(api.saveEntry).mockImplementation(answer);
-    await user.type(summary(), ' Godt.');
+    await user.type(wellbeingText(), ' Godt.');
     await waitFor(() => {
-      expect(savedFor(1).at(-1)?.summary).toBe('Trives. Godt.');
+      expect(savedFor(1).at(-1)?.wellbeing.text).toBe('Trives. Godt.');
     });
   });
 
@@ -906,13 +1016,11 @@ describe('leaving and coming back', () => {
     const close = captureWindowClose();
     const user = await showReview(pageWith(reviewOf([mads])));
 
-    await user.type(summary(), 'Trives.');
+    await user.type(wellbeingText(), 'Trives.');
     const closes = await close.check();
 
     expect(closes).toBe(true);
-    expect(savedFor(1)).toEqual([
-      { colour: null, summary: 'Trives.', actionPoints: [] },
-    ]);
+    expect(savedFor(1)).toEqual([entry(null, 'Trives.')]);
   });
 
   it('asks before closing while a change cannot be saved', async () => {
@@ -920,7 +1028,7 @@ describe('leaving and coming back', () => {
     const user = await showReview(pageWith(reviewOf([mads])));
     vi.mocked(api.saveEntry).mockRejectedValue(new api.ApiError('cannotWrite'));
 
-    await user.type(summary(), 'Trives.');
+    await user.type(wellbeingText(), 'Trives.');
     let closes: boolean | undefined;
     await act(async () => {
       closes = await close.check();
@@ -948,7 +1056,7 @@ describe('leaving and coming back', () => {
     const user = await showReview(pageWith(reviewOf([mads])));
     const answer = vi.mocked(api.saveEntry).getMockImplementation();
     vi.mocked(api.saveEntry).mockRejectedValue(new api.ApiError('cannotWrite'));
-    await user.type(summary(), 'Trives.');
+    await user.type(wellbeingText(), 'Trives.');
     await act(async () => {
       await close.check();
     });
@@ -960,14 +1068,14 @@ describe('leaving and coming back', () => {
     await waitFor(() => {
       expect(api.closeWindow).toHaveBeenCalled();
     });
-    expect(savedFor(1).at(-1)?.summary).toBe('Trives.');
+    expect(savedFor(1).at(-1)?.wellbeing.text).toBe('Trives.');
   });
 
   it('asks before another file opens while a change cannot be saved', async () => {
     const onUseAnotherFile = vi.fn();
     const user = await showReview(pageWith(reviewOf([mads])), onUseAnotherFile);
     vi.mocked(api.saveEntry).mockRejectedValue(new api.ApiError('cannotWrite'));
-    await user.type(summary(), 'Trives.');
+    await user.type(wellbeingText(), 'Trives.');
 
     // jsdom has no popover API, so the settings panel counts as hidden.
     await user.click(
@@ -1006,7 +1114,7 @@ describe('when the review cannot be read', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: /Gennemgang 9/ }),
     ).toBeVisible();
-    expect(summary()).toHaveFocus();
+    expect(wellbeingText()).toHaveFocus();
   });
 
   it('puts focus on the heading when the review has no students', async () => {
