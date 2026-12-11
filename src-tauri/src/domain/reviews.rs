@@ -1,5 +1,6 @@
 //! The rules for reviews (features/review.md): who takes part, which dates a
-//! review can have, and what is kept of an entry.
+//! review can have, and what is kept of an entry. A student is rated on two
+//! scales in each review (features/trivsel-and-parathed.md).
 
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
@@ -7,13 +8,13 @@ use serde::{Deserialize, Serialize};
 use crate::domain::semester::{StartTerm, semester_on};
 use crate::domain::students;
 
-/// The longest summary, in characters.
-pub const MAX_SUMMARY_CHARS: usize = 2000;
+/// The longest text of a rating, in characters.
+pub const MAX_TEXT_CHARS: usize = 2000;
 
 /// The longest action point, in characters after trimming.
 pub const MAX_ACTION_POINT_CHARS: usize = 300;
 
-/// The colour a student gets in a review (Grøn, Gul, Rød).
+/// The colour a student gets on a scale in a review (Grøn, Gul, Rød).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Colour {
@@ -21,6 +22,42 @@ pub enum Colour {
     Yellow,
     Red,
 }
+
+/// What a student is rated on: Trivsel, how they are doing, and Parathed,
+/// how ready they are for their next step, such as a job or an internship.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scale {
+    Wellbeing,
+    Readiness,
+}
+
+/// One value for each scale, Trivsel first.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ByScale<T> {
+    pub wellbeing: T,
+    pub readiness: T,
+}
+
+impl<T> ByScale<T> {
+    /// The value of each scale worked out from the scale.
+    pub fn each(mut value: impl FnMut(Scale) -> T) -> Self {
+        Self {
+            wellbeing: value(Scale::Wellbeing),
+            readiness: value(Scale::Readiness),
+        }
+    }
+
+    pub const fn get(&self, scale: Scale) -> &T {
+        match scale {
+            Scale::Wellbeing => &self.wellbeing,
+            Scale::Readiness => &self.readiness,
+        }
+    }
+}
+
+/// A student's colour on each scale in one review; `None` without one.
+pub type Colours = ByScale<Option<Colour>>;
 
 /// A student takes part in a review if they are current and have started by
 /// the review date (FR-011).
@@ -32,21 +69,25 @@ pub fn takes_part(start: StartTerm, archived_on: Option<NaiveDate>, date: NaiveD
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Progress {
-    /// Students with a colour.
+    /// Students with a Trivsel colour.
     pub coloured: usize,
     pub total: usize,
-    /// Every student has a colour, which is how a review shows as done:
-    /// there is no separate finish step.
+    /// Every student has a Trivsel colour, which is how a review shows as
+    /// done: there is no separate finish step. Parathed may be left out for
+    /// any student, so it does not count.
     pub complete: bool,
 }
 
 /// The progress of a review whose students have `colours`. A review without
 /// students is not complete, because nobody has been given a colour.
-pub fn progress(colours: impl IntoIterator<Item = Option<Colour>>) -> Progress {
+pub fn progress(colours: impl IntoIterator<Item = Colours>) -> Progress {
     let (coloured, total) = colours
         .into_iter()
-        .fold((0, 0), |(coloured, total), colour| {
-            (coloured + usize::from(colour.is_some()), total + 1)
+        .fold((0, 0), |(coloured, total), colours| {
+            (
+                coloured + usize::from(colours.wellbeing.is_some()),
+                total + 1,
+            )
         });
     Progress {
         coloured,
@@ -84,12 +125,43 @@ pub fn date_problem(
     }
 }
 
-/// One student's entry in one review, as typed or as stored.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// A student's rating on one scale: a colour and a text.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Rating {
+    pub colour: Option<Colour>,
+    pub text: String,
+}
+
+impl Rating {
+    /// The text as typed, or nothing if it is only spaces.
+    fn clean(self) -> Result<Self, EntryProblem> {
+        let text = if self.text.trim().is_empty() {
+            String::new()
+        } else {
+            self.text
+        };
+        if text.chars().count() > MAX_TEXT_CHARS {
+            return Err(EntryProblem::TextTooLong);
+        }
+        Ok(Self {
+            colour: self.colour,
+            text,
+        })
+    }
+
+    fn has_content(&self) -> bool {
+        self.colour.is_some() || !self.text.is_empty()
+    }
+}
+
+/// One student's entry in one review, as typed or as stored: a rating on
+/// each scale and the action points.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Entry {
-    pub colour: Option<Colour>,
-    pub summary: String,
+    pub wellbeing: Rating,
+    pub readiness: Rating,
     /// In the order typed.
     pub action_points: Vec<String>,
 }
@@ -98,24 +170,17 @@ pub struct Entry {
 /// so these only reach the core through a mistake in the interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EntryProblem {
-    SummaryTooLong,
+    TextTooLong,
     ActionPointTooLong,
 }
 
 impl Entry {
-    /// What is kept of an entry as typed: the summary as typed, or nothing if
+    /// What is kept of an entry as typed: each text as typed, or nothing if
     /// it is only spaces, and the action points without surrounding spaces,
-    /// leaving out empty ones. `None` when nothing is left, because a student
-    /// without a colour, a summary or action points has no entry (FR-016).
+    /// leaving out empty ones. `None` when nothing is left, because a
+    /// student without colours, texts or action points has no entry
+    /// (FR-016).
     pub fn clean(self) -> Result<Option<Self>, EntryProblem> {
-        let summary = if self.summary.trim().is_empty() {
-            String::new()
-        } else {
-            self.summary
-        };
-        if summary.chars().count() > MAX_SUMMARY_CHARS {
-            return Err(EntryProblem::SummaryTooLong);
-        }
         let action_points: Vec<String> = self
             .action_points
             .iter()
@@ -130,21 +195,31 @@ impl Entry {
             return Err(EntryProblem::ActionPointTooLong);
         }
         let entry = Self {
-            colour: self.colour,
-            summary,
+            wellbeing: self.wellbeing.clean()?,
+            readiness: self.readiness.clean()?,
             action_points,
         };
         Ok(entry.has_content().then_some(entry))
     }
 
     fn has_content(&self) -> bool {
-        self.colour.is_some() || !self.summary.is_empty() || !self.action_points.is_empty()
+        self.wellbeing.has_content()
+            || self.readiness.has_content()
+            || !self.action_points.is_empty()
     }
 
-    /// The entry has text but no colour: the list marks it "Mangler farve",
-    /// and the overview treats it as having no colour.
-    pub const fn lacks_colour(&self) -> bool {
-        self.colour.is_none()
+    pub const fn colours(&self) -> Colours {
+        ByScale {
+            wellbeing: self.wellbeing.colour,
+            readiness: self.readiness.colour,
+        }
+    }
+
+    /// The entry has content but no Trivsel colour: the list marks it
+    /// "Mangler trivsel", and the overview treats its Trivsel as no colour.
+    /// Parathed may be left out, so nothing marks a missing Parathed colour.
+    pub const fn lacks_wellbeing(&self) -> bool {
+        self.wellbeing.colour.is_none()
     }
 }
 
@@ -157,11 +232,34 @@ mod tests {
         NaiveDate::from_ymd_opt(year, month, day).unwrap()
     }
 
-    fn entry(colour: Option<Colour>, summary: &str, action_points: &[&str]) -> Entry {
+    /// An entry with a Trivsel colour and text.
+    fn entry(colour: Option<Colour>, text: &str, action_points: &[&str]) -> Entry {
         Entry {
-            colour,
-            summary: summary.into(),
+            wellbeing: rating(colour, text),
+            readiness: Rating::default(),
             action_points: action_points.iter().map(|&point| point.into()).collect(),
+        }
+    }
+
+    fn rating(colour: Option<Colour>, text: &str) -> Rating {
+        Rating {
+            colour,
+            text: text.into(),
+        }
+    }
+
+    /// An entry with only a Parathed colour and text.
+    fn readiness(colour: Option<Colour>, text: &str) -> Entry {
+        Entry {
+            readiness: rating(colour, text),
+            ..Entry::default()
+        }
+    }
+
+    fn coloured(wellbeing: Option<Colour>, readiness: Option<Colour>) -> Colours {
+        ByScale {
+            wellbeing,
+            readiness,
         }
     }
 
@@ -209,56 +307,98 @@ mod tests {
     }
 
     #[test]
-    fn keeps_the_summary_as_typed_and_trims_action_points() {
-        let typed = entry(
-            Some(Colour::Yellow),
-            "  Trives.\nSover dårligt. ",
-            &[" Ring til mor ", "", "   ", "Tal med Søren"],
-        );
+    fn keeps_the_texts_as_typed_and_trims_action_points() {
+        let typed = Entry {
+            wellbeing: rating(Some(Colour::Yellow), "  Trives.\nSover dårligt. "),
+            readiness: rating(Some(Colour::Green), " Klar til praktik.\n"),
+            action_points: [" Ring til mor ", "", "   ", "Tal med Søren"]
+                .map(String::from)
+                .to_vec(),
+        };
 
         assert_eq!(
             typed.clean(),
-            Ok(Some(entry(
-                Some(Colour::Yellow),
-                "  Trives.\nSover dårligt. ",
-                &["Ring til mor", "Tal med Søren"],
-            )))
+            Ok(Some(Entry {
+                wellbeing: rating(Some(Colour::Yellow), "  Trives.\nSover dårligt. "),
+                readiness: rating(Some(Colour::Green), " Klar til praktik.\n"),
+                action_points: vec!["Ring til mor".into(), "Tal med Søren".into()],
+            }))
         );
     }
 
     #[test]
-    fn a_summary_of_only_spaces_is_no_summary() {
+    fn a_text_of_only_spaces_is_no_text() {
         assert_eq!(
             entry(Some(Colour::Green), " \n\t ", &[]).clean(),
             Ok(Some(entry(Some(Colour::Green), "", &[])))
         );
+        assert_eq!(
+            readiness(Some(Colour::Red), "  ").clean(),
+            Ok(Some(readiness(Some(Colour::Red), "")))
+        );
         // Also beyond the limit: there is nothing to keep, so nothing to refuse.
-        let spaces = " ".repeat(MAX_SUMMARY_CHARS + 1);
+        let spaces = " ".repeat(MAX_TEXT_CHARS + 1);
         assert_eq!(entry(None, &spaces, &[]).clean(), Ok(None));
+        assert_eq!(readiness(None, &spaces).clean(), Ok(None));
     }
 
     #[test]
-    fn an_entry_without_colour_summary_or_action_points_is_not_kept() {
+    fn an_entry_without_colours_texts_or_action_points_is_not_kept() {
         assert_eq!(entry(None, "", &[]).clean(), Ok(None));
         assert_eq!(entry(None, "  \n", &["", "  "]).clean(), Ok(None));
+        assert_eq!(Entry::default().clean(), Ok(None));
     }
 
     #[test]
-    fn an_entry_with_text_and_no_colour_is_kept_and_lacks_a_colour() {
-        let kept = entry(None, "", &["Ring til mor"]).clean().unwrap().unwrap();
+    fn either_scale_alone_keeps_an_entry() {
+        assert!(
+            readiness(Some(Colour::Green), "")
+                .clean()
+                .unwrap()
+                .is_some()
+        );
+        assert!(
+            readiness(None, "Søger læreplads.")
+                .clean()
+                .unwrap()
+                .is_some()
+        );
+    }
 
-        assert!(kept.lacks_colour());
-        assert!(!entry(Some(Colour::Red), "", &[]).lacks_colour());
+    #[test]
+    fn an_entry_without_a_trivsel_colour_lacks_trivsel() {
+        let kept = entry(None, "", &["Ring til mor"]).clean().unwrap().unwrap();
+        let only_readiness = readiness(Some(Colour::Green), "").clean().unwrap().unwrap();
+
+        assert!(kept.lacks_wellbeing());
+        assert!(only_readiness.lacks_wellbeing());
+        assert!(!entry(Some(Colour::Red), "", &[]).lacks_wellbeing());
+    }
+
+    #[test]
+    fn a_missing_parathed_colour_is_not_marked() {
+        let without_readiness = entry(Some(Colour::Yellow), "", &[]);
+
+        assert!(!without_readiness.lacks_wellbeing());
+        assert_eq!(
+            without_readiness.colours(),
+            coloured(Some(Colour::Yellow), None)
+        );
     }
 
     #[test]
     fn refuses_text_over_the_limits_counted_in_characters() {
         // Each "æ" is two bytes, so this checks characters, not bytes.
-        let summary = "æ".repeat(MAX_SUMMARY_CHARS);
-        assert!(entry(None, &summary, &[]).clean().is_ok());
+        let text = "æ".repeat(MAX_TEXT_CHARS);
+        assert!(entry(None, &text, &[]).clean().is_ok());
+        assert!(readiness(None, &text).clean().is_ok());
         assert_eq!(
-            entry(None, &format!("{summary}æ"), &[]).clean(),
-            Err(EntryProblem::SummaryTooLong)
+            entry(None, &format!("{text}æ"), &[]).clean(),
+            Err(EntryProblem::TextTooLong)
+        );
+        assert_eq!(
+            readiness(None, &format!("{text}æ")).clean(),
+            Err(EntryProblem::TextTooLong)
         );
 
         let point = "ø".repeat(MAX_ACTION_POINT_CHARS);
@@ -270,17 +410,21 @@ mod tests {
     }
 
     #[test]
-    fn a_review_is_complete_when_every_student_has_a_colour() {
+    fn a_review_is_complete_when_every_student_has_a_trivsel_colour() {
         let green = Some(Colour::Green);
         assert_eq!(
-            progress([green, None, Some(Colour::Red)]),
+            progress([
+                coloured(green, None),
+                coloured(None, green),
+                coloured(Some(Colour::Red), None),
+            ]),
             Progress {
                 coloured: 2,
                 total: 3,
                 complete: false,
             }
         );
-        assert!(progress([green, Some(Colour::Yellow)]).complete);
+        assert!(progress([coloured(green, None), coloured(Some(Colour::Yellow), None)]).complete);
     }
 
     #[test]
@@ -293,6 +437,35 @@ mod tests {
                 complete: false,
             }
         );
+    }
+
+    #[test]
+    fn each_scale_has_its_own_value() {
+        let colours = ByScale::each(|scale| match scale {
+            Scale::Wellbeing => Some(Colour::Red),
+            Scale::Readiness => None,
+        });
+
+        assert_eq!(colours, coloured(Some(Colour::Red), None));
+        assert_eq!(colours.get(Scale::Wellbeing), &Some(Colour::Red));
+        assert_eq!(colours.get(Scale::Readiness), &None);
+    }
+
+    #[test]
+    fn an_entry_reaches_the_interface_with_a_rating_per_scale() {
+        let typed = Entry {
+            wellbeing: rating(Some(Colour::Yellow), "Trives."),
+            readiness: rating(None, "Søger praktik."),
+            action_points: vec!["Følg op".into()],
+        };
+        let json = serde_json::json!({
+            "wellbeing": { "colour": "yellow", "text": "Trives." },
+            "readiness": { "colour": null, "text": "Søger praktik." },
+            "actionPoints": ["Følg op"],
+        });
+
+        assert_eq!(serde_json::to_value(&typed).unwrap(), json);
+        assert_eq!(serde_json::from_value::<Entry>(json).unwrap(), typed);
     }
 
     #[test]

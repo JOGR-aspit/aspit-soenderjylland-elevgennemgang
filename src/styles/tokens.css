@@ -29,7 +29,9 @@
 
   --status-swatch: 28px;
   --status-swatch-large: 56px;
-  --summary-rows: 6;
+  --text-rows: 3;
+  /* The column of "Trivsel" and "Parathed" before strips and colours. */
+  --scale-name-width: 6rem;
 
   --icon-size: 24px;
   --focus-ring-width: 3px;

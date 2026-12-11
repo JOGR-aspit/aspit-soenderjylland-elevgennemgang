@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Colour, ReviewStudent } from '../../api';
+import { colours, entry } from '../../test/fixtures';
 import { draftFor } from './drafts';
 import { forgetStudent, studentToOpen } from './reviewPlace';
 
-function student(id: number, colour: Colour | null = null): ReviewStudent {
+/** A student with a Trivsel colour and, if given, a Parathed one. */
+function student(
+  id: number,
+  colour: Colour | null = null,
+  readiness: Colour | null = null,
+): ReviewStudent {
   return {
     id,
     name: `Elev ${String(id)}`,
     semester: 1,
-    colour,
-    lacksColour: false,
+    colours: colours(colour, readiness),
+    lacksWellbeing: false,
   };
 }
 
@@ -24,6 +30,19 @@ describe('the student the review screen opens at', () => {
 
   it('is the first student without a colour when the review is opened anew', () => {
     expect(studentToOpen(students, 7, null)?.id).toBe(2);
+  });
+
+  it('counts only Trivsel, because Parathed may be left out', () => {
+    const onlyReadiness = [
+      student(1, 'green'),
+      student(2, null, 'green'),
+      student(3, 'red'),
+    ];
+
+    expect(studentToOpen(onlyReadiness, 7, null)?.id).toBe(2);
+    expect(
+      studentToOpen([student(1, 'green'), student(2, 'red')], 7, null)?.id,
+    ).toBe(1);
   });
 
   it('is the first student when every student has a colour', () => {
@@ -81,11 +100,7 @@ describe('the student the review screen opens at', () => {
 
 describe('forgetting a deleted student', () => {
   it('drops what was typed about them and keeps the rest', () => {
-    const typed = draftFor({
-      colour: 'red',
-      summary: 'Sover dårligt.',
-      actionPoints: [],
-    });
+    const typed = draftFor(entry('red', 'Sover dårligt.'));
     const memory = {
       reviewId: 7,
       studentId: 3,

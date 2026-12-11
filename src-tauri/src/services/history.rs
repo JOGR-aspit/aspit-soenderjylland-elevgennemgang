@@ -198,8 +198,8 @@ mod tests {
                         "heldOn": "2026-12-09",
                         "semester": 3,
                         "entry": {
-                            "colour": "green",
-                            "summary": "Trives.",
+                            "wellbeing": { "colour": "green", "text": "Trives." },
+                            "readiness": { "colour": null, "text": "" },
                             "actionPoints": ["Ring til mor"],
                         },
                     },

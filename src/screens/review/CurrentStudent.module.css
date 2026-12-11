@@ -30,8 +30,10 @@
   gap: var(--stack-lg);
 }
 
-/* The new entry is a panel with the inputs (DESIGN.md Elevation, level 1). */
+/* The new entry is a panel with the inputs (DESIGN.md Elevation, level 1).
+   Its width decides where a scale's name goes (EntryEditor, ColourPicker). */
 .newEntry {
+  container: new-entry / inline-size;
   display: grid;
   gap: var(--stack-md);
   padding: var(--stack-lg);

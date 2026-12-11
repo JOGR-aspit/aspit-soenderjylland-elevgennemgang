@@ -10,7 +10,7 @@ use rusqlite::types::Value;
 use rusqlite::{Connection, OpenFlags};
 use tempfile::TempDir;
 
-use crate::domain::reviews::{Colour, Entry};
+use crate::domain::reviews::{Colour, Entry, Rating};
 use crate::domain::semester::{StartTerm, Term};
 use crate::services::reviews::StartOutcome;
 use crate::services::students::StudentInput;
@@ -188,8 +188,9 @@ fn review_dates() -> Vec<NaiveDate> {
 
 /// A varied entry, the same every run: mostly green, some yellow and red,
 /// a few with no colour, and a few students left without an entry. The
-/// summary fits the colour, and every red and half the yellow entries have
-/// an action point, so the example reads like a real review.
+/// Trivsel text fits the colour, and every red and half the yellow entries
+/// have an action point, so the example reads like a real review. Parathed
+/// follows a pattern of its own and is left out for about a third.
 fn made_up_entry(review: usize, student: i64) -> Option<Entry> {
     const GREEN: [&str; 4] = [
         "Trives på holdet og møder stabilt.",
@@ -230,5 +231,37 @@ fn made_up_entry(review: usize, student: i64) -> Option<Entry> {
         Some(Colour::Yellow) if seed.is_multiple_of(2) => &ACTION_POINTS[point..=point],
         _ => &[],
     };
-    Some(entry(colour, summaries[seed % summaries.len()], points))
+    Some(Entry {
+        readiness: made_up_readiness(review, student),
+        ..entry(colour, summaries[seed % summaries.len()], points)
+    })
+}
+
+/// A Parathed rating that does not follow Trivsel, so switching the
+/// overview shows another picture.
+fn made_up_readiness(review: usize, student: usize) -> Rating {
+    const GREEN: [&str; 3] = [
+        "Klar til praktik efter jul.",
+        "Har fået en praktikplads og glæder sig til at starte.",
+        "Klar til job. Søger selv stillinger.",
+    ];
+    const YELLOW: [&str; 2] = [
+        "På vej mod praktik, men fremmødet skal være stabilt først.",
+        "Øver jobsamtaler. Mangler mere ro på.",
+    ];
+    const RED: [&str; 2] = [
+        "Ikke klar til praktik endnu. Trivslen kommer først.",
+        "Har brug for mere tid, før vi taler om job.",
+    ];
+    let seed = (review * 13 + student * 29) % 100;
+    let (colour, texts): (_, &[&str]) = match seed {
+        0..35 => return Rating::default(),
+        35..65 => (Colour::Green, &GREEN),
+        65..85 => (Colour::Yellow, &YELLOW),
+        _ => (Colour::Red, &RED),
+    };
+    Rating {
+        colour: Some(colour),
+        text: texts[seed % texts.len()].into(),
+    }
 }

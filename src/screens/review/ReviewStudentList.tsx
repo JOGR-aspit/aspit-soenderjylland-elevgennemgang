@@ -2,11 +2,12 @@ import { Check } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
 import type { Review, ReviewStudent } from '../../api';
+import { SCALES } from '../../components/scales';
 import { StatusSwatch } from '../../components/StatusSwatch';
 import type { SemesterGroup } from '../semesterGroups';
 import styles from './ReviewStudentList.module.css';
 import { swatchLabel } from '../../text/colours';
-import { LACKS_COLOUR, progressText } from './reviewText';
+import { LACKS_WELLBEING, progressText } from './reviewText';
 
 interface ReviewStudentListProps {
   review: Review;
@@ -16,8 +17,8 @@ interface ReviewStudentListProps {
 }
 
 /** The students in the review, grouped by semester on the review date, with
- * the colour recorded so far (DESIGN.md Student List, review screen). The
- * order never changes during a review. */
+ * the colours recorded so far, Trivsel then Parathed (DESIGN.md Student
+ * List, review screen). The order never changes during a review. */
 export function ReviewStudentList({
   review,
   groups,
@@ -62,16 +63,25 @@ export function ReviewStudentList({
                   >
                     <span className={styles.text}>
                       <span className={styles.name}>{student.name}</span>
-                      {student.lacksColour && (
-                        <span className={styles.lacksColour}>
-                          {LACKS_COLOUR}
+                      {student.lacksWellbeing && (
+                        <span className={styles.lacksWellbeing}>
+                          {LACKS_WELLBEING}
                         </span>
                       )}
                     </span>
-                    <StatusSwatch
-                      colour={student.colour}
-                      label={swatchLabel(student.colour, review.heldOn)}
-                    />
+                    <span className={styles.swatches}>
+                      {SCALES.map((scale) => (
+                        <StatusSwatch
+                          key={scale}
+                          colour={student.colours[scale]}
+                          label={swatchLabel(
+                            scale,
+                            student.colours[scale],
+                            review.heldOn,
+                          )}
+                        />
+                      ))}
+                    </span>
                   </button>
                 </li>
               );

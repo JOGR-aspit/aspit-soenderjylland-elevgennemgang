@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as api from '../../api';
 import type { ReviewPage, Student } from '../../api';
+import { NO_COLOURS } from '../../test/fixtures';
 import { MainShell } from '../MainShell';
 
 vi.mock('../../api', async (importOriginal) => {
@@ -36,7 +37,7 @@ const review: ReviewPage = {
   today: TODAY,
   earliestStartDate: TODAY,
   canStart: true,
-  limits: { summaryMaxChars: 2000, actionPointMaxChars: 300 },
+  limits: { textMaxChars: 2000, actionPointMaxChars: 300 },
   latest: {
     review: {
       id: 3,
@@ -47,8 +48,8 @@ const review: ReviewPage = {
           id: 1,
           name: 'Mads Hansen',
           semester: 3,
-          colour: null,
-          lacksColour: false,
+          colours: NO_COLOURS,
+          lacksWellbeing: false,
         },
       ],
       progress: { coloured: 0, total: 1, complete: false },
@@ -260,7 +261,7 @@ describe('deleting a student', () => {
       />,
     );
     await user.type(
-      await screen.findByRole('textbox', { name: 'Opsummering' }),
+      await screen.findByRole('textbox', { name: 'Opsummering af trivsel' }),
       'Trives',
     );
     await user.click(screen.getByRole('button', { name: /Se historik/ }));

@@ -3,6 +3,7 @@ import { History } from 'lucide-react';
 import type { Strip } from '../../api';
 import { Button } from '../../components/Button';
 import { ColourStrip } from '../../components/ColourStrip';
+import { SCALES } from '../../components/scales';
 import styles from './StudentStrip.module.css';
 
 interface StudentStripProps {
@@ -11,12 +12,20 @@ interface StudentStripProps {
   onShowHistory: () => void;
 }
 
-/** The current student's colours in the most recent reviews, with the way
- * to their full history (features/overview-and-history.md). */
+/** The current student's colours in the most recent reviews, a strip for
+ * each scale, with the way to their full history
+ * (features/overview-and-history.md, features/trivsel-and-parathed.md). */
 export function StudentStrip({ strip, onShowHistory }: StudentStripProps) {
   return (
     <div className={styles.row}>
-      <ColourStrip strip={strip} label="Farver i de seneste gennemgange" />
+      {SCALES.map((scale) => (
+        <ColourStrip
+          key={scale}
+          scale={scale}
+          strip={strip}
+          reviews="de seneste gennemgange"
+        />
+      ))}
       <span className={styles.history}>
         <Button
           variant="quiet"

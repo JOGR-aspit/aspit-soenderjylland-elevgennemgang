@@ -1,20 +1,25 @@
 import { describe, expect, it } from 'vitest';
 
-import { dateProblemText, limitText, progressText } from './reviewText';
+import {
+  dateProblemText,
+  limitText,
+  progressText,
+  shortLimitText,
+} from './reviewText';
 
 describe('review text', () => {
-  it('says how many students have a colour, and when all have', () => {
+  it('says how many students have a Trivsel colour, and when all have', () => {
     expect(progressText({ coloured: 18, total: 25, complete: false })).toBe(
-      '18 af 25 elever har en farve',
+      '18 af 25 elever har en farve for trivsel',
     );
     expect(progressText({ coloured: 25, total: 25, complete: true })).toBe(
-      'Alle 25 elever har en farve',
+      'Alle 25 elever har en farve for trivsel',
     );
     expect(progressText({ coloured: 0, total: 1, complete: false })).toBe(
-      '0 af 1 elev har en farve',
+      '0 af 1 elev har en farve for trivsel',
     );
     expect(progressText({ coloured: 1, total: 1, complete: true })).toBe(
-      'Eleven har en farve',
+      'Eleven har en farve for trivsel',
     );
     expect(progressText({ coloured: 0, total: 0, complete: false })).toBe(
       'Der er ingen elever i denne gennemgang.',
@@ -34,8 +39,9 @@ describe('review text', () => {
   });
 
   it('says how long a field may be, with Danish thousands', () => {
-    expect(limitText(2000, 'Opsummeringen')).toBe(
-      'Opsummeringen kan højst have 2.000 tegn.',
+    expect(limitText(300, 'En handling')).toBe(
+      'En handling kan højst have 300 tegn.',
     );
+    expect(shortLimitText(2000)).toBe('Højst 2.000 tegn.');
   });
 });

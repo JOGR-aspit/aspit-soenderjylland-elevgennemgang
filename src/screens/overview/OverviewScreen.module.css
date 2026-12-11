@@ -8,6 +8,14 @@
   height: calc(100vh - var(--header-height) - 2 * var(--stack-xl));
 }
 
+/* The toggle sits after the title, where the eye starts reading. */
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--stack-md) var(--stack-xl);
+}
+
 .title {
   font: var(--headline-md);
 }

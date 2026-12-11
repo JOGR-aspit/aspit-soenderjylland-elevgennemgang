@@ -1,27 +1,28 @@
-import type { Colour, Entry } from '../../api';
+import type { ByScale, Entry, Rating } from '../../api';
 import { fieldsFor, texts, type ActionPointField } from './actionPoints';
 
-/** A student's entry as the editor holds it while it is typed. The editor's
- * copy is what the screen shows; the core only gets a copy to save, so its
- * answers never overwrite what the typist has typed since. */
-export interface Draft {
-  colour: Colour | null;
-  summary: string;
+/** A student's entry as the editor holds it while it is typed: a rating on
+ * each scale and the action point fields. The editor's copy is what the
+ * screen shows; the core only gets a copy to save, so its answers never
+ * overwrite what the typist has typed since. */
+export interface Draft extends ByScale<Rating> {
   actionPoints: readonly ActionPointField[];
 }
 
+const NO_RATING: Rating = { colour: null, text: '' };
+
 export function draftFor(entry: Entry | null): Draft {
   return {
-    colour: entry?.colour ?? null,
-    summary: entry?.summary ?? '',
+    wellbeing: entry?.wellbeing ?? NO_RATING,
+    readiness: entry?.readiness ?? NO_RATING,
     actionPoints: fieldsFor(entry?.actionPoints ?? []),
   };
 }
 
 export function entryFrom(draft: Draft): Entry {
   return {
-    colour: draft.colour,
-    summary: draft.summary,
+    wellbeing: draft.wellbeing,
+    readiness: draft.readiness,
     actionPoints: texts(draft.actionPoints),
   };
 }

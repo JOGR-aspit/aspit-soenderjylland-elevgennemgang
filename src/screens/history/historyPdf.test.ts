@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { History, PdfBlock, Student } from '../../api';
+import { entry, rating } from '../../test/fixtures';
 import { pdfDocument, pdfFileName } from './historyPdf';
 
 const mads: Student = {
@@ -29,18 +30,19 @@ describe("the PDF of a student's history", () => {
           reviewId: 1,
           heldOn: '2026-03-10',
           semester: 2,
-          entry: {
-            colour: 'green',
-            summary: 'Trives.\nGod uge.',
-            actionPoints: ['Ring til mor', 'Ros arbejdet'],
-          },
+          entry: entry(
+            'green',
+            'Trives.\nGod uge.',
+            ['Ring til mor', 'Ros arbejdet'],
+            rating('yellow', 'Søger praktik.'),
+          ),
         },
         { reviewId: 2, heldOn: '2026-08-12', semester: 3, entry: null },
         {
           reviewId: 3,
           heldOn: '2026-12-09',
           semester: 3,
-          entry: { colour: null, summary: '', actionPoints: [] },
+          entry: entry(null, ''),
         },
       ]),
     );
@@ -53,13 +55,18 @@ describe("the PDF of a student's history", () => {
         'note',
         'Gemt den 10. december 2026 fra Elevgennemgang, AspIT Sønderjylland.',
       ),
-      block('heading', '9. december 2026 · 3. semester · Ingen farve'),
+      block('heading', '9. december 2026 · 3. semester'),
+      block('label', 'Trivsel: Ingen farve'),
+      block('label', 'Parathed: Ingen farve'),
       block('label', 'Handlinger'),
       block('text', 'Ingen handlinger'),
       block('heading', '12. august 2026 · 3. semester'),
       block('text', 'Ingen vurdering i denne gennemgang'),
-      block('heading', '10. marts 2026 · 2. semester · Grøn'),
+      block('heading', '10. marts 2026 · 2. semester'),
+      block('label', 'Trivsel: Grøn'),
       block('text', 'Trives.\nGod uge.'),
+      block('label', 'Parathed: Gul'),
+      block('text', 'Søger praktik.'),
       block('label', 'Handlinger'),
       block('point', 'Ring til mor'),
       block('point', 'Ros arbejdet'),

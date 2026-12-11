@@ -8,7 +8,8 @@ import type {
   PdfDocument,
   PdfStyle,
 } from '../../api';
-import { COLOUR_NAMES } from '../../text/colours';
+import { SCALES } from '../../components/scales';
+import { ratingText } from '../../text/colours';
 import { longDate } from '../../text/dates';
 import {
   NOT_STARTED_ON_REVIEW_DATE,
@@ -19,8 +20,8 @@ import { startedAndLeftText } from '../../text/students';
 const block = (style: PdfStyle, text: string): PdfBlock => ({ style, text });
 
 /** The student, where the PDF is from, then every review newest first with
- * the date, the semester then, the colour as a word, the summary and the
- * action points. */
+ * the date, the semester then, each scale's colour as a word with its
+ * text, and the action points. */
 export function pdfDocument({ student, reviews, today }: History): PdfDocument {
   const details = startedAndLeftText(student);
   const blocks = [
@@ -51,10 +52,15 @@ function reviewBlocks({ heldOn, semester, entry }: HistoryReview): PdfBlock[] {
       block('text', 'Ingen vurdering i denne gennemgang'),
     ];
   }
-  const colour = entry.colour ? COLOUR_NAMES[entry.colour] : 'Ingen farve';
   return [
-    block('heading', [...when, colour].join(' · ')),
-    ...(entry.summary ? [block('text', entry.summary)] : []),
+    block('heading', when.join(' · ')),
+    ...SCALES.flatMap((scale) => {
+      const { colour, text } = entry[scale];
+      return [
+        block('label', ratingText(scale, colour)),
+        ...(text ? [block('text', text)] : []),
+      ];
+    }),
     block('label', 'Handlinger'),
     ...(entry.actionPoints.length > 0
       ? entry.actionPoints.map((point) => block('point', point))

@@ -5,9 +5,9 @@ use std::collections::HashMap;
 
 use chrono::NaiveDate;
 use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, Row, params};
 
-use crate::domain::reviews::{Colour, Entry};
+use crate::domain::reviews::{ByScale, Colour, Colours, Entry, Rating};
 use crate::error::AppError;
 use crate::storage::database::Database;
 use crate::storage::sqlite_errors;
@@ -29,14 +29,19 @@ pub struct PreviousEntryRecord {
     pub entry: Entry,
 }
 
-/// A student took part in a review, with this colour or none.
+/// A student took part in a review, with these colours.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ParticipationRecord {
     pub review_id: i64,
     pub student_id: i64,
-    /// `None` without an entry, or with an entry that has no colour.
-    pub colour: Option<Colour>,
+    /// `None` on a scale without an entry, or with an entry that has no
+    /// colour on that scale.
+    pub colours: Colours,
 }
+
+/// The columns of an entry's two ratings, in the order `ratings` reads them.
+const RATING_COLUMNS: &str =
+    "e.wellbeing_colour, e.wellbeing_text, e.readiness_colour, e.readiness_text";
 
 /// A review a student took part in, with their entry if they have one.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -118,16 +123,18 @@ impl Database {
     pub fn entries(&self, review_id: i64) -> Result<HashMap<i64, Entry>, AppError> {
         let mut statement = self
             .conn
-            .prepare("SELECT id, student_id, colour, summary FROM entries WHERE review_id = ?1")
+            .prepare(&format!(
+                "SELECT e.id, e.student_id, {RATING_COLUMNS} FROM entries e WHERE review_id = ?1"
+            ))
             .map_err(on_read)?;
         let rows = statement
             .query_map([review_id], |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+                Ok((row.get(0)?, row.get(1)?, ratings(row, 2)?))
             })
             .map_err(on_read)?;
         rows.map(|row| {
-            let (entry_id, student_id, colour, summary) = row.map_err(on_read)?;
-            let entry = entry_with_action_points(&self.conn, entry_id, colour, summary)?;
+            let (entry_id, student_id, ratings) = row.map_err(on_read)?;
+            let entry = entry_with_action_points(&self.conn, entry_id, ratings)?;
             Ok((student_id, entry))
         })
         .collect()
@@ -142,9 +149,9 @@ impl Database {
     ) -> Result<Vec<PreviousEntryRecord>, AppError> {
         let mut statement = self
             .conn
-            .prepare(
-                "SELECT entry_id, student_id, held_on, colour, summary FROM (
-                     SELECT e.id AS entry_id, e.student_id, r.held_on, e.colour, e.summary,
+            .prepare(&format!(
+                "SELECT * FROM (
+                     SELECT e.id, e.student_id, r.held_on, {RATING_COLUMNS},
                             row_number() OVER (
                                 PARTITION BY e.student_id ORDER BY r.held_on DESC, r.id DESC
                             ) AS newest
@@ -154,37 +161,31 @@ impl Database {
                            SELECT student_id FROM review_participants WHERE review_id = ?2
                        )
                  )
-                 WHERE newest = 1",
-            )
+                 WHERE newest = 1"
+            ))
             .map_err(on_read)?;
         let rows = statement
             .query_map(params![review.held_on, review.id], |row| {
-                Ok((
-                    row.get(0)?,
-                    row.get(1)?,
-                    row.get(2)?,
-                    row.get(3)?,
-                    row.get(4)?,
-                ))
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, ratings(row, 3)?))
             })
             .map_err(on_read)?;
         rows.map(|row| {
-            let (entry_id, student_id, held_on, colour, summary) = row.map_err(on_read)?;
+            let (entry_id, student_id, held_on, ratings) = row.map_err(on_read)?;
             Ok(PreviousEntryRecord {
                 student_id,
                 held_on,
-                entry: entry_with_action_points(&self.conn, entry_id, colour, summary)?,
+                entry: entry_with_action_points(&self.conn, entry_id, ratings)?,
             })
         })
         .collect()
     }
 
-    /// Who took part in each review, with their colour there.
+    /// Who took part in each review, with their colours there.
     pub fn participations(&self) -> Result<Vec<ParticipationRecord>, AppError> {
         let mut statement = self
             .conn
             .prepare(
-                "SELECT p.review_id, p.student_id, e.colour
+                "SELECT p.review_id, p.student_id, e.wellbeing_colour, e.readiness_colour
                  FROM review_participants p
                  LEFT JOIN entries e
                      ON e.review_id = p.review_id AND e.student_id = p.student_id",
@@ -195,7 +196,10 @@ impl Database {
                 Ok(ParticipationRecord {
                     review_id: row.get(0)?,
                     student_id: row.get(1)?,
-                    colour: row.get(2)?,
+                    colours: ByScale {
+                        wellbeing: row.get(2)?,
+                        readiness: row.get(3)?,
+                    },
                 })
             })
             .map_err(on_read)?;
@@ -207,15 +211,15 @@ impl Database {
     pub fn student_reviews(&self, student_id: i64) -> Result<Vec<StudentReviewRecord>, AppError> {
         let mut statement = self
             .conn
-            .prepare(
-                "SELECT r.id, r.held_on, e.id, e.colour, e.summary
+            .prepare(&format!(
+                "SELECT r.id, r.held_on, e.id, {RATING_COLUMNS}
                  FROM review_participants p
                  JOIN reviews r ON r.id = p.review_id
                  LEFT JOIN entries e
                      ON e.review_id = p.review_id AND e.student_id = p.student_id
                  WHERE p.student_id = ?1
-                 ORDER BY r.held_on, r.id",
-            )
+                 ORDER BY r.held_on, r.id"
+            ))
             .map_err(on_read)?;
         let rows = statement
             .query_map([student_id], |row| {
@@ -225,17 +229,14 @@ impl Database {
                         held_on: row.get(1)?,
                     },
                     row.get::<_, Option<i64>>(2)?,
-                    row.get(3)?,
-                    row.get::<_, Option<String>>(4)?,
+                    ratings(row, 3)?,
                 ))
             })
             .map_err(on_read)?;
         rows.map(|row| {
-            let (review, entry_id, colour, summary) = row.map_err(on_read)?;
+            let (review, entry_id, ratings) = row.map_err(on_read)?;
             let entry = entry_id
-                .map(|id| {
-                    entry_with_action_points(&self.conn, id, colour, summary.unwrap_or_default())
-                })
+                .map(|id| entry_with_action_points(&self.conn, id, ratings))
                 .transpose()?;
             Ok(StudentReviewRecord { review, entry })
         })
@@ -263,12 +264,23 @@ impl Database {
             Some(entry) => {
                 let entry_id: i64 = transaction
                     .query_row(
-                        "INSERT INTO entries (review_id, student_id, colour, summary)
-                         VALUES (?1, ?2, ?3, ?4)
+                        "INSERT INTO entries (review_id, student_id,
+                             wellbeing_colour, wellbeing_text, readiness_colour, readiness_text)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
                          ON CONFLICT (review_id, student_id)
-                         DO UPDATE SET colour = excluded.colour, summary = excluded.summary
+                         DO UPDATE SET wellbeing_colour = excluded.wellbeing_colour,
+                             wellbeing_text = excluded.wellbeing_text,
+                             readiness_colour = excluded.readiness_colour,
+                             readiness_text = excluded.readiness_text
                          RETURNING id",
-                        params![review_id, student_id, entry.colour, entry.summary],
+                        params![
+                            review_id,
+                            student_id,
+                            entry.wellbeing.colour,
+                            entry.wellbeing.text,
+                            entry.readiness.colour,
+                            entry.readiness.text,
+                        ],
                         |row| row.get(0),
                     )
                     .map_err(on_write)?;
@@ -290,11 +302,25 @@ impl Database {
     }
 }
 
+/// The two ratings in the four columns from `first` on, as `RATING_COLUMNS`
+/// names them. The texts are NULL where a left join found no entry.
+fn ratings(row: &Row<'_>, first: usize) -> rusqlite::Result<ByScale<Rating>> {
+    let rating = |colour, text| -> rusqlite::Result<Rating> {
+        Ok(Rating {
+            colour: row.get(colour)?,
+            text: row.get::<_, Option<String>>(text)?.unwrap_or_default(),
+        })
+    };
+    Ok(ByScale {
+        wellbeing: rating(first, first + 1)?,
+        readiness: rating(first + 2, first + 3)?,
+    })
+}
+
 fn entry_with_action_points(
     conn: &Connection,
     entry_id: i64,
-    colour: Option<Colour>,
-    summary: String,
+    ratings: ByScale<Rating>,
 ) -> Result<Entry, AppError> {
     let mut statement = conn
         .prepare_cached("SELECT text FROM action_points WHERE entry_id = ?1 ORDER BY position")
@@ -305,8 +331,8 @@ fn entry_with_action_points(
         .collect::<Result<_, _>>()
         .map_err(on_read)?;
     Ok(Entry {
-        colour,
-        summary,
+        wellbeing: ratings.wellbeing,
+        readiness: ratings.readiness,
         action_points,
     })
 }
@@ -357,11 +383,22 @@ mod tests {
         NaiveDate::from_ymd_opt(year, month, day).unwrap()
     }
 
-    fn entry(colour: Option<Colour>, summary: &str, action_points: &[&str]) -> Entry {
+    /// An entry with a Trivsel colour and text.
+    fn entry(colour: Option<Colour>, text: &str, action_points: &[&str]) -> Entry {
         Entry {
-            colour,
-            summary: summary.into(),
+            wellbeing: Rating {
+                colour,
+                text: text.into(),
+            },
+            readiness: Rating::default(),
             action_points: action_points.iter().map(|&point| point.into()).collect(),
+        }
+    }
+
+    fn readiness(colour: Option<Colour>, text: &str) -> Rating {
+        Rating {
+            colour,
+            text: text.into(),
         }
     }
 
@@ -420,7 +457,7 @@ mod tests {
     }
 
     #[test]
-    fn lists_who_took_part_in_each_review_with_their_colour() {
+    fn lists_who_took_part_in_each_review_with_their_colours() {
         let (_dir, mut database, first) = database_with_review();
         database.insert_student("Åse Bøgh", august(2026)).unwrap();
         let second = database.insert_review(date(2026, 12, 9), &[1, 3]).unwrap();
@@ -430,25 +467,31 @@ mod tests {
         database
             .save_entry(first, 2, Some(&entry(None, "Trives.", &[])))
             .unwrap();
-        database
-            .save_entry(second, 3, Some(&entry(Some(Colour::Red), "", &[])))
-            .unwrap();
+        let both = Entry {
+            readiness: readiness(Some(Colour::Yellow), ""),
+            ..entry(Some(Colour::Red), "", &[])
+        };
+        database.save_entry(second, 3, Some(&both)).unwrap();
 
         let mut taken_part: Vec<_> = database
             .participations()
             .unwrap()
             .into_iter()
-            .map(|p| (p.review_id, p.student_id, p.colour))
+            .map(|p| (p.review_id, p.student_id, p.colours))
             .collect();
         taken_part.sort_unstable_by_key(|&(review, student, _)| (review, student));
 
+        let colours = |wellbeing, readiness| ByScale {
+            wellbeing,
+            readiness,
+        };
         assert_eq!(
             taken_part,
             [
-                (first, 1, Some(Colour::Green)),
-                (first, 2, None),
-                (second, 1, None),
-                (second, 3, Some(Colour::Red)),
+                (first, 1, colours(Some(Colour::Green), None)),
+                (first, 2, colours(None, None)),
+                (second, 1, colours(None, None)),
+                (second, 3, colours(Some(Colour::Red), Some(Colour::Yellow))),
             ]
         );
     }
@@ -470,6 +513,28 @@ mod tests {
         assert_eq!(reviews[0].entry, Some(kept));
         assert_eq!(reviews[1].entry, None);
         assert!(database.student_reviews(7).unwrap().is_empty());
+    }
+
+    #[test]
+    fn keeps_both_ratings_of_an_entry() {
+        let (_dir, mut database, review) = database_with_review();
+        let later = database.insert_review(date(2026, 12, 10), &[1]).unwrap();
+        let both = Entry {
+            readiness: readiness(Some(Colour::Green), "Klar til praktik."),
+            ..entry(Some(Colour::Yellow), "Sover dårligt.", &["Ring til mor"])
+        };
+        database.save_entry(review, 1, Some(&both)).unwrap();
+
+        assert_eq!(database.entries(review).unwrap()[&1], both);
+        assert_eq!(
+            database.student_reviews(1).unwrap()[0].entry,
+            Some(both.clone())
+        );
+        let later = ReviewRecord {
+            id: later,
+            held_on: date(2026, 12, 10),
+        };
+        assert_eq!(database.previous_entries(later).unwrap()[0].entry, both);
     }
 
     #[test]
@@ -555,20 +620,33 @@ mod tests {
     fn the_tables_refuse_data_the_rules_do_not_allow() {
         let (_dir, database, review) = database_with_review();
         let conn = &database.conn;
-        let insert_entry = |student: i64, colour: &str, summary: &str| {
+        let insert_entry = |colours: [&str; 2], texts: [&str; 2]| {
             conn.execute(
-                "INSERT INTO entries (review_id, student_id, colour, summary)
-                 VALUES (?1, ?2, ?3, ?4)",
-                params![review, student, colour, summary],
+                "INSERT INTO entries (review_id, student_id,
+                     wellbeing_colour, wellbeing_text, readiness_colour, readiness_text)
+                 VALUES (?1, 1, ?2, ?3, ?4, ?5)",
+                params![review, colours[0], texts[0], colours[1], texts[1]],
             )
         };
+        let long = "x".repeat(2001);
 
-        assert!(insert_entry(1, "blue", "").is_err(), "not a colour");
         assert!(
-            insert_entry(1, "red", &"x".repeat(2001)).is_err(),
-            "long summary"
+            insert_entry(["blue", "red"], ["", ""]).is_err(),
+            "not a colour"
         );
-        assert!(insert_entry(1, "red", "").is_ok());
+        assert!(
+            insert_entry(["red", "blue"], ["", ""]).is_err(),
+            "not a colour"
+        );
+        assert!(
+            insert_entry(["red", "red"], [&long, ""]).is_err(),
+            "long Trivsel text"
+        );
+        assert!(
+            insert_entry(["red", "red"], ["", &long]).is_err(),
+            "long Parathed text"
+        );
+        assert!(insert_entry(["red", "green"], ["", ""]).is_ok());
         let insert_point = |text: &str| {
             conn.execute(
                 "INSERT INTO action_points (entry_id, position, text) VALUES (1, 0, ?1)",

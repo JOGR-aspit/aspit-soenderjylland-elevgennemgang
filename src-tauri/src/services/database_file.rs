@@ -122,6 +122,7 @@ mod tests {
     use super::*;
     use crate::services::test_support::NOW;
     use crate::storage::backups::BackupFailure;
+    use crate::storage::migrations::{MIGRATIONS, latest_version};
     use crate::storage::test_support::{file_at_version, schema_version_of};
 
     struct Fixture {
@@ -248,7 +249,7 @@ mod tests {
             .file("elevgennemgang-sikkerhedskopier")
             .join("elevgennemgang-2026-12-09-140512.sqlite");
         assert_eq!(schema_version_of(&copy), 1, "the file as it was");
-        assert_eq!(schema_version_of(&path), 2);
+        assert_eq!(schema_version_of(&path), latest_version(MIGRATIONS));
     }
 
     #[test]
@@ -268,7 +269,11 @@ mod tests {
                 reason: BackupFailure::Failed,
             })
         );
-        assert_eq!(schema_version_of(&path), 2, "migrated anyway");
+        assert_eq!(
+            schema_version_of(&path),
+            latest_version(MIGRATIONS),
+            "migrated anyway"
+        );
     }
 
     #[test]

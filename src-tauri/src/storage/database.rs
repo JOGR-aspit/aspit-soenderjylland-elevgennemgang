@@ -341,6 +341,58 @@ mod tests {
     }
 
     #[test]
+    fn a_file_from_v0_1_0_keeps_its_colours_and_summaries_as_trivsel() {
+        let (_dir, path) = temp_path("elevgennemgang.sqlite");
+        let database =
+            Database::open_with_migrations(&path, OpenMode::Create, &MIGRATIONS[..2], |_| {})
+                .unwrap();
+        database
+            .connection()
+            .execute_batch(
+                "INSERT INTO students (name, start_month) VALUES ('Mads Hansen', '2025-08-01');
+                 INSERT INTO reviews (held_on) VALUES ('2026-12-09');
+                 INSERT INTO review_participants (review_id, student_id) VALUES (1, 1);
+                 INSERT INTO entries (review_id, student_id, colour, summary)
+                     VALUES (1, 1, 'yellow', 'Sover dårligt.');",
+            )
+            .unwrap();
+        drop(database);
+
+        let database = Database::open(&path, OpenMode::Existing, |_| {}).unwrap();
+
+        let conn = database.connection();
+        let kept: (String, String, Option<String>, String) = conn
+            .query_row(
+                "SELECT wellbeing_colour, wellbeing_text, readiness_colour, readiness_text
+                 FROM entries",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+            .unwrap();
+        assert_eq!(
+            kept,
+            (
+                "yellow".into(),
+                "Sover dårligt.".into(),
+                None,
+                String::new()
+            )
+        );
+        let refused = |sql: &str| conn.execute(sql, []).is_err();
+        assert!(
+            refused("UPDATE entries SET wellbeing_colour = 'blue'"),
+            "the renamed column keeps its check"
+        );
+        assert!(refused("UPDATE entries SET readiness_colour = 'blue'"));
+        assert!(refused(
+            "UPDATE entries SET readiness_text = printf('%.2001c', 'x')"
+        ));
+        assert!(refused(
+            "UPDATE entries SET wellbeing_text = printf('%.2001c', 'x')"
+        ));
+    }
+
+    #[test]
     fn a_file_from_milestone_2_gets_the_review_tables_and_keeps_its_students() {
         let (_dir, path) = temp_path("elevgennemgang.sqlite");
         let database =
@@ -358,7 +410,7 @@ mod tests {
         let database = Database::open(&path, OpenMode::Existing, |_| {}).unwrap();
 
         let conn = database.connection();
-        assert_eq!(schema_version(conn), 2);
+        assert_eq!(schema_version(conn), latest_version(MIGRATIONS));
         for table in ["reviews", "review_participants", "entries", "action_points"] {
             assert!(table_exists(conn, table), "{table} exists");
         }

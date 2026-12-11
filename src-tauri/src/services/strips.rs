@@ -1,5 +1,7 @@
-//! The colour history strip (DESIGN.md): each student's colour in each
-//! review, read once for all students on a screen.
+//! The colour history strip (DESIGN.md): each student's colours in each
+//! review, read once for all students on a screen. A strip carries both
+//! scales, and the interface draws the one it shows
+//! (features/trivsel-and-parathed.md).
 
 use std::collections::HashMap;
 
@@ -7,7 +9,7 @@ use chrono::NaiveDate;
 use serde::Serialize;
 
 use crate::domain::history::{self, ColourDrop};
-use crate::domain::reviews::Colour;
+use crate::domain::reviews::{ByScale, Colours};
 use crate::error::AppError;
 use crate::storage::database::Database;
 use crate::storage::reviews::ReviewRecord;
@@ -17,21 +19,21 @@ use crate::storage::reviews::ReviewRecord;
 #[serde(rename_all = "camelCase")]
 pub struct Swatch {
     pub held_on: NaiveDate,
-    /// `None` when the student took part without a colour.
-    pub colour: Option<Colour>,
+    /// `None` on a scale where the student took part without a colour.
+    pub colours: Colours,
 }
 
 /// One place per review, oldest first: `None` where the student was not in
 /// the review, so strips line up across students.
 pub type Strip = Vec<Option<Swatch>>;
 
-/// Every review, and every student's colour in the reviews they took part
+/// Every review, and every student's colours in the reviews they took part
 /// in.
 pub struct ColourHistory {
     /// Oldest first.
     pub reviews: Vec<ReviewRecord>,
     /// By review and student ID.
-    taken_part: HashMap<(i64, i64), Option<Colour>>,
+    taken_part: HashMap<(i64, i64), Colours>,
 }
 
 impl ColourHistory {
@@ -39,7 +41,7 @@ impl ColourHistory {
         let taken_part = database
             .participations()?
             .into_iter()
-            .map(|place| ((place.review_id, place.student_id), place.colour))
+            .map(|place| ((place.review_id, place.student_id), place.colours))
             .collect();
         Ok(Self {
             reviews: database.reviews()?,
@@ -54,21 +56,22 @@ impl ColourHistory {
             .map(|review| {
                 self.taken_part
                     .get(&(review.id, student_id))
-                    .map(|&colour| Swatch {
+                    .map(|&colours| Swatch {
                         held_on: review.held_on,
-                        colour,
+                        colours,
                     })
             })
             .collect()
     }
 
-    /// Whether the student has dropped, over every review they took part in
-    /// (FR-022).
-    pub fn colour_drop(&self, student_id: i64) -> Option<ColourDrop> {
-        history::colour_drop(
-            self.reviews
-                .iter()
-                .filter_map(|review| self.taken_part.get(&(review.id, student_id)).copied()),
-        )
+    /// Whether the student has dropped on each scale, over every review they
+    /// took part in (FR-022).
+    pub fn colour_drops(&self, student_id: i64) -> ByScale<Option<ColourDrop>> {
+        let colours: Vec<Colours> = self
+            .reviews
+            .iter()
+            .filter_map(|review| self.taken_part.get(&(review.id, student_id)).copied())
+            .collect();
+        history::colour_drops(&colours)
     }
 }

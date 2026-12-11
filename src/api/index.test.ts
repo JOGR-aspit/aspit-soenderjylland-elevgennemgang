@@ -131,8 +131,8 @@ describe('commands', () => {
     });
 
     const entry = {
-      colour: 'yellow',
-      summary: 'Trives.',
+      wellbeing: { colour: 'yellow', text: 'Trives.' },
+      readiness: { colour: null, text: 'Søger praktik.' },
       actionPoints: ['Ring til mor'],
     } as const;
     await saveEntry(2, 5, { ...entry, actionPoints: [...entry.actionPoints] });

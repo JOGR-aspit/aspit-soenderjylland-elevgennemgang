@@ -1,6 +1,7 @@
 import { useId } from 'react';
 
 import type { ActionPointList, StudentActionPoints } from '../../api';
+import { SCALES } from '../../components/scales';
 import { StatusSwatch } from '../../components/StatusSwatch';
 import { swatchLabel } from '../../text/colours';
 import { inSemesterOrder } from '../semesterGroups';
@@ -40,17 +41,23 @@ interface StudentGroupProps {
   onOpen: () => void;
 }
 
-/** The student's colour and name, which opens them on the review screen,
- * then their action points in the order they were typed. */
+/** The student's colours, Trivsel then Parathed, and name, which opens them
+ * on the review screen, then their action points in the order they were
+ * typed. */
 function StudentGroup({ student, heldOn, onOpen }: StudentGroupProps) {
   const nameId = useId();
   return (
     <li className={styles.group}>
       <h2 className={styles.heading}>
-        <StatusSwatch
-          colour={student.colour}
-          label={swatchLabel(student.colour, heldOn)}
-        />
+        <span className={styles.swatches}>
+          {SCALES.map((scale) => (
+            <StatusSwatch
+              key={scale}
+              colour={student.colours[scale]}
+              label={swatchLabel(scale, student.colours[scale], heldOn)}
+            />
+          ))}
+        </span>
         <button
           id={nameId}
           type="button"

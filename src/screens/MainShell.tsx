@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 
-import { closeWindow, type DatabaseInfo, type Theme } from '../api';
+import { closeWindow, type DatabaseInfo, type Scale, type Theme } from '../api';
 import { AppHeader } from '../components/AppHeader';
 import { BackupBanner } from '../components/BackupBanner';
 import { SaveBanner } from '../components/SaveBanner';
@@ -38,6 +38,9 @@ export function MainShell({
   const { saving, retry, flush } = saver;
   const place = useShellPlace(flush);
   const [reviewMemory, setReviewMemory] = useState<ReviewMemory | null>(null);
+  /** The overview's scale: kept while the window is open, never stored, so
+   * every meeting starts on Trivsel (features/trivsel-and-parathed.md). */
+  const [overviewScale, setOverviewScale] = useState<Scale>('wellbeing');
   const [leaving, setLeaving] = useState<Leaving | null>(null);
 
   const backup = useBackupProblem(database.backupProblem);
@@ -97,6 +100,8 @@ export function MainShell({
         return (
           <OverviewScreen
             flush={flush}
+            scale={overviewScale}
+            onScaleChange={setOverviewScale}
             returnTo={place.returnTo}
             onShowHistory={place.showHistory}
             onShowStudents={() => {

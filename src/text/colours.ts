@@ -1,6 +1,7 @@
-// Danish names for a student's colour, wherever a colour is shown.
+// Danish names for the scales and a student's colours, wherever a colour is
+// shown (features/trivsel-and-parathed.md).
 
-import type { Colour, ColourDrop } from '../api';
+import type { Colour, ColourDrop, Scale } from '../api';
 import { longDate } from './dates';
 
 export const COLOUR_NAMES: Record<Colour, string> = {
@@ -9,15 +10,43 @@ export const COLOUR_NAMES: Record<Colour, string> = {
   red: 'Rød',
 };
 
-/** The accessible name of a status swatch: the colour and the date of the
- * review it is from (DESIGN.md Accessibility of Colour). */
-export function swatchLabel(colour: Colour | null, heldOn: string): string {
+/** The user named the scales; they are written the same everywhere. */
+export const SCALE_NAMES: Record<Scale, string> = {
+  wellbeing: 'Trivsel',
+  readiness: 'Parathed',
+};
+
+/** "Trivslen", "Paratheden": the scale as the subject of a sentence. */
+const SCALE_SUBJECTS: Record<Scale, string> = {
+  wellbeing: 'Trivslen',
+  readiness: 'Paratheden',
+};
+
+/** The scale and its colour, for example "Trivsel: Gul" or "Parathed:
+ * Ingen farve". */
+export function ratingText(scale: Scale, colour: Colour | null): string {
   const name = colour ? COLOUR_NAMES[colour] : 'Ingen farve';
-  return `${name}, ${longDate(heldOn)}`;
+  return `${SCALE_NAMES[scale]}: ${name}`;
 }
 
-/** What changed for a student who dropped, for example "Faldet fra Grøn
- * til Gul" (DESIGN.md Drop Marker). */
-export function dropText({ from, to }: ColourDrop): string {
-  return `Faldet fra ${COLOUR_NAMES[from]} til ${COLOUR_NAMES[to]}`;
+/** The accessible name of a status swatch: the scale, the colour and the
+ * date of the review it is from (DESIGN.md Accessibility of Colour). */
+export function swatchLabel(
+  scale: Scale,
+  colour: Colour | null,
+  heldOn: string,
+): string {
+  return `${ratingText(scale, colour)}, ${longDate(heldOn)}`;
+}
+
+/** What changed for a student who dropped on a scale, for example
+ * "Paratheden er faldet fra Grøn til Gul" (DESIGN.md Drop Marker). */
+export function dropText(scale: Scale, { from, to }: ColourDrop): string {
+  return `${SCALE_SUBJECTS[scale]} er faldet fra ${COLOUR_NAMES[from]} til ${COLOUR_NAMES[to]}`;
+}
+
+/** The strip of a scale, for its accessible name, for example "Trivsel i
+ * de seneste gennemgange". */
+export function stripLabel(scale: Scale, reviews: string): string {
+  return `${SCALE_NAMES[scale]} i ${reviews}`;
 }

@@ -1,3 +1,18 @@
+/* The scale's name, then its swatches. The name has a fixed width, so two
+   strips stacked or side by side start their swatches in line. */
+.labelled {
+  display: flex;
+  align-items: center;
+  gap: var(--stack-md);
+}
+
+.scale {
+  flex: none;
+  width: var(--scale-name-width);
+  font: var(--label-md);
+  color: var(--on-surface-variant);
+}
+
 .strip {
   display: flex;
   flex-wrap: wrap;

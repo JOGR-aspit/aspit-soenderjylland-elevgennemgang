@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 
 import type { History, Student } from '../../api';
 import { ColourStrip } from '../../components/ColourStrip';
-import { ColourOnDate, EntryText } from '../../components/PastEntry';
+import { EntryDate, EntryText } from '../../components/PastEntry';
+import { coloursOf, SCALES } from '../../components/scales';
 import { useFocusOnChange } from '../../components/useFocusOnChange';
 import { semesterTitle } from '../../text/semesters';
 import {
@@ -12,8 +13,9 @@ import {
 } from '../../text/students';
 import styles from './HistoryView.module.css';
 
-/** The header, the full strip and every entry, newest first (DESIGN.md
- * History). Choosing a swatch moves to its review's entry. */
+/** The header, the full strip of each scale and every entry, newest first
+ * (DESIGN.md History). Choosing a swatch in either strip moves to its
+ * review's entry. */
 export function HistoryView({ history }: { history: History }) {
   const { student, reviews } = history;
   const nameRef = useFocusOnChange<HTMLHeadingElement>(student.id);
@@ -21,6 +23,10 @@ export function HistoryView({ history }: { history: History }) {
   /** The review whose swatch was chosen in the strip. */
   const [chosen, setChosen] = useState<number | null>(null);
   const newestFirst = reviews.toReversed();
+  const strip = reviews.map(({ heldOn, entry }) => ({
+    heldOn,
+    colours: coloursOf(entry),
+  }));
 
   function showEntry(index: number) {
     const review = reviews[index];
@@ -40,16 +46,16 @@ export function HistoryView({ history }: { history: History }) {
           {student.name}
         </h1>
         <p className={styles.details}>{detailsText(student)}</p>
-        {reviews.length > 0 && (
-          <ColourStrip
-            strip={reviews.map(({ heldOn, entry }) => ({
-              heldOn,
-              colour: entry?.colour ?? null,
-            }))}
-            label="Farver i gennemgangene"
-            onSelect={showEntry}
-          />
-        )}
+        {reviews.length > 0 &&
+          SCALES.map((scale) => (
+            <ColourStrip
+              key={scale}
+              scale={scale}
+              strip={strip}
+              reviews="gennemgangene"
+              onSelect={showEntry}
+            />
+          ))}
       </div>
       {reviews.length === 0 ? (
         <p className={styles.none}>Ingen gennemgange endnu</p>
@@ -63,11 +69,7 @@ export function HistoryView({ history }: { history: History }) {
               tabIndex={-1}
               className={styles.entry}
             >
-              <ColourOnDate
-                as="h2"
-                colour={entry?.colour ?? null}
-                heldOn={heldOn}
-              />
+              <EntryDate as="h2" heldOn={heldOn} />
               {entry ? (
                 <EntryText entry={entry} headingLevel={3} />
               ) : (

@@ -1,12 +1,26 @@
 .when {
-  display: flex;
-  align-items: center;
-  gap: var(--stack-sm);
+  margin: 0;
   font: var(--label-lg);
   color: var(--on-surface);
 }
 
-.summary {
+/* A scale's colour with its text under it. */
+.rating {
+  display: grid;
+  gap: var(--stack-xs);
+}
+
+.colour {
+  display: flex;
+  align-items: center;
+  gap: var(--stack-sm);
+  margin: 0;
+  font: var(--label-md);
+  color: var(--on-surface);
+}
+
+.text {
+  margin: 0;
   font: var(--body-lg);
   white-space: pre-wrap;
   overflow-wrap: anywhere;

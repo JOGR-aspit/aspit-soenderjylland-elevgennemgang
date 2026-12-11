@@ -10,6 +10,7 @@ import {
   NOT_STARTED_ON_REVIEW_DATE,
   semesterTitle,
 } from '../../text/semesters';
+import { coloursOf } from '../../components/scales';
 import styles from './CurrentStudent.module.css';
 import type { Draft } from './drafts';
 import { EntryEditor, type CursorStart } from './EntryEditor';
@@ -29,9 +30,9 @@ interface CurrentStudentProps {
   onShowHistory: () => void;
 }
 
-/** The student being reviewed: name, semester and colour history strip,
- * then the previous entry beside the new one (DESIGN.md Layout, review
- * screen). */
+/** The student being reviewed: name, semester and a colour history strip
+ * for each scale, then the previous entry beside the new one (DESIGN.md
+ * Layout, review screen). */
 export function CurrentStudent({
   student,
   heldOn,
@@ -56,8 +57,11 @@ export function CurrentStudent({
         </p>
       </div>
       <StudentStrip
-        // This review's swatch follows the colour as it is chosen.
-        strip={[...(earlier?.strip ?? []), { heldOn, colour: draft.colour }]}
+        // This review's swatches follow the colours as they are chosen.
+        strip={[
+          ...(earlier?.strip ?? []),
+          { heldOn, colours: coloursOf(draft) },
+        ]}
         onShowHistory={onShowHistory}
       />
       <div className={styles.columns}>

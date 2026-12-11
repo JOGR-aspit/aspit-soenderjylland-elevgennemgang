@@ -93,11 +93,18 @@
   overflow-wrap: break-word;
 }
 
-.lacksColour {
+.lacksWellbeing {
   font: var(--body-sm);
   color: var(--on-surface-variant);
 }
 
-.row[aria-current='true'] .lacksColour {
+.row[aria-current='true'] .lacksWellbeing {
   color: var(--on-primary-container);
+}
+
+/* Trivsel, then Parathed, close together at the row's end. */
+.swatches {
+  display: flex;
+  flex: none;
+  gap: var(--stack-sm);
 }

@@ -1,32 +1,20 @@
-import type { Colour, Entry } from '../api';
-import { COLOUR_NAMES, swatchLabel } from '../text/colours';
+import type { Entry } from '../api';
+import { ratingText } from '../text/colours';
 import { longDate } from '../text/dates';
+import { SCALES } from './scales';
 import styles from './PastEntry.module.css';
 import { StatusSwatch } from './StatusSwatch';
 
-interface ColourOnDateProps {
-  colour: Colour | null;
+interface EntryDateProps {
   heldOn: string;
   /** A heading where the line names an entry in a list of them. */
   as?: 'p' | 'h2';
 }
 
-/** The swatch with the review's date and the colour's name, for example
- * "12. august 2026 · Gul" (DESIGN.md Previous Entry). */
-export function ColourOnDate({
-  colour,
-  heldOn,
-  as: Tag = 'p',
-}: ColourOnDateProps) {
-  return (
-    <Tag className={styles.when}>
-      <StatusSwatch colour={colour} label={swatchLabel(colour, heldOn)} />
-      <span>
-        {longDate(heldOn)}
-        {colour && ` · ${COLOUR_NAMES[colour]}`}
-      </span>
-    </Tag>
-  );
+/** The review's date an entry starts with, for example "12. august 2026"
+ * (DESIGN.md Previous Entry). */
+export function EntryDate({ heldOn, as: Tag = 'p' }: EntryDateProps) {
+  return <Tag className={styles.when}>{longDate(heldOn)}</Tag>;
 }
 
 interface EntryTextProps {
@@ -35,13 +23,25 @@ interface EntryTextProps {
   headingLevel: 3 | 4;
 }
 
-/** An entry's summary with its line breaks, then its action points or
- * "Ingen handlinger". Read-only. */
+/** An entry's ratings, Trivsel then Parathed, each with its swatch, its
+ * colour's name and its text with its line breaks, then the action points
+ * or "Ingen handlinger". Read-only (features/trivsel-and-parathed.md). */
 export function EntryText({ entry, headingLevel }: EntryTextProps) {
   const Heading = headingLevel === 3 ? 'h3' : 'h4';
   return (
     <>
-      {entry.summary && <p className={styles.summary}>{entry.summary}</p>}
+      {SCALES.map((scale) => {
+        const { colour, text } = entry[scale];
+        return (
+          <div key={scale} className={styles.rating}>
+            <p className={styles.colour}>
+              <StatusSwatch colour={colour} />
+              <span>{ratingText(scale, colour)}</span>
+            </p>
+            {text && <p className={styles.text}>{text}</p>}
+          </div>
+        );
+      })}
       <div className={styles.actionPoints}>
         <Heading className={styles.subtitle}>Handlinger</Heading>
         {entry.actionPoints.length > 0 ? (

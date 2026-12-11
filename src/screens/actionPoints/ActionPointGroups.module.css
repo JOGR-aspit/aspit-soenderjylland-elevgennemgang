@@ -28,6 +28,13 @@
   gap: var(--stack-md);
 }
 
+/* Trivsel, then Parathed. */
+.swatches {
+  display: flex;
+  flex: none;
+  gap: var(--stack-sm);
+}
+
 /* A link to the review screen: underlined, in the quiet button's colours. */
 .name {
   padding: 0;
@@ -47,12 +54,15 @@
   color: var(--primary-strong);
 }
 
-/* The bullets hang under the name, after the swatch. */
+/* The bullets hang under the name, after the two swatches. */
 .points {
   display: grid;
   gap: var(--stack-xs);
   margin: 0;
-  padding-left: calc(var(--status-swatch) + var(--stack-md) + var(--stack-lg));
+  padding-left: calc(
+    2 * var(--status-swatch) + var(--stack-sm) + var(--stack-md) +
+      var(--stack-lg)
+  );
   /* A list inside a list would get hollow bullets. */
   list-style: disc;
   font: var(--body-md);
