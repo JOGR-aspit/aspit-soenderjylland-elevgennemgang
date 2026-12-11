@@ -13,7 +13,7 @@ use crate::domain::reviews::{
 use crate::domain::semester::semester_on;
 use crate::error::AppError;
 use crate::services::backup;
-use crate::services::strips::{Colours, Strip};
+use crate::services::strips::{ColourHistory, Strip};
 use crate::state::AppState;
 use crate::storage::database::Database;
 use crate::storage::reviews::ReviewRecord;
@@ -289,7 +289,7 @@ fn latest_review_in(
             (record.student_id, previous)
         })
         .collect();
-    let colours = Colours::read(database)?;
+    let colours = ColourHistory::read(database)?;
     let earlier = history::most_recent_before_latest(&colours.reviews);
     let entries = review
         .students
