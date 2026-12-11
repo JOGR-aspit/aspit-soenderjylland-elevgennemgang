@@ -668,6 +668,22 @@ describe('recording a student', () => {
     expect(wellbeingText()).toHaveAccessibleDescription('Højst 2.000 tegn.');
     expect(readinessText()).not.toHaveAccessibleDescription();
   });
+
+  it('stops the Parathed text at the limit too', async () => {
+    const user = await showReview(
+      pageWith(reviewOf([mads]), {
+        1: {
+          entry: entry(null, '', [], rating(null, 'x'.repeat(1999))),
+        },
+      }),
+    );
+
+    await user.type(readinessText(), 'yz');
+
+    expect(readinessText()).toHaveValue(`${'x'.repeat(1999)}y`);
+    expect(readinessText()).toHaveAccessibleDescription('Højst 2.000 tegn.');
+    expect(wellbeingText()).not.toHaveAccessibleDescription();
+  });
 });
 
 describe('an action point at its limit', () => {

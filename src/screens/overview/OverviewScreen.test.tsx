@@ -296,6 +296,10 @@ describe('an overview without reviews or students', () => {
     expect(screen.getByText('Der er ingen gennemgange endnu.')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Mads Hansen' })).toBeVisible();
     expect(screen.getAllByRole('columnheader')).toHaveLength(1);
+    // The toggle is there with the table, with nothing to switch yet.
+    expect(
+      screen.getByRole('radiogroup', { name: 'Vis farver for' }),
+    ).toBeVisible();
   });
 
   it('says there are no students yet and leads to Elever', async () => {
