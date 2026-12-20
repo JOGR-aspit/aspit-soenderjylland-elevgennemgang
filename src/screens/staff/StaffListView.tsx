@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import {
   pickPicturePath,
@@ -9,6 +9,7 @@ import {
 } from '../../api';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
+import { useFocusAfterChange } from '../../components/useFocusAfterChange';
 import type { Save } from '../../components/useSaver';
 import { sortByName } from '../byName';
 import { StaffDialog } from './StaffDialog';
@@ -21,12 +22,6 @@ interface StaffListViewProps {
   staff: readonly StaffMember[];
   onChange: (staff: StaffMember[]) => void;
   save: Save;
-}
-
-/** Where focus goes once the list has changed. */
-interface FocusTarget {
-  staffId: number;
-  action: StaffRowAction;
 }
 
 /** The staff list's toolbar and rows (DESIGN.md Staff List), and the
@@ -42,21 +37,10 @@ export function StaffListView({ staff, onChange, save }: StaffListViewProps) {
     problem: string;
   } | null>(null);
   const viewRef = useRef<HTMLDivElement>(null);
-  const focusTarget = useRef<FocusTarget | null>(null);
-
-  // A changed row is rendered anew in its place by name, so focus would
-  // fall back to the start of the page. Put it back on the row instead.
-  useEffect(() => {
-    const target = focusTarget.current;
-    focusTarget.current = null;
-    if (target) {
-      viewRef.current
-        ?.querySelector<HTMLElement>(
-          `[data-staff="${String(target.staffId)}"] [data-action="${target.action}"]`,
-        )
-        ?.focus();
-    }
-  }, [staff]);
+  const focusAfterChange = useFocusAfterChange(staff, viewRef);
+  const focusOn = (staffId: number, action: StaffRowAction) => {
+    focusAfterChange({ row: 'staff', id: staffId, action });
+  };
 
   async function choosePhoto(member: StaffMember) {
     setMessage('');
@@ -75,7 +59,7 @@ export function StaffListView({ staff, onChange, save }: StaffListViewProps) {
         });
         return;
       }
-      focusTarget.current = { staffId: member.id, action: 'photo' };
+      focusOn(member.id, 'photo');
       onChange(result.staff);
     });
   }
@@ -86,7 +70,7 @@ export function StaffListView({ staff, onChange, save }: StaffListViewProps) {
     void save(async () => {
       const changed = await removeStaffPhoto(member.id);
       // The button that was pressed is gone with the photo.
-      focusTarget.current = { staffId: member.id, action: 'photo' };
+      focusOn(member.id, 'photo');
       onChange(changed);
     });
   }
@@ -143,10 +127,7 @@ export function StaffListView({ staff, onChange, save }: StaffListViewProps) {
           save={save}
           onSaved={(changed) => {
             if (dialog.member) {
-              focusTarget.current = {
-                staffId: dialog.member.id,
-                action: 'edit',
-              };
+              focusOn(dialog.member.id, 'edit');
             }
             onChange(changed);
           }}
