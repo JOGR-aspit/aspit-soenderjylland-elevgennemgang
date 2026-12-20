@@ -12,6 +12,7 @@ vi.mock('../../api', async (importOriginal) => {
   return {
     ...actual,
     reviewPage: vi.fn(),
+    startReview: vi.fn(),
     saveEntry: vi.fn(),
     onWindowClose: vi.fn(() => Promise.resolve(() => undefined)),
     listStudents: vi.fn(() =>
@@ -226,6 +227,41 @@ describe('the staff list', () => {
       screen.getByRole('heading', { level: 2, name: 'Åse Bøgh' }),
     ).toBeVisible();
     expect(settingsButton()).toHaveFocus();
+  });
+
+  it('puts the cursor in the Trivsel text of a review started after coming back', async () => {
+    const user = await showApp([karen], REVIEW);
+    await openStaff(user);
+    await user.click(screen.getByRole('button', { name: 'Tilbage' }));
+    await screen.findByRole('heading', { level: 2, name: 'Mads Hansen' });
+    expect(settingsButton()).toHaveFocus();
+    const next: ReviewPage = {
+      ...REVIEW,
+      latest: REVIEW.latest && {
+        ...REVIEW.latest,
+        review: { ...REVIEW.latest.review, id: 2 },
+      },
+    };
+    vi.mocked(api.startReview).mockResolvedValueOnce({
+      outcome: 'started',
+      page: next,
+    });
+
+    await user.click(
+      screen.getByRole('button', { name: 'Start ny gennemgang' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Start ny gennemgang',
+    });
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Start gennemgangen' }),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('textbox', { name: 'Opsummering af trivsel' }),
+      ).toHaveFocus();
+    });
   });
 
   it('lists the staff by name the Danish way, with their initials', async () => {
