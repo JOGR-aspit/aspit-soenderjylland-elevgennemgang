@@ -1,7 +1,7 @@
-//! The example file the README offers for download: 50 made-up students
-//! and 30 reviews, the amount of data NFR-01 is timed with. It is the one
-//! database file in git, so a test checks that it holds nothing but what
-//! `write` makes.
+//! The example file the README offers for download: 50 made-up students,
+//! 30 reviews and 8 made-up staff without photos, the amount of data NFR-01
+//! is timed with. It is the one database file in git, so a test checks that
+//! it holds nothing but what `write` makes.
 
 use std::path::{Path, PathBuf};
 
@@ -13,9 +13,10 @@ use tempfile::TempDir;
 use crate::domain::reviews::{Colour, Entry, Rating};
 use crate::domain::semester::{StartTerm, Term};
 use crate::services::reviews::StartOutcome;
+use crate::services::staff::StaffInput;
 use crate::services::students::StudentInput;
 use crate::services::test_support::{NOW, date, entry};
-use crate::services::{database_file, reviews, students};
+use crate::services::{database_file, reviews, staff, students};
 use crate::state::AppState;
 use crate::storage::database::OpenMode;
 
@@ -32,6 +33,28 @@ fn the_example_file_holds_only_the_made_up_data() {
     assert!(
         contents(Path::new(PATH)) == contents(&written),
         "{PATH} is not what write makes now. Write it again with the command in AGENTS.md."
+    );
+}
+
+#[test]
+fn the_example_file_has_made_up_staff_with_fokus_and_responsibilities() {
+    let conn = Connection::open_with_flags(PATH, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    let count = |sql: &str| -> i64 { conn.query_row(sql, [], |row| row.get(0)).unwrap() };
+
+    assert_eq!(count("SELECT count(*) FROM staff"), 8);
+    assert_eq!(
+        count("SELECT count(*) FROM staff WHERE photo IS NOT NULL"),
+        0
+    );
+    assert!(count("SELECT count(DISTINCT student_id) FROM focus") >= 20);
+    assert!(count("SELECT count(*) FROM responsible_staff") >= 100);
+    assert!(
+        count(
+            "SELECT count(*) FROM action_points a WHERE NOT EXISTS (
+                 SELECT 1 FROM responsible_staff r
+                 WHERE r.entry_id = a.entry_id AND r.position = a.position)"
+        ) > 0,
+        "some action points have no one responsible"
     );
 }
 
@@ -110,9 +133,16 @@ fn rows(conn: &Connection, table: &str) -> Vec<String> {
     rows
 }
 
-/// Adds the 50 students and holds the 30 reviews in the open file, which
-/// must be new.
+/// Adds the 50 students and the 8 staff, holds the 30 reviews and gives
+/// some students Fokus, in the open file, which must be new.
 pub fn write(state: &AppState) {
+    for (name, initials) in STAFF {
+        let input = StaffInput {
+            name: name.into(),
+            initials: initials.into(),
+        };
+        staff::add(state, &input, NOW).unwrap();
+    }
     for (number, name) in student_names().into_iter().enumerate() {
         let start = START_YEARS[number % START_YEARS.len()];
         let input = StudentInput {
@@ -131,6 +161,46 @@ pub fn write(state: &AppState) {
                 reviews::save_entry(state, review.id, student.id, typed, NOW).unwrap();
             }
         }
+    }
+    for student in 1..=50 {
+        let focus = made_up_focus(student);
+        if !focus.is_empty() {
+            staff::set_focus(state, student, &focus, NOW).unwrap();
+        }
+    }
+}
+
+/// 8 made-up staff, some with Æ, Ø and Å, none with a student's name.
+const STAFF: [(&str, &str); 8] = [
+    ("Birgitte Holm", "BIHO"),
+    ("Henrik Ravn", "HERA"),
+    ("Lone Dalgaard", "LODA"),
+    ("Morten Juhl", "MOJU"),
+    ("Pia Østergaard", "PIØS"),
+    ("Søren Kirk", "SØKI"),
+    ("Tove Lund", "TOLU"),
+    ("Åsa Brink", "ÅSBR"),
+];
+
+/// The staff with Fokus on about half the students, a few with two.
+fn made_up_focus(student: i64) -> Vec<i64> {
+    let first = student % 8 + 1;
+    match student % 6 {
+        0 | 3 => vec![first],
+        1 => vec![first, (student + 3) % 8 + 1],
+        _ => Vec::new(),
+    }
+}
+
+/// The staff responsible for an action point: one for most, two for some,
+/// none for every fifth, so Handlinger by staff member has a group
+/// "Uden ansvarlig", spread over all 8 staff.
+fn made_up_responsible(seed: usize, student: usize) -> Vec<i64> {
+    let first = i64::try_from((seed / 3 + student) % 8 + 1).unwrap();
+    match seed % 5 {
+        0 => Vec::new(),
+        1 => vec![first, first % 8 + 1],
+        _ => vec![first],
     }
 }
 
@@ -231,9 +301,13 @@ fn made_up_entry(review: usize, student: i64) -> Option<Entry> {
         Some(Colour::Yellow) if seed.is_multiple_of(2) => &ACTION_POINTS[point..=point],
         _ => &[],
     };
+    let mut made_up = entry(colour, summaries[seed % summaries.len()], points);
+    for point in &mut made_up.action_points {
+        point.staff = made_up_responsible(seed, student);
+    }
     Some(Entry {
         readiness: made_up_readiness(review, student),
-        ..entry(colour, summaries[seed % summaries.len()], points)
+        ..made_up
     })
 }
 

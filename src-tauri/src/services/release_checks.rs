@@ -11,9 +11,12 @@ use std::{env, fs};
 use crate::domain::reviews::Colour;
 use crate::domain::semester::{StartTerm, Term};
 use crate::services::test_support::{NOW, TODAY, app_with_new_file, entry};
-use crate::services::{database_file, example_file, history, overview, reviews};
+use crate::services::{
+    action_points, database_file, example_file, history, overview, reviews, staff,
+};
 use crate::state::AppState;
 use crate::storage::database::OpenMode;
+use crate::storage::photos::test_pictures;
 
 /// The file the saving process writes to. Set only for that process.
 const SAVING_FILE: &str = "ELEVGENNEMGANG_SAVING_FILE";
@@ -121,8 +124,9 @@ fn saved_number(state: &AppState) -> u32 {
 }
 
 /// Prints how long the core takes to read what the screens show and to save
-/// an entry, in a copy of the example file (50 students and 30 reviews), for
-/// timing NFR-01. Run it with the command in AGENTS.md, in a release build.
+/// an entry, in a copy of the example file (50 students, 30 reviews and 8
+/// staff) with a photo for each staff member, for timing NFR-01. Run it with
+/// the command in AGENTS.md, in a release build.
 #[test]
 #[ignore = "prints timings and checks nothing; run it on purpose"]
 fn example_file_timings() {
@@ -131,26 +135,65 @@ fn example_file_timings() {
     fs::copy(example_file::PATH, &file).unwrap();
     let state = AppState::load(folder.path());
     database_file::open(&state, &file, OpenMode::Existing, NOW).unwrap();
+    add_photos(&state, folder.path());
 
     print_timings(&state);
 }
 
-/// How long the core takes for what the review screen, the overview and
-/// every history read, and for one save, as the meeting laptop does them.
+/// Gives every staff member a photo made from a phone-sized picture.
+fn add_photos(state: &AppState, folder: &Path) {
+    for member in staff::list(state).unwrap() {
+        let shade = u8::try_from(member.id * 30 % 256).unwrap();
+        let picture = test_pictures::picture(3024, 4032, |x, y| {
+            image::Rgba([
+                shade,
+                u8::try_from(x % 256).unwrap(),
+                u8::try_from(y % 256).unwrap(),
+                255,
+            ])
+        });
+        let path = test_pictures::jpeg(folder, &format!("{}.jpg", member.id), &picture, Some(6));
+        staff::set_photo(state, member.id, &path, NOW).unwrap();
+    }
+}
+
+/// How long the core takes for what the review screen, Handlinger, the
+/// overview and every history read, each with the staff list as those
+/// screens read it, and for one save, as the meeting laptop does them.
 fn print_timings(state: &AppState) {
-    let (page, reading) = timed(|| reviews::page(state, TODAY).unwrap());
+    let ((page, _), reading) = timed(|| {
+        (
+            reviews::page(state, TODAY).unwrap(),
+            staff::list(state).unwrap(),
+        )
+    });
+    let (_, action_points) = timed(|| {
+        (
+            action_points::action_point_list(state).unwrap(),
+            staff::list(state).unwrap(),
+        )
+    });
     let (_, overview) = timed(|| overview::overview(state, TODAY).unwrap());
     let review = page.latest.unwrap().review;
     let slowest_history = review
         .students
         .iter()
-        .map(|student| timed(|| history::history(state, student.id, TODAY).unwrap()).1)
+        .map(|student| {
+            timed(|| {
+                (
+                    history::history(state, student.id, TODAY).unwrap(),
+                    staff::list(state).unwrap(),
+                )
+            })
+            .1
+        })
         .max()
         .unwrap();
     let student = review.students[0].id;
     let typed = entry(Some(Colour::Yellow), "Rettet under målingen.", &[]);
     let (_, saving) = timed(|| reviews::save_entry(state, review.id, student, typed, NOW).unwrap());
     eprintln!("review screen: {reading:?}");
+    eprintln!("action points: {action_points:?}");
     eprintln!("overview: {overview:?}");
     eprintln!(
         "slowest of {} histories: {slowest_history:?}",

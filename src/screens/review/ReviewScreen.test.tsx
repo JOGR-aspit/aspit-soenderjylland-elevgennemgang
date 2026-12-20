@@ -1242,6 +1242,20 @@ describe('Fokus on the review screen', () => {
     expect(focusButton()).toHaveAccessibleName('Fokus: ingen valgt');
   });
 
+  it('reads nothing when moving to the next student', async () => {
+    const user = await showReview(
+      pageWith(reviewOf([mads, aase]), { 2: { focus: [2] } }),
+    );
+    vi.mocked(api.reviewPage).mockClear();
+    vi.mocked(api.listStaff).mockClear();
+
+    await user.keyboard(alt('{ArrowDown}'));
+
+    expect(currentStudent()).toHaveTextContent('Åse Bøgh');
+    expect(api.reviewPage).not.toHaveBeenCalled();
+    expect(api.listStaff).not.toHaveBeenCalled();
+  });
+
   it("keeps each student's own Fokus when moving between students", async () => {
     const user = await showReview(
       pageWith(reviewOf([mads, aase]), { 2: { focus: [2] } }),
