@@ -7,9 +7,7 @@ import type {
   StaffMember,
   Strip,
 } from '../../api';
-import { StaffButton } from '../../components/StaffButton';
-import { focusText } from '../../text/staff';
-import { chosenStaff } from '../staff/chosenStaff';
+import { FocusButton } from '../staff/FocusButton';
 import {
   NOT_STARTED_ON_REVIEW_DATE,
   semesterTitle,
@@ -56,7 +54,6 @@ export function CurrentStudent({
   onShowHistory,
 }: CurrentStudentProps) {
   const nameId = useId();
-  const focusStaff = chosenStaff(staff, focus);
   return (
     <section className={styles.student} aria-labelledby={nameId}>
       <div className={styles.heading}>
@@ -69,14 +66,7 @@ export function CurrentStudent({
             : semesterTitle(student.semester)}
         </p>
         <span className={styles.focus}>
-          <StaffButton
-            chosen={focusStaff}
-            label={focusText(focusStaff)}
-            maxChips={3}
-            prefix="Fokus"
-            emptyText="Ingen fokus"
-            onClick={onChooseFocus}
-          />
+          <FocusButton staff={staff} focus={focus} onClick={onChooseFocus} />
           <span aria-hidden="true" className={styles.shortcut}>
             Alt+F
           </span>

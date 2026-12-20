@@ -7,6 +7,7 @@ import { StaffChipList } from '../../components/StaffChipList';
 import { coloursOf, SCALES } from '../../components/scales';
 import { useFocusOnChange } from '../../components/useFocusOnChange';
 import { semesterTitle } from '../../text/semesters';
+import { FOCUS } from '../../text/staff';
 import {
   STARTS_LATER,
   startedAndLeftText,
@@ -109,7 +110,7 @@ function FocusChips({ focus }: { focus: readonly StaffMember[] }) {
   return (
     <div className={styles.focus}>
       <span id={labelId} className={styles.focusLabel}>
-        Fokus
+        {FOCUS}
       </span>
       <StaffChipList staff={focus} labelledBy={labelId} />
     </div>
