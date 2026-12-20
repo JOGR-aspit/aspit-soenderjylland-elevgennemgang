@@ -14,13 +14,7 @@ import { useLoaded } from '../../components/useLoaded';
 import type { Saver } from '../../components/useSaver';
 import { sortByName, sortByNameOf } from '../byName';
 import styles from './DeleteStaffDialog.module.css';
-import {
-  deleteTitle,
-  focusLossText,
-  latestLossText,
-  noLossText,
-  otherLossText,
-} from './staffText';
+import { latestLossText, otherLossText } from './staffText';
 
 const CANNOT_READ =
   'Elevgennemgang kan ikke læse, hvad medarbejderen er knyttet til. Medarbejderen er ikke slettet. Vælg Annuller, og prøv igen.';
@@ -112,7 +106,12 @@ function DeleteStaffDialog({
   }
 
   return (
-    <Dialog ref={dialogRef} title={deleteTitle(member)} onClose={onClose}>
+    <Dialog
+      ref={dialogRef}
+      // The initials tell two staff with one name apart.
+      title={`Slet ${member.name} (${member.initials})?`}
+      onClose={onClose}
+    >
       {warning.state === 'loaded' && (
         <Losses name={member.name} warning={warning.data} />
       )}
@@ -160,7 +159,10 @@ function Losses({ name, warning }: LossesProps) {
   if (!warning.tiesAnyone) {
     return (
       <div className={styles.text}>
-        <p>{noLossText(name)}</p>
+        <p>
+          {name} har ikke fokus på nogen elever og er ikke ansvarlig for nogen
+          handlinger.
+        </p>
         <p>Det kan ikke fortrydes.</p>
       </div>
     );
@@ -173,7 +175,7 @@ function Losses({ name, warning }: LossesProps) {
     <div className={styles.text}>
       {warning.focus.length > 0 && (
         <div className={styles.loss}>
-          <p id={focusId}>{focusLossText(name)}</p>
+          <p id={focusId}>{name} har fokus på:</p>
           <ul aria-labelledby={focusId} className={styles.list}>
             {sortByName(warning.focus).map((student) => (
               <li key={student.id}>{student.name}</li>
