@@ -1,6 +1,7 @@
 // Danish text for the Elever screen's form.
 
 import type { NameProblem, Student } from '../../api';
+import { nameTooLongText } from '../../text/names';
 import { termText } from '../../text/students';
 import type { MoveAction } from './StudentRow';
 
@@ -25,7 +26,7 @@ export function nameProblemText(
     case 'missing':
       return 'Skriv elevens navn.';
     case 'tooLong':
-      return `Navnet er for langt. Det må højst være ${String(maxChars)} tegn.`;
+      return nameTooLongText(maxChars);
   }
 }
 

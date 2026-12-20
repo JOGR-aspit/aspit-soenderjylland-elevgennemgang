@@ -26,6 +26,8 @@ pub enum AppError {
     NoFileOpen,
     #[error("the student does not exist or does not take part in the review")]
     StudentNotFound,
+    #[error("the staff member does not exist")]
+    StaffNotFound,
     #[error("the review does not exist or a newer review has started")]
     ReviewClosed,
     #[error("the entry is longer than the limits allow")]

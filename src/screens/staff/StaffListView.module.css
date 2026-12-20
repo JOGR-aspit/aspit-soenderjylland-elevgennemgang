@@ -1,0 +1,29 @@
+.view {
+  display: grid;
+  gap: var(--stack-xl);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--stack-md) var(--stack-xl);
+}
+
+/* Reserved width on the right, so a message never moves the button. */
+.message {
+  flex: 1;
+  min-width: 20rem;
+  font: var(--body-md);
+  color: var(--on-surface-variant);
+  text-align: right;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--rounded);
+  background: var(--surface);
+}

@@ -9,6 +9,7 @@ export type ErrorKind =
   | FileErrorKind
   | 'noFileOpen'
   | 'studentNotFound'
+  | 'staffNotFound'
   | 'reviewClosed'
   | 'invalidEntry'
   /** Comes with the path of the copy (`ApiError.path`). */
@@ -120,6 +121,37 @@ export type SaveStudentResult =
   /** Other students, current or former, have the same name; saving with
    * `allowSameName` saves anyway. */
   | { outcome: 'sameName'; others: Student[] };
+
+/** A staff member (features/staff.md). */
+export interface StaffMember {
+  id: number;
+  name: string;
+  /** 2 to 4 letters, in capitals. */
+  initials: string;
+}
+
+/** A new staff member, or the changes to one, as typed in the form. */
+export interface StaffInput {
+  name: string;
+  initials: string;
+}
+
+export type InitialsProblem = 'missing' | 'invalid';
+
+/** The result of saving the staff form. Only `saved` changed the file. */
+export type SaveStaffResult =
+  /** Unsorted; the interface sorts names for display. */
+  | { outcome: 'saved'; staff: StaffMember[] }
+  | { outcome: 'invalidName'; problem: NameProblem; maxChars: number }
+  | {
+      outcome: 'invalidInitials';
+      problem: InitialsProblem;
+      minLetters: number;
+      maxLetters: number;
+    }
+  /** Another staff member has the initials, ignoring case. Unlike a
+   * student's name, they cannot be saved anyway. */
+  | { outcome: 'sameInitials'; other: StaffMember };
 
 /** A student's colour on a scale in a review: Grøn, Gul or Rød. */
 export type Colour = 'green' | 'yellow' | 'red';

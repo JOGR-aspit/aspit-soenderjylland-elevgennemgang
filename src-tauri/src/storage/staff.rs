@@ -1,11 +1,85 @@
 //! The staff (features/staff.md), the staff with Fokus on each student and
-//! the staff responsible for each action point.
+//! the staff responsible for each action point. Each write that touches
+//! more than one row runs in one transaction.
+
+use rusqlite::params;
+
+use crate::error::AppError;
+use crate::storage::database::Database;
+use crate::storage::sqlite_errors;
+
+/// A staff member as stored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StaffRecord {
+    pub id: i64,
+    pub name: String,
+    /// In capitals.
+    pub initials: String,
+}
+
+impl Database {
+    /// Every staff member, in the order they were added.
+    pub fn staff(&self) -> Result<Vec<StaffRecord>, AppError> {
+        let mut statement = self
+            .conn
+            .prepare("SELECT id, name, initials FROM staff ORDER BY id")
+            .map_err(on_read)?;
+        let rows = statement
+            .query_map([], |row| {
+                Ok(StaffRecord {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    initials: row.get(2)?,
+                })
+            })
+            .map_err(on_read)?;
+        rows.map(|row| row.map_err(on_read)).collect()
+    }
+
+    pub fn insert_staff(&mut self, name: &str, initials: &str) -> Result<(), AppError> {
+        self.conn
+            .execute(
+                "INSERT INTO staff (name, initials) VALUES (?1, ?2)",
+                [name, initials],
+            )
+            .map_err(on_write)?;
+        Ok(())
+    }
+
+    pub fn update_staff(&mut self, id: i64, name: &str, initials: &str) -> Result<(), AppError> {
+        let changed = self
+            .conn
+            .execute(
+                "UPDATE staff SET name = ?2, initials = ?3 WHERE id = ?1",
+                params![id, name, initials],
+            )
+            .map_err(on_write)?;
+        found(changed)
+    }
+}
+
+fn on_read(error: rusqlite::Error) -> AppError {
+    sqlite_errors::on_read(&error)
+}
+
+fn on_write(error: rusqlite::Error) -> AppError {
+    sqlite_errors::on_write(&error, AppError::CannotWrite)
+}
+
+fn found(changed_rows: usize) -> Result<(), AppError> {
+    if changed_rows == 0 {
+        Err(AppError::StaffNotFound)
+    } else {
+        Ok(())
+    }
+}
 
 #[cfg(test)]
 mod tests {
-    use rusqlite::{Connection, params};
+    use rusqlite::Connection;
 
-    use crate::storage::database::{Database, OpenMode};
+    use super::*;
+    use crate::storage::database::OpenMode;
 
     fn new_database() -> (tempfile::TempDir, Database) {
         let dir = tempfile::tempdir().unwrap();
@@ -23,6 +97,37 @@ mod tests {
 
     /// The first bytes of every JPEG file.
     const JPEG_START: &[u8] = &[0xFF, 0xD8, 0xFF, 0xE0];
+
+    #[test]
+    fn keeps_what_was_added_and_changed() {
+        let (_dir, mut database) = new_database();
+        database.insert_staff("Karen Søgaard", "KASØ").unwrap();
+        database.insert_staff("Bo Berg", "BB").unwrap();
+
+        database
+            .update_staff(1, "Karen Søgaard-Møller", "KASM")
+            .unwrap();
+
+        assert_eq!(
+            database.staff().unwrap(),
+            [
+                StaffRecord {
+                    id: 1,
+                    name: "Karen Søgaard-Møller".into(),
+                    initials: "KASM".into(),
+                },
+                StaffRecord {
+                    id: 2,
+                    name: "Bo Berg".into(),
+                    initials: "BB".into(),
+                },
+            ]
+        );
+        assert_eq!(
+            database.update_staff(7, "Bo", "BO"),
+            Err(AppError::StaffNotFound)
+        );
+    }
 
     #[test]
     fn the_staff_table_refuses_data_the_rules_do_not_allow() {

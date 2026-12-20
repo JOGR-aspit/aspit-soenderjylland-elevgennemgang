@@ -1,0 +1,55 @@
+/* The rows of the Elever list (DESIGN.md Student List), with the avatar
+   before the name. */
+.row {
+  display: grid;
+  grid-template-columns: minmax(14rem, 30%) 1fr auto;
+  align-items: center;
+  gap: var(--stack-lg);
+  min-height: var(--row-height);
+  padding: var(--stack-xs) var(--stack-sm) var(--stack-xs) var(--stack-lg);
+}
+
+.row + .row {
+  border-top: 1px solid var(--outline-variant);
+}
+
+/* Shows which staff member a button acts on across a wide screen. */
+.row:hover {
+  background: var(--surface-container);
+}
+
+.row:first-child {
+  border-radius: var(--rounded) var(--rounded) 0 0;
+}
+
+.row:last-child {
+  border-radius: 0 0 var(--rounded) var(--rounded);
+}
+
+.row:only-child {
+  border-radius: var(--rounded);
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: var(--stack-md);
+  min-width: 0;
+}
+
+.name {
+  font: var(--body-md);
+  color: var(--on-surface);
+  overflow-wrap: anywhere;
+}
+
+.initials {
+  font: var(--label-lg);
+  color: var(--on-surface);
+}
+
+.actions {
+  display: flex;
+  justify-content: end;
+  gap: var(--stack-xs);
+}

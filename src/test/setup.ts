@@ -25,7 +25,10 @@ if (typeof window !== 'undefined') {
     this.dispatchEvent(new Event('close'));
   };
 
-  document.addEventListener('keydown', (event) => {
+  // On `window`, so it runs after the page's own listeners on `document`:
+  // in WebView2, closing the dialog is the key's default action, after the
+  // keydown has reached them.
+  window.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
     const dialog = document.querySelector<HTMLDialogElement>('dialog[open]');
     if (dialog?.dispatchEvent(new Event('cancel', { cancelable: true }))) {

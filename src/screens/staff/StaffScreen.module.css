@@ -1,0 +1,12 @@
+.screen {
+  display: grid;
+  gap: var(--stack-md);
+}
+
+.top {
+  display: flex;
+}
+
+.title {
+  font: var(--headline-md);
+}

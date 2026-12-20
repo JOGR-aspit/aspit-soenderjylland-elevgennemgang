@@ -23,6 +23,9 @@ interface ReviewScreenProps {
   /** The student chosen on Handlinger, to open with the cursor in their
    * first action point. */
   openAt: StudentInReview | null;
+  /** False when focus stays where the shell put it as the screen opens,
+   * as on the settings button back from the staff list. */
+  takesFocus: boolean;
   onLeave: (memory: ReviewMemory) => void;
   onShowHistory: (studentId: number) => void;
   onUseAnotherFile: () => void;
@@ -36,6 +39,7 @@ export function ReviewScreen({
   saver,
   memory,
   openAt,
+  takesFocus,
   onLeave,
   onShowHistory,
   onUseAnotherFile,
@@ -90,6 +94,7 @@ export function ReviewScreen({
           saver={saver}
           memory={memory}
           openAt={openAt}
+          takesFocus={takesFocus}
           onLeave={onLeave}
           onShowHistory={onShowHistory}
           canStart={canStart}

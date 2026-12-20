@@ -1,0 +1,28 @@
+.form {
+  display: grid;
+  gap: var(--stack-lg);
+}
+
+/* Next to the buttons, where the eye is after pressing Gem, and in a place
+   that is there anyway, so nothing moves when it appears. */
+.added {
+  display: flex;
+  align-items: center;
+  gap: var(--stack-sm);
+  margin-left: var(--stack-sm);
+  font: var(--body-md);
+  color: var(--on-surface);
+}
+
+.addedIcon {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  color: var(--primary);
+}
+
+.buttons {
+  display: flex;
+  align-items: center;
+  gap: var(--stack-md);
+}

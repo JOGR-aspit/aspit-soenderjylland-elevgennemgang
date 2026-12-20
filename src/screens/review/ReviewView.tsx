@@ -11,6 +11,7 @@ import { NOT_STARTED_ON_REVIEW_DATE } from '../../text/semesters';
 import { groupBySemester } from '../semesterGroups';
 import { CurrentStudent } from './CurrentStudent';
 import { draftFor, entryFrom, type Draft } from './drafts';
+import type { CursorStart } from './EntryEditor';
 import { ReviewDateDialog } from './ReviewDateDialog';
 import {
   studentToOpen,
@@ -36,6 +37,9 @@ interface ReviewViewProps {
   /** The student chosen on Handlinger, to open with the cursor in their
    * first action point. */
   openAt: StudentInReview | null;
+  /** False when the student the screen opens at gets no cursor, because
+   * the shell put focus elsewhere. */
+  takesFocus: boolean;
   /** Called when the user leaves the screen, with what to keep. */
   onLeave: (memory: ReviewMemory) => void;
   onShowHistory: (studentId: number) => void;
@@ -56,6 +60,7 @@ export function ReviewView({
   saver,
   memory,
   openAt,
+  takesFocus,
   onLeave,
   onShowHistory,
   canStart,
@@ -90,12 +95,19 @@ export function ReviewView({
   const [currentId, setCurrentId] = useState(
     () => studentToOpen(ordered, review.id, remembered, openAt)?.id,
   );
-  /** The student chosen on Handlinger to correct their action points: the
-   * cursor starts there instead of in the Trivsel text, until another
-   * student opens. */
-  const [correcting, setCorrecting] = useState(() =>
-    openAt?.reviewId === review.id ? openAt.studentId : null,
-  );
+  /** Where the cursor starts for the student the screen opens at: in the
+   * first action point of the student chosen on Handlinger to correct
+   * them, or nowhere when the shell put focus elsewhere. Every student
+   * opened after that gets it in the Trivsel text. */
+  const [opening, setOpening] = useState<{
+    studentId: number | undefined;
+    cursor: CursorStart;
+  } | null>(() => {
+    if (openAt?.reviewId === review.id) {
+      return { studentId: openAt.studentId, cursor: 'actionPoints' };
+    }
+    return takesFocus ? null : { studentId: currentId, cursor: 'none' };
+  });
   const [changingDate, setChangingDate] = useState(false);
 
   const index = ordered.findIndex(({ id }) => id === currentId);
@@ -120,7 +132,7 @@ export function ReviewView({
     if (studentId === undefined || studentId === currentId) return;
     // The student being left is saved now rather than within the second.
     void saver.flush();
-    setCorrecting(null);
+    setOpening(null);
     setCurrentId(studentId);
   }
 
@@ -181,7 +193,9 @@ export function ReviewView({
           draft={draft}
           earlier={earlier.get(current.id)}
           limits={limits}
-          cursorIn={current.id === correcting ? 'actionPoints' : 'wellbeing'}
+          cursorIn={
+            opening?.studentId === current.id ? opening.cursor : 'wellbeing'
+          }
           onChange={(next, now) => {
             change(current.id, next, now);
           }}

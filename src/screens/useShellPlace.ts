@@ -5,8 +5,15 @@ import type { StudentInReview } from './review/reviewPlace';
 
 /** A screen opened in place of the current one, which the navigation still
  * marks (ARCHITECTURE.md, "A sub-screen replaces its screen"): a student's
- * history. */
-export type SubScreen = { name: 'history'; studentId: number };
+ * history, or the staff list opened from Indstillinger. */
+export type SubScreen =
+  { name: 'history'; studentId: number } | { name: 'staff' };
+
+/** Where focus goes when the screen opens again after a sub-screen: the
+ * student whose history was closed, or the settings button the staff list
+ * was opened from. */
+export type ReturnTo =
+  { to: 'student'; studentId: number } | { to: 'settings' };
 
 /** Where the user is in the main window: the current screen, a sub-screen
  * open in its place, and where a screen should open (ARCHITECTURE.md
@@ -15,9 +22,9 @@ export function useShellPlace(flush: () => Promise<boolean>) {
   const [screen, setScreen] = useState<ScreenName>('review');
   /** Drawn in place of `screen` while it is open. */
   const [subScreen, setSubScreen] = useState<SubScreen | null>(null);
-  /** The student whose history was just closed, so `screen` can put focus
-   * back where the user left it. */
-  const [returnTo, setReturnTo] = useState<number | null>(null);
+  /** Set when a sub-screen was just closed, so focus goes back where the
+   * user left it. */
+  const [returnTo, setReturnTo] = useState<ReturnTo | null>(null);
   /** The student chosen on Handlinger, whom the review screen opens at. */
   const [reviewAt, setReviewAt] = useState<StudentInReview | null>(null);
   /** Elever opens after a student was deleted, and says so. */
@@ -51,8 +58,17 @@ export function useShellPlace(flush: () => Promise<boolean>) {
     showSubScreen({ name: 'history', studentId });
   }
 
+  function showStaff() {
+    showSubScreen({ name: 'staff' });
+  }
+
   function closeSubScreen() {
-    setReturnTo(subScreen?.studentId ?? null);
+    if (subScreen === null) return;
+    setReturnTo(
+      subScreen.name === 'history'
+        ? { to: 'student', studentId: subScreen.studentId }
+        : { to: 'settings' },
+    );
     setSubScreen(null);
   }
 
@@ -71,6 +87,7 @@ export function useShellPlace(flush: () => Promise<boolean>) {
     showScreen,
     showReviewAt,
     showHistory,
+    showStaff,
     closeSubScreen,
     showStudentDeleted,
   };
