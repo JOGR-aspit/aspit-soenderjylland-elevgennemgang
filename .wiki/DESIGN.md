@@ -298,7 +298,7 @@ The view fills the window below the header, and the list and the current student
 
 **Staff list (Medarbejdere):** opened from the settings menu ([staff](features/staff.md)), in place of the screen it was opened from, like a history; the navigation still marks that screen. The secondary button "Tilbage" (arrow-left icon) at the top, then the title "Medarbejdere" (`headline-md`), the toolbar with "Tilføj medarbejder" (primary, add icon) and the status text at the right, as on Elever, then one Level 1 panel of rows sorted by name (Staff List below). "Tilbage" or Escape, from anywhere but the settings menu, returns to the screen with focus on "Indstillinger".
 
-**Action point list (Handlinger):** the title "Handlinger fra gennemgangen 9. december 2026" (`headline-md`) with the count under it ("12 handlinger for 8 elever", `body-lg` `on-surface-variant`), then the Action Point List: a Level 1 panel at most 60 rem wide, like a history's entries, that fills the window below the title and scrolls on its own. Before the first review the title is just "Handlinger".
+**Action point list (Handlinger):** the title "Handlinger fra gennemgangen 9. december 2026" (`headline-md`) with the toggle "Elev" / "Medarbejder" after it (the segmented control of the Theme Switch, named "Vis efter"; by student when the app starts, and the choice holds while the window is open) and the count under it ("12 handlinger for 8 elever", `body-lg` `on-surface-variant`), then the Action Point List: a Level 1 panel at most 60 rem wide, like a history's entries, that fills the window below the title and scrolls on its own. Before the first review the title is just "Handlinger".
 
 ## Elevation & Depth
 
@@ -522,6 +522,8 @@ Every action point from the latest review, grouped by student, read aloud at the
 - **Group:** one per student with action points, in the review's order (semester on the review date, then name) but without semester headings, because the list is read as one sequence. `stack-lg` padding, with `outline-variant` lines between groups.
 - **Anatomy:** a heading row with the two 28 px status swatches, Trivsel then Parathed, `stack-sm` apart (the empty variant without a colour), and the student's name, `stack-md` after them; under it the action points as a bulleted list in `body-md` `on-surface`, in the order they were typed, the bullets hanging under the name. Long action points wrap; nothing is cut off.
 - **Name:** a link to the review screen: `label-lg` in `primary`, underlined, `primary-strong` on hover. Choosing it opens the review at that student with the cursor in their first action point; opening another student from there puts it in the Trivsel text as usual.
+- **Responsible staff:** the Staff Chips of each action point's responsible staff follow its text, `stack-md` after it.
+- **By staff member:** with "Vis efter: Medarbejder" the same panel holds one group per staff member, sorted by name: a heading row with the 28 px avatar, the full name (`label-lg`) and the count ("2 handlinger", `body-md` `on-surface-variant`); under it each action point on a line of its own, indented past the avatar: the student's name as the link above, the text, then "sammen med" (`on-surface-variant`) and the other responsible staff's chips. The last group, headed "Uden ansvarlig" with its count, holds the action points no one is responsible for.
 
 ### Theme Switch
 

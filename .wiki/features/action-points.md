@@ -12,7 +12,7 @@ None.
 
 **Non-Goals:**
 
-- Owners, deadlines or checking off action points ([CONCEPT.md](../CONCEPT.md#out-of-scope-mvp)).
+- Deadlines or checking off action points ([CONCEPT.md](../CONCEPT.md#out-of-scope-mvp)). The responsible staff on each action point, and the list per staff member, come from [staff](staff.md).
 - Choosing an earlier review (FR-031, in [BACKLOG.md](../BACKLOG.md)).
 - Editing action points in the list. They are edited on the review screen, which the list links to.
 - Printing or exporting the list.
@@ -23,12 +23,13 @@ None.
 
 ### User Inputs
 
-None beyond navigation: choosing a student in the list.
+Choosing a student in the list, and "Vis efter: Elev | Medarbejder" ([staff](staff.md)), by student when the app starts; the choice holds while the window is open.
 
 ### Displayed Data
 
 - **Heading:** the latest review's date, for example "Handlinger fra gennemgangen 9. december 2026", and a count, for example "12 handlinger for 8 elever".
-- **Student groups:** one group per student who has at least one action point in the latest review, in the same order as the review's student list: by semester on the review date, then by name with Danish rules. Each group shows the student's two colour swatches in this review, Trivsel then Parathed ([trivsel-and-parathed](trivsel-and-parathed.md); the empty swatch without a colour), their name and their action points as a list, in the order they were typed.
+- **Student groups:** one group per student who has at least one action point in the latest review, in the same order as the review's student list: by semester on the review date, then by name with Danish rules. Each group shows the student's two colour swatches in this review, Trivsel then Parathed ([trivsel-and-parathed](trivsel-and-parathed.md); the empty swatch without a colour), their name and their action points as a list, in the order they were typed, each followed by the chips of its responsible staff.
+- **Staff groups:** with "Vis efter: Medarbejder", one group per staff member responsible for an action point in the latest review, sorted by name, with their avatar, full name and number of action points; each action point after the student's name, in the review's order, and "sammen med" the other responsible staff. An action point with several responsible staff is in each of their groups. The action points no one is responsible for come last, under "Uden ansvarlig". The heading and count stay as by student ([staff](staff.md)).
 
 ### Persistent Data
 

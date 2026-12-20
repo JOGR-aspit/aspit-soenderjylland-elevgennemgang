@@ -1,0 +1,38 @@
+.who {
+  font: var(--label-lg);
+  color: var(--on-surface);
+}
+
+.count {
+  font: var(--body-md);
+  color: var(--on-surface-variant);
+}
+
+/* Each action point after the student's name, under the heading's
+   avatar, read as one line per action point. */
+.points {
+  display: grid;
+  gap: var(--stack-sm);
+  margin: 0;
+  padding-left: calc(var(--avatar) + var(--stack-md));
+  list-style: none;
+}
+
+.point {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--stack-md);
+  row-gap: var(--stack-xs);
+  font: var(--body-md);
+  color: var(--on-surface);
+  overflow-wrap: anywhere;
+}
+
+.others {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--stack-sm);
+  color: var(--on-surface-variant);
+}

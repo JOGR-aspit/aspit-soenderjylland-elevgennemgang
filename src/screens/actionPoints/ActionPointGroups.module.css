@@ -69,3 +69,8 @@
   color: var(--on-surface);
   overflow-wrap: anywhere;
 }
+
+/* After the action point's text, on its line while there is room. */
+.chips {
+  margin-left: var(--stack-md);
+}

@@ -122,6 +122,8 @@ export function MainShell({
         return (
           <ActionPointsScreen
             flush={flush}
+            by={memory.actionPointsBy}
+            onByChange={memory.setActionPointsBy}
             onOpenStudent={place.showReviewAt}
             onUseAnotherFile={chooseAnotherFile}
             filePath={database.path}

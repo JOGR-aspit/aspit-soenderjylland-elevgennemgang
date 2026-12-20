@@ -18,7 +18,11 @@ export function countText(
     (sum, student) => sum + student.actionPoints.length,
     0,
   );
-  const pointWord = points === 1 ? 'handling' : 'handlinger';
   const studentWord = students.length === 1 ? 'elev' : 'elever';
-  return `${String(points)} ${pointWord} for ${String(students.length)} ${studentWord}`;
+  return `${pointCountText(points)} for ${String(students.length)} ${studentWord}`;
+}
+
+/** For example "3 handlinger", the count in a staff member's group. */
+export function pointCountText(points: number): string {
+  return `${String(points)} ${points === 1 ? 'handling' : 'handlinger'}`;
 }
