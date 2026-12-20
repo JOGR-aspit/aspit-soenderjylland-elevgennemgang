@@ -1,22 +1,12 @@
 import { semesterTitle } from '../text/semesters';
-
-// Danish rules, so Æ, Ø and Å come after Z. SQLite sorts by byte value, so
-// names are sorted here and not in the core (ARCHITECTURE.md).
-const danish = new Intl.Collator('da');
-
-interface Named {
-  name: string;
-}
+import { sortByName } from './byName';
 
 /** Students as the core sends them, with their semester on a given day:
  * today on the Elever screen, the review date on the review screen. */
-interface InSemester extends Named {
+interface InSemester {
+  name: string;
   /** Calculated by the core; null before the student starts. */
   semester: number | null;
-}
-
-export function sortByName<T extends Named>(students: readonly T[]): T[] {
-  return students.toSorted((a, b) => danish.compare(a.name, b.name));
 }
 
 /** Students in the order their semester groups show them: semester 1

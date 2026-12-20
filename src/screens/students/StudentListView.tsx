@@ -17,7 +17,8 @@ import {
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import type { Save } from '../../components/useSaver';
-import { groupBySemester, sortByName } from '../semesterGroups';
+import { sortByName } from '../byName';
+import { groupBySemester } from '../semesterGroups';
 import { StudentDialog } from './StudentDialog';
 import styles from './StudentListView.module.css';
 import { StudentRow, type MoveAction, type RowAction } from './StudentRow';
