@@ -3,9 +3,7 @@ import { useId } from 'react';
 
 import type { StaffMember, Student } from '../../api';
 import { Button } from '../../components/Button';
-import { StaffButton } from '../../components/StaffButton';
-import { focusText } from '../../text/staff';
-import { chosenStaff } from '../staff/chosenStaff';
+import { FocusButton } from '../staff/FocusButton';
 import styles from './StudentRow.module.css';
 import { formerSinceText, startText } from '../../text/students';
 
@@ -34,7 +32,6 @@ export function StudentRow({
   onShowHistory,
 }: StudentRowProps) {
   const nameId = useId();
-  const focus = chosenStaff(staff, student.focus);
   const action: MoveAction = student.current ? 'archive' : 'restore';
   return (
     <li className={styles.row} data-student={student.id}>
@@ -46,12 +43,9 @@ export function StudentRow({
         {!student.current && <span>{formerSinceText(student.archivedOn)}</span>}
       </span>
       <span className={styles.focus}>
-        <StaffButton
-          chosen={focus}
-          label={focusText(focus)}
-          maxChips={3}
-          prefix="Fokus"
-          emptyText="Ingen fokus"
+        <FocusButton
+          staff={staff}
+          focus={student.focus}
           data-action="focus"
           onClick={() => {
             onChooseFocus(student);

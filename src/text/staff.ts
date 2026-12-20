@@ -2,6 +2,9 @@
 
 const andList = new Intl.ListFormat('da', { type: 'conjunction' });
 
+/** The word for staff with a special focus on a student. */
+export const FOCUS = 'Fokus';
+
 interface Named {
   name: string;
 }
@@ -15,8 +18,8 @@ export function staffNamesText(staff: readonly Named[]): string {
  * the button has no room for. */
 export function focusText(staff: readonly Named[]): string {
   return staff.length === 0
-    ? 'Fokus: ingen valgt'
-    : `Fokus: ${staffNamesText(staff)}`;
+    ? `${FOCUS}: ingen valgt`
+    : `${FOCUS}: ${staffNamesText(staff)}`;
 }
 
 /** An Ansvarlig button's name, which lists everyone responsible for the
