@@ -128,8 +128,13 @@ function Group({ title, staff, everyone, chosen, onToggle }: GroupProps) {
               <span className={styles.name}>
                 {member.name}
                 {sharesName(member, everyone) && (
-                  // Two staff with one name are told apart by initials.
-                  <span className={styles.initials}> ({member.initials})</span>
+                  // Two staff with one name are told apart by initials. The
+                  // space stays outside the span, so the checkbox's name
+                  // keeps it.
+                  <>
+                    {' '}
+                    <span className={styles.initials}>({member.initials})</span>
+                  </>
                 )}
               </span>
             </label>

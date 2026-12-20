@@ -585,6 +585,33 @@ describe('Fokus', () => {
     ).toBeVisible();
   });
 
+  it('tells two staff with the same name apart by their initials in the picker', async () => {
+    const otherKaren = staffMember(5, 'Karen Søgaard', 'KASG');
+    vi.mocked(api.listStaff).mockResolvedValue([karen, otherKaren, bo]);
+    const user = await showStudents(
+      studentList([student('Mads Hansen', august(2025), 3)]),
+    );
+
+    await user.click(
+      within(rowOf('Mads Hansen')).getByRole('button', { name: /^Fokus/ }),
+    );
+
+    const picker = screen.getByRole('dialog', { name: 'Fokus på Mads Hansen' });
+    for (const name of [
+      'Bo Ravn',
+      'Karen Søgaard (KASØ)',
+      'Karen Søgaard (KASG)',
+    ]) {
+      expect(within(picker).getByRole('checkbox', { name })).toBeVisible();
+    }
+    await user.click(
+      within(picker).getByRole('checkbox', { name: 'Karen Søgaard (KASG)' }),
+    );
+    await waitFor(() => {
+      expect(api.setFocus).toHaveBeenCalledWith(expect.any(Number), [5]);
+    });
+  });
+
   it('opens the picker, saves each tick at once, and goes back to the button', async () => {
     vi.mocked(api.listStaff).mockResolvedValue([karen, bo]);
     const user = await showStudents(
