@@ -6,7 +6,7 @@ This document describes how **Elevgennemgang** is meant to be put together and w
 
 The code shows what the system is. This document says what it is supposed to be, so that new work moves the code toward the intended shape instead of copying its drift.
 
-This document is not fixed. When a feature shows that a rule is wrong, the rule changes for the whole codebase: the decision goes into section 4, and code that still follows the old rule goes into section 3. A rule never gets an exception for one feature.
+This document is not fixed, but rules are not changed or added the moment a feature seems to need it: the Architecture section of the project's `AGENTS.md` says when they may be. A rule changes for the whole codebase: the decision goes into section 4, and code that still follows the old rule goes into section 3. A rule never gets an exception for one feature.
 
 For the product purpose and domain model, see [CONCEPT.md](./CONCEPT.md). Commands live in the project's `AGENTS.md`.
 
