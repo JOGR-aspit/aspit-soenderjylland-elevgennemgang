@@ -514,6 +514,27 @@ describe('responsible staff on Handlinger', () => {
     expect(screen.getByRole('radio', { name: 'Medarbejder' })).toBeChecked();
   });
 
+  it("keeps the choice across a visit to a student's history", async () => {
+    const user = await showApp();
+    await openList(user);
+    await byStaffMember(user);
+    const boGroup = screen
+      .getByRole('heading', { level: 2, name: /^Bo Ravn/ })
+      .closest('li') as HTMLElement;
+    await user.click(
+      within(boGroup).getByRole('button', { name: 'Mads Hansen' }),
+    );
+    await reviewTitle();
+
+    await user.keyboard(alt('h'));
+    await screen.findByRole('heading', { level: 1, name: 'Mads Hansen' });
+    await user.click(screen.getByRole('button', { name: 'Tilbage' }));
+    await reviewTitle();
+    await openList(user);
+
+    expect(screen.getByRole('radio', { name: 'Medarbejder' })).toBeChecked();
+  });
+
   it('opens by student again after a restart', async () => {
     const user = await showApp();
     await openList(user);
