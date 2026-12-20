@@ -48,15 +48,18 @@ Windows 11 desktop (one process, no network)
                folders; never student data
 ```
 
-**Data model.** Five tables, all in one SQLite file. Each feature spec adds its tables through a migration.
+**Data model.** Eight tables, all in one SQLite file. Each feature spec adds its tables through a migration.
 
 - `students`: name, start month (January or August of a year), archive date. See [students](features/students.md).
 - `reviews`: date.
 - `review_participants`: which students belong to a review, written once when the review starts. See [review](features/review.md).
 - `entries`: one per student per review, with a rating on each of the two scales, Trivsel and Parathed ([trivsel-and-parathed](features/trivsel-and-parathed.md)): a colour (red, yellow, green or none) and a text, in the columns `wellbeing_colour`, `wellbeing_text`, `readiness_colour` and `readiness_text`. A student without an entry in a review has no row. In the code the scales are `wellbeing` and `readiness`, and `ByScale` holds one value for each.
 - `action_points`: belong to an entry, with text and position.
+- `staff`: name, initials (2 to 4 capital letters, unique) and an optional photo as JPEG bytes. See [staff](features/staff.md).
+- `focus`: pairs of a student and a staff member with Fokus on them, the student's current state with no history.
+- `responsible_staff`: pairs of an action point, by its entry and position, and a staff member responsible for it.
 
-Foreign keys cascade from `students` to `review_participants`, `entries` and `action_points`, and from `reviews` to `review_participants` and `entries`, so deleting a student or a review removes everything that belongs to it.
+Foreign keys cascade from `students` to `review_participants`, `entries`, `action_points` and `focus`, from `reviews` to `review_participants` and `entries`, from `action_points` to `responsible_staff`, and from `staff` to `focus` and `responsible_staff`, so deleting a student, a review or a staff member removes everything that belongs to it. Deleting a staff member leaves the students and action points they were tied to.
 
 **Dates.** Review dates and start dates are calendar dates without a time or time zone, stored as `YYYY-MM-DD`. The semester of a student on a date is calculated, never stored (PRD FR-005).
 

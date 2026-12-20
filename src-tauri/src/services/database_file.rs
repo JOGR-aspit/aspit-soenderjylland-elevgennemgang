@@ -253,6 +253,21 @@ mod tests {
     }
 
     #[test]
+    fn a_file_from_before_staff_is_backed_up_before_it_gets_the_staff_tables() {
+        let app = Fixture::new();
+        let path = app.file("elevgennemgang.sqlite");
+        file_at_version(&path, 3);
+
+        open(&app.start_app(), &path, OpenMode::Existing, NOW).unwrap();
+
+        let copy = app
+            .file("elevgennemgang-sikkerhedskopier")
+            .join("elevgennemgang-2026-12-09-140512.sqlite");
+        assert_eq!(schema_version_of(&copy), 3, "the file as it was");
+        assert_eq!(schema_version_of(&path), 4);
+    }
+
+    #[test]
     fn a_failed_backup_before_a_migration_comes_with_the_opened_file() {
         let app = Fixture::new();
         let path = app.file("elevgennemgang.sqlite");
