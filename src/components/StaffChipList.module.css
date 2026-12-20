@@ -1,0 +1,9 @@
+.chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--stack-xs) var(--stack-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  vertical-align: middle;
+}

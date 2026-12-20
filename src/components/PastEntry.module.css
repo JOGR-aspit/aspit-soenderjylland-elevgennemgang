@@ -52,11 +52,5 @@
 
 /* After the action point's text, on its line while there is room. */
 .chips {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--stack-xs) var(--stack-md);
-  margin: 0 0 0 var(--stack-md);
-  padding: 0;
-  list-style: none;
-  vertical-align: middle;
+  margin-left: var(--stack-md);
 }

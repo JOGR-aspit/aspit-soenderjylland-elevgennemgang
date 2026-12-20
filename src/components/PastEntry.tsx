@@ -3,7 +3,7 @@ import { ratingText, swatchLabel } from '../text/colours';
 import { longDate } from '../text/dates';
 import { SCALES } from './scales';
 import styles from './PastEntry.module.css';
-import { StaffChip } from './StaffChip';
+import { StaffChipList } from './StaffChipList';
 import { StatusSwatch } from './StatusSwatch';
 
 interface EntryDateProps {
@@ -65,7 +65,11 @@ export function EntryText({
             {entry.actionPoints.map((point, index) => (
               <li key={index}>
                 {point.text}
-                <ResponsibleChips staff={responsible(point)} />
+                <StaffChipList
+                  staff={responsible(point)}
+                  label="Ansvarlige"
+                  className={styles.chips}
+                />
               </li>
             ))}
           </ul>
@@ -74,19 +78,5 @@ export function EntryText({
         )}
       </div>
     </>
-  );
-}
-
-/** The chips of an action point's responsible staff, after its text. */
-function ResponsibleChips({ staff }: { staff: readonly StaffMember[] }) {
-  if (staff.length === 0) return null;
-  return (
-    <ul aria-label="Ansvarlige" className={styles.chips}>
-      {staff.map((member) => (
-        <li key={member.id}>
-          <StaffChip member={member} />
-        </li>
-      ))}
-    </ul>
   );
 }
