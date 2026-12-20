@@ -3,7 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as api from '../../api';
-import type { ReviewPage, StaffMember } from '../../api';
+import type {
+  Entry,
+  ReviewPage,
+  StaffMember,
+  Student,
+  StudentList,
+} from '../../api';
 import { colours } from '../../test/fixtures';
 import { MainShell } from '../MainShell';
 
@@ -15,17 +21,8 @@ vi.mock('../../api', async (importOriginal) => {
     startReview: vi.fn(),
     saveEntry: vi.fn(),
     onWindowClose: vi.fn(() => Promise.resolve(() => undefined)),
-    listStudents: vi.fn(() =>
-      Promise.resolve({
-        current: [],
-        former: [],
-        startTerms: {
-          suggested: { term: 'august', year: 2026 },
-          firstYear: 2000,
-          lastYear: 2027,
-        },
-      }),
-    ),
+    listStudents: vi.fn(() => Promise.resolve(studentList([]))),
+    studentHistory: vi.fn(),
     listStaff: vi.fn(),
     addStaff: vi.fn(),
     updateStaff: vi.fn(),
@@ -36,6 +33,18 @@ vi.mock('../../api', async (importOriginal) => {
     deleteStaff: vi.fn(),
   };
 });
+
+function studentList(current: Student[]): StudentList {
+  return {
+    current,
+    former: [],
+    startTerms: {
+      suggested: { term: 'august', year: 2026 },
+      firstYear: 2000,
+      lastYear: 2027,
+    },
+  };
+}
 
 const NO_REVIEW: ReviewPage = {
   today: '2026-12-09',
@@ -159,6 +168,36 @@ beforeEach(() => {
   vi.mocked(api.setStaffPhoto).mockReset();
   vi.mocked(api.removeStaffPhoto).mockReset();
 });
+
+/** Mads as Elever and his history show him, with Karen as Fokus. */
+const MADS: Student = {
+  id: 1,
+  name: 'Mads Hansen',
+  start: { term: 'august', year: 2025 },
+  semester: 3,
+  current: true,
+  archivedOn: null,
+  focus: [1],
+};
+
+/** Mads's entry, with Karen responsible for its action point. */
+const MADS_ENTRY: Entry = {
+  wellbeing: { colour: 'green', text: '' },
+  readiness: { colour: null, text: '' },
+  actionPoints: [{ text: 'Ring til mor', staff: [1] }],
+};
+
+/** The review, with Karen as Mads's Fokus and responsible for his action
+ * point. */
+const WITH_KAREN: ReviewPage = {
+  ...REVIEW,
+  latest: REVIEW.latest && {
+    ...REVIEW.latest,
+    entries: REVIEW.latest.entries.map((each) =>
+      each.studentId === 1 ? { ...each, entry: MADS_ENTRY, focus: [1] } : each,
+    ),
+  },
+};
 
 /** The avatar's picture in a row, if it shows a photo. */
 const photoIn = (row: HTMLElement) => row.querySelector('img');
@@ -432,6 +471,61 @@ describe('adding and changing staff', () => {
     expect(rowOf('Karen Møller')).toHaveTextContent('KAMØ');
   });
 
+  it('shows the new name and initials on the review screen, in a history and on Elever', async () => {
+    const renamed = [member(1, 'Karen Møller', 'KAMØ'), bo];
+    vi.mocked(api.updateStaff).mockResolvedValueOnce({
+      outcome: 'saved',
+      staff: renamed,
+    });
+    vi.mocked(api.studentHistory).mockResolvedValueOnce({
+      student: MADS,
+      reviews: [
+        { reviewId: 1, heldOn: '2026-12-09', semester: 3, entry: MADS_ENTRY },
+      ],
+      today: '2026-12-09',
+    });
+    vi.mocked(api.listStudents).mockResolvedValueOnce(studentList([MADS]));
+    const user = await showApp([karen, bo], WITH_KAREN);
+    await openStaff(user);
+    await user.click(
+      within(rowOf('Karen Søgaard')).getByRole('button', { name: 'Redigér' }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Redigér medarbejder' });
+    await user.clear(nameField(dialog));
+    await user.keyboard('Karen Møller');
+    await user.clear(initialsField(dialog));
+    await user.keyboard('KAMØ{Enter}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    vi.mocked(api.listStaff).mockResolvedValue(renamed);
+
+    await user.click(screen.getByRole('button', { name: 'Tilbage' }));
+    expect(
+      await screen.findByRole('button', { name: 'Fokus: Karen Møller' }),
+    ).toHaveTextContent('KAMØ');
+    expect(
+      screen.getByRole('button', { name: 'Ansvarlig: Karen Møller' }),
+    ).toHaveTextContent('KAMØ');
+
+    await user.click(screen.getByRole('button', { name: /^Se historik/ }));
+    await screen.findByRole('heading', { level: 1, name: 'Mads Hansen' });
+    expect(screen.getByRole('list', { name: 'Fokus' })).toHaveTextContent(
+      'KAMØKaren Møller',
+    );
+    expect(
+      within(screen.getByRole('article')).getByRole('list', {
+        name: 'Ansvarlige',
+      }),
+    ).toHaveTextContent('KAMØKaren Møller');
+
+    await user.click(screen.getByRole('button', { name: 'Elever' }));
+    expect(
+      await screen.findByRole('button', { name: 'Fokus: Karen Møller' }),
+    ).toHaveTextContent('KAMØ');
+    expect(screen.queryByText(/Søgaard|KASØ/)).toBeNull();
+  });
+
   it('keeps the form and what was typed, and says nothing was saved', async () => {
     const user = await showStaff([]);
     vi.mocked(api.addStaff).mockRejectedValueOnce(
@@ -501,6 +595,36 @@ describe('photos', () => {
     expect(
       within(rowOf('Bo Berg')).queryByRole('button', { name: 'Fjern billede' }),
     ).toBeNull();
+  });
+
+  it("shows the photo in the staff member's chips on the other screens", async () => {
+    const withPhoto = [member(1, 'Karen Søgaard', 'KASØ', PHOTO), bo];
+    vi.mocked(api.pickPicturePath).mockResolvedValueOnce('C:\\billeder\\k.jpg');
+    vi.mocked(api.setStaffPhoto).mockResolvedValueOnce({
+      outcome: 'saved',
+      staff: withPhoto,
+    });
+    const user = await showApp([karen, bo], WITH_KAREN);
+    await openStaff(user);
+    await user.click(
+      within(rowOf('Karen Søgaard')).getByRole('button', {
+        name: 'Vælg billede',
+      }),
+    );
+    await waitFor(() => {
+      expect(photoIn(rowOf('Karen Søgaard'))).not.toBeNull();
+    });
+    vi.mocked(api.listStaff).mockResolvedValue(withPhoto);
+
+    await user.click(screen.getByRole('button', { name: 'Tilbage' }));
+
+    const src = `data:image/jpeg;base64,${PHOTO}`;
+    expect(
+      photoIn(await screen.findByRole('button', { name: /^Fokus: Karen/ })),
+    ).toHaveAttribute('src', src);
+    expect(
+      photoIn(screen.getByRole('button', { name: /^Ansvarlig: Karen/ })),
+    ).toHaveAttribute('src', src);
   });
 
   it('says so in the row when the file dialog cannot open', async () => {
