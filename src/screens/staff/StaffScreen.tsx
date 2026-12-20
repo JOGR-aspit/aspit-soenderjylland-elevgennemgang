@@ -5,7 +5,7 @@ import { Button } from '../../components/Button';
 import { ReadProblem } from '../../components/ReadProblem';
 import { useFocusOnChange } from '../../components/useFocusOnChange';
 import { useLoaded } from '../../components/useLoaded';
-import type { Save } from '../../components/useSaver';
+import type { Save, Saver } from '../../components/useSaver';
 import { useWindowKeys } from '../../components/useWindowKeys';
 import { StaffListView } from './StaffListView';
 import styles from './StaffScreen.module.css';
@@ -15,6 +15,9 @@ const CANNOT_READ =
 
 interface StaffScreenProps {
   save: Save;
+  saveOnce: Saver['saveOnce'];
+  /** A staff member was deleted; the window forgets them. */
+  onStaffDeleted: (staffId: number) => void;
   /** Back to the screen the staff list was opened from. */
   onBack: () => void;
   onUseAnotherFile: () => void;
@@ -27,6 +30,8 @@ interface StaffScreenProps {
  * "Tilbage" or Escape. */
 export function StaffScreen({
   save,
+  saveOnce,
+  onStaffDeleted,
   onBack,
   onUseAnotherFile,
   filePath,
@@ -68,7 +73,14 @@ export function StaffScreen({
         />
       )}
       {staff.state === 'loaded' && (
-        <StaffListView staff={staff.data} onChange={staff.set} save={save} />
+        <StaffListView
+          staff={staff.data}
+          onChange={staff.set}
+          save={save}
+          saveOnce={saveOnce}
+          headingRef={headingRef}
+          onDeleted={onStaffDeleted}
+        />
       )}
     </div>
   );

@@ -65,6 +65,69 @@ pub fn each_once(staff_ids: &[i64]) -> Vec<i64> {
     chosen
 }
 
+/// A student a staff member has Fokus on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FocusTie {
+    pub student_id: i64,
+    pub student_name: String,
+    /// The student is current, not a former student.
+    pub current: bool,
+}
+
+/// An action point a staff member is responsible for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Responsibility {
+    pub review_id: i64,
+    pub student_id: i64,
+    pub student_name: String,
+    /// The student is current, not a former student.
+    pub current: bool,
+    pub text: String,
+}
+
+/// What deleting a staff member takes away, as the question before the
+/// deletion says it (features/staff.md, FR-051).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeletionWarning {
+    /// The current students they have Fokus on; former students are left
+    /// out.
+    pub focus: Vec<FocusTie>,
+    /// The action points of current students in the latest review that
+    /// they are responsible for.
+    pub latest_action_points: Vec<Responsibility>,
+    /// How many other action points lose their name: in earlier reviews,
+    /// or of former students.
+    pub other_action_points: usize,
+}
+
+impl DeletionWarning {
+    /// The staff member has Fokus on a current student or is responsible
+    /// for any action point; otherwise the question is a plain one.
+    pub fn ties_anyone(&self) -> bool {
+        !self.focus.is_empty()
+            || !self.latest_action_points.is_empty()
+            || self.other_action_points > 0
+    }
+}
+
+/// The deletion warning for a staff member with `focus` and
+/// `responsibilities`, given the latest review.
+pub fn deletion_warning(
+    focus: Vec<FocusTie>,
+    responsibilities: Vec<Responsibility>,
+    latest_review: Option<i64>,
+) -> DeletionWarning {
+    let (latest_action_points, others): (Vec<_>, Vec<_>) =
+        responsibilities.into_iter().partition(|responsibility| {
+            responsibility.current && Some(responsibility.review_id) == latest_review
+        });
+    DeletionWarning {
+        focus: focus.into_iter().filter(|tie| tie.current).collect(),
+        latest_action_points,
+        other_action_points: others.len(),
+    }
+}
+
 const fn is_danish_capital(letter: char) -> bool {
     matches!(letter, 'A'..='Z' | 'Æ' | 'Ø' | 'Å')
 }
@@ -115,6 +178,69 @@ mod tests {
     fn chosen_staff_are_each_counted_once() {
         assert_eq!(each_once(&[3, 1, 3, 2, 1]), [1, 2, 3]);
         assert!(each_once(&[]).is_empty());
+    }
+
+    fn focus_on(student_id: i64, name: &str, current: bool) -> FocusTie {
+        FocusTie {
+            student_id,
+            student_name: name.into(),
+            current,
+        }
+    }
+
+    fn responsible(review_id: i64, student_id: i64, current: bool, text: &str) -> Responsibility {
+        Responsibility {
+            review_id,
+            student_id,
+            student_name: format!("Elev {student_id}"),
+            current,
+            text: text.into(),
+        }
+    }
+
+    #[test]
+    fn the_deletion_warning_lists_current_students_and_the_latest_reviews_action_points() {
+        let warning = deletion_warning(
+            vec![
+                focus_on(1, "Mads Hansen", true),
+                focus_on(2, "Laura Due", false),
+            ],
+            vec![
+                responsible(1, 1, true, "Fra sidst"),
+                responsible(2, 1, true, "Ring til mor"),
+                responsible(2, 2, false, "Følg op"),
+                responsible(2, 3, true, "Tal med UU"),
+            ],
+            Some(2),
+        );
+
+        assert_eq!(warning.focus, [focus_on(1, "Mads Hansen", true)]);
+        assert_eq!(
+            warning.latest_action_points,
+            [
+                responsible(2, 1, true, "Ring til mor"),
+                responsible(2, 3, true, "Tal med UU"),
+            ]
+        );
+        assert_eq!(
+            warning.other_action_points, 2,
+            "the earlier review's and the former student's"
+        );
+    }
+
+    #[test]
+    fn a_staff_member_with_no_ties_gets_a_plain_warning() {
+        let warning = deletion_warning(Vec::new(), Vec::new(), None);
+
+        assert!(warning.focus.is_empty());
+        assert!(warning.latest_action_points.is_empty());
+        assert_eq!(warning.other_action_points, 0);
+        assert!(!warning.ties_anyone());
+        assert!(
+            deletion_warning(Vec::new(), vec![responsible(1, 1, false, "x")], Some(1))
+                .ties_anyone(),
+            "other action points count"
+        );
     }
 
     #[test]

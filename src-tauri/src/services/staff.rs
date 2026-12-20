@@ -7,13 +7,14 @@ use std::path::Path;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use chrono::NaiveDateTime;
+use chrono::{NaiveDate, NaiveDateTime};
 use serde::{Deserialize, Serialize};
 
 use crate::domain::staff::{
-    self, InitialsProblem, MAX_INITIALS, MAX_PICTURE_MEGABYTES, MIN_INITIALS,
+    self, FocusTie, InitialsProblem, MAX_INITIALS, MAX_PICTURE_MEGABYTES, MIN_INITIALS,
+    Responsibility,
 };
-use crate::domain::students::{MAX_NAME_CHARS, NameProblem};
+use crate::domain::students::{self, MAX_NAME_CHARS, NameProblem};
 use crate::error::AppError;
 use crate::services::backup;
 use crate::state::AppState;
@@ -89,6 +90,46 @@ pub enum PhotoOutcome {
     },
 }
 
+/// A student a staff member is tied to, as the deletion warning names
+/// them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TiedStudent {
+    pub id: i64,
+    pub name: String,
+}
+
+/// An action point a staff member is responsible for, with the student's
+/// name it is listed after.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TiedActionPoint {
+    pub student_id: i64,
+    pub student_name: String,
+    pub text: String,
+}
+
+/// What deleting a staff member takes away, worked out by the domain's
+/// rule (FR-051). The lists are in the order of the students' IDs; the
+/// interface sorts names for display.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StaffDeletionWarning {
+    /// The current students they have Fokus on.
+    pub focus: Vec<TiedStudent>,
+    /// The date of the latest review, which the list of its action points
+    /// names; `None` before the first review.
+    pub latest_held_on: Option<NaiveDate>,
+    /// The action points of current students in the latest review that
+    /// they are responsible for.
+    pub latest_action_points: Vec<TiedActionPoint>,
+    /// How many other action points lose their name.
+    pub other_action_points: usize,
+    /// They have Fokus on a current student or are responsible for any
+    /// action point; otherwise the question is a plain one.
+    pub ties_anyone: bool,
+}
+
 /// Every staff member, in the order they were added.
 pub fn list(state: &AppState) -> Result<Vec<StaffMember>, AppError> {
     state.with_database(list_in)
@@ -161,6 +202,70 @@ pub fn remove_photo(
 ) -> Result<Vec<StaffMember>, AppError> {
     backup::change_file(state, now, |database| {
         database.set_staff_photo(id, None)?;
+        list_in(database)
+    })
+}
+
+/// What deleting the staff member would take away, from one read.
+pub fn deletion_warning(state: &AppState, id: i64) -> Result<StaffDeletionWarning, AppError> {
+    state.with_database(|database| {
+        if !database.staff()?.iter().any(|record| record.id == id) {
+            return Err(AppError::StaffNotFound);
+        }
+        let (focus, responsibilities) = database.staff_ties(id)?;
+        let latest = database.reviews()?.last().copied();
+        let warning = staff::deletion_warning(
+            focus
+                .into_iter()
+                .map(|tie| FocusTie {
+                    current: students::is_current(tie.archived_on),
+                    student_id: tie.student_id,
+                    student_name: tie.student_name,
+                })
+                .collect(),
+            responsibilities
+                .into_iter()
+                .map(|tie| Responsibility {
+                    current: students::is_current(tie.archived_on),
+                    review_id: tie.review_id,
+                    student_id: tie.student_id,
+                    student_name: tie.student_name,
+                    text: tie.text,
+                })
+                .collect(),
+            latest.map(|review| review.id),
+        );
+        let ties_anyone = warning.ties_anyone();
+        Ok(StaffDeletionWarning {
+            ties_anyone,
+            focus: warning
+                .focus
+                .into_iter()
+                .map(|tie| TiedStudent {
+                    id: tie.student_id,
+                    name: tie.student_name,
+                })
+                .collect(),
+            latest_held_on: latest.map(|review| review.held_on),
+            latest_action_points: warning
+                .latest_action_points
+                .into_iter()
+                .map(|tie| TiedActionPoint {
+                    student_id: tie.student_id,
+                    student_name: tie.student_name,
+                    text: tie.text,
+                })
+                .collect(),
+            other_action_points: warning.other_action_points,
+        })
+    })
+}
+
+/// Deletes a staff member with their Fokus and responsibilities, in one
+/// transaction; the students and action points stay (FR-051).
+pub fn delete(state: &AppState, id: i64, now: NaiveDateTime) -> Result<Vec<StaffMember>, AppError> {
+    backup::change_file(state, now, |database| {
+        database.delete_staff(id)?;
         list_in(database)
     })
 }
@@ -262,8 +367,9 @@ impl From<StaffRecord> for StaffMember {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::reviews::{ActionPoint, Entry};
     use crate::domain::semester::test_terms::august;
-    use crate::services::test_support::{App, FailingWrites, NOW, TODAY, app_with_new_file};
+    use crate::services::test_support::{App, FailingWrites, NOW, TODAY, app_with_new_file, date};
     use crate::services::{history, reviews, students};
     use crate::storage::photos::test_pictures::{BLUE, RED, picture, png};
     use crate::test_log;
@@ -615,6 +721,179 @@ mod tests {
         assert_eq!(focus_in_list(&app)[0], (1, vec![1]));
     }
 
+    /// Mads and Åse take part in two reviews; Laura took part in the first
+    /// and is a former student now. Karen (1) has Fokus on Mads and Laura
+    /// and is responsible for action points in both reviews; Bo (2) has
+    /// nothing.
+    fn app_with_ties() -> App {
+        let app = app_with_students_and_staff();
+        app.add_student("Laura Due", august(2024));
+        let karen_on = |point: &str| ActionPoint {
+            text: point.into(),
+            staff: vec![1],
+        };
+        app.start(date(2026, 8, 12));
+        app.save(
+            1,
+            3,
+            Entry {
+                action_points: vec![karen_on("Fra sidst")],
+                ..Entry::default()
+            },
+        );
+        app.start(TODAY);
+        app.save(
+            2,
+            1,
+            Entry {
+                action_points: vec![karen_on("Ring til mor"), ActionPoint::new("Følg op")],
+                ..Entry::default()
+            },
+        );
+        app.save(
+            2,
+            2,
+            Entry {
+                action_points: vec![ActionPoint {
+                    text: "Tal med UU".into(),
+                    staff: vec![1, 2],
+                }],
+                ..Entry::default()
+            },
+        );
+        set_focus(&app.state, 1, &[1], NOW).unwrap();
+        set_focus(&app.state, 3, &[1], NOW).unwrap();
+        students::archive(&app.state, 3, NOW).unwrap();
+        app
+    }
+
+    #[test]
+    fn the_deletion_warning_names_what_the_staff_member_is_tied_to() {
+        let app = app_with_ties();
+
+        let warning = deletion_warning(&app.state, 1).unwrap();
+
+        assert_eq!(
+            warning,
+            StaffDeletionWarning {
+                focus: vec![TiedStudent {
+                    id: 1,
+                    name: "Mads Hansen".into(),
+                }],
+                latest_held_on: Some(TODAY),
+                latest_action_points: vec![
+                    TiedActionPoint {
+                        student_id: 1,
+                        student_name: "Mads Hansen".into(),
+                        text: "Ring til mor".into(),
+                    },
+                    TiedActionPoint {
+                        student_id: 2,
+                        student_name: "Åse Bøgh".into(),
+                        text: "Tal med UU".into(),
+                    },
+                ],
+                other_action_points: 1,
+                ties_anyone: true,
+            }
+        );
+        let plain = deletion_warning(&app.state, 3).unwrap();
+        assert!(plain.focus.is_empty() && plain.latest_action_points.is_empty());
+        assert_eq!(plain.other_action_points, 0);
+        assert!(!plain.ties_anyone);
+        assert_eq!(
+            deletion_warning(&app.state, 9),
+            Err(AppError::StaffNotFound)
+        );
+    }
+
+    #[test]
+    fn deleting_a_staff_member_takes_them_from_every_student_and_action_point() {
+        let app = app_with_ties();
+
+        let staff = delete(&app.state, 1, NOW).unwrap();
+
+        assert_eq!(
+            staff,
+            [member(2, "Bo Berg", "BB"), member(3, "Lene Dahl", "LD")]
+        );
+        assert_eq!(app.staff(), staff);
+        assert!(
+            focus_in_list(&app)
+                .iter()
+                .all(|(_, focus)| focus.is_empty())
+        );
+        let page = reviews::page(&app.state, TODAY).unwrap().latest.unwrap();
+        let points: Vec<_> = page
+            .entries
+            .iter()
+            .filter_map(|entries| entries.entry.as_ref())
+            .flat_map(|entry| entry.action_points.clone())
+            .collect();
+        assert_eq!(
+            points,
+            [
+                ActionPoint::new("Ring til mor"),
+                ActionPoint::new("Følg op"),
+                ActionPoint {
+                    text: "Tal med UU".into(),
+                    staff: vec![2],
+                },
+            ],
+            "the action points stay"
+        );
+        let earlier = history::history(&app.state, 3, TODAY).unwrap();
+        assert_eq!(
+            earlier.reviews[0].entry.as_ref().unwrap().action_points,
+            [ActionPoint::new("Fra sidst")],
+            "also in earlier reviews and for former students"
+        );
+        assert_eq!(delete(&app.state, 1, NOW), Err(AppError::StaffNotFound));
+    }
+
+    #[test]
+    fn a_failed_deletion_leaves_everything_as_it_was() {
+        let app = app_with_ties();
+        let before = (
+            app.staff(),
+            focus_in_list(&app),
+            deletion_warning(&app.state, 1),
+        );
+
+        let failing = FailingWrites::start(app.dir.path(), &["focus"]);
+        let result = delete(&app.state, 1, NOW);
+        drop(failing);
+
+        assert_eq!(result, Err(AppError::CannotWrite));
+        assert_eq!(
+            (
+                app.staff(),
+                focus_in_list(&app),
+                deletion_warning(&app.state, 1)
+            ),
+            before
+        );
+    }
+
+    #[test]
+    fn the_deletion_warning_reaches_the_interface_in_the_shape_its_types_describe() {
+        let app = app_with_ties();
+
+        assert_eq!(
+            json(deletion_warning(&app.state, 1).unwrap()),
+            serde_json::json!({
+                "focus": [{ "id": 1, "name": "Mads Hansen" }],
+                "latestHeldOn": "2026-12-09",
+                "latestActionPoints": [
+                    { "studentId": 1, "studentName": "Mads Hansen", "text": "Ring til mor" },
+                    { "studentId": 2, "studentName": "Åse Bøgh", "text": "Tal med UU" },
+                ],
+                "otherActionPoints": 1,
+                "tiesAnyone": true,
+            })
+        );
+    }
+
     #[test]
     fn without_an_open_file_nothing_is_listed_or_saved() {
         let dir = tempfile::tempdir().unwrap();
@@ -736,12 +1015,15 @@ mod tests {
         )
         .unwrap();
         remove_photo(&app.state, 1, NOW).unwrap();
+        deletion_warning(&app.state, 1).unwrap();
         {
             let _failing = FailingWrites::start(app.dir.path(), &["staff"]);
             add(&app.state, &input("Zebulon Ærøskøbing", "ZÆRØ"), NOW).unwrap_err();
             update(&app.state, 1, &input("Zebulon Ærøskøbing", "ZÆRØ"), NOW).unwrap_err();
             set_photo(&app.state, 1, &named, NOW).unwrap_err();
+            delete(&app.state, 1, NOW).unwrap_err();
         }
+        delete(&app.state, 1, NOW).unwrap();
 
         let lines = test_log::lines_from_this_test();
         assert!(!lines.is_empty(), "the failed saves were logged");

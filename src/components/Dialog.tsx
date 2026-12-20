@@ -25,7 +25,11 @@ export function Dialog({ ref, title, onClose, children }: DialogProps) {
       ref={ref}
       aria-labelledby={titleId}
       className={styles.dialog}
-      onClose={onClose}
+      onClose={(event) => {
+        // React passes a dialog's close on to the dialogs around it, as a
+        // question opened over a form is.
+        if (event.target === event.currentTarget) onClose();
+      }}
     >
       <h2 id={titleId} className={styles.title}>
         {title}

@@ -30,7 +30,10 @@ if (typeof window !== 'undefined') {
   // keydown has reached them.
   window.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
-    const dialog = document.querySelector<HTMLDialogElement>('dialog[open]');
+    // The topmost dialog, which opened last.
+    const dialog = [
+      ...document.querySelectorAll<HTMLDialogElement>('dialog[open]'),
+    ].at(-1);
     if (dialog?.dispatchEvent(new Event('cancel', { cancelable: true }))) {
       dialog.close();
     }

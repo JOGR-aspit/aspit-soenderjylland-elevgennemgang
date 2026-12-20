@@ -2,6 +2,7 @@
 //! the staff responsible for each action point. Each write that touches
 //! more than one row runs in one transaction.
 
+use chrono::NaiveDate;
 use rusqlite::params;
 
 use crate::error::AppError;
@@ -17,6 +18,24 @@ pub struct StaffRecord {
     pub initials: String,
     /// JPEG bytes, or `None` without a photo.
     pub photo: Option<Vec<u8>>,
+}
+
+/// A student a staff member has Fokus on, as stored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FocusTieRecord {
+    pub student_id: i64,
+    pub student_name: String,
+    pub archived_on: Option<NaiveDate>,
+}
+
+/// An action point a staff member is responsible for, as stored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResponsibilityRecord {
+    pub review_id: i64,
+    pub student_id: i64,
+    pub student_name: String,
+    pub archived_on: Option<NaiveDate>,
+    pub text: String,
 }
 
 impl Database {
@@ -87,6 +106,72 @@ impl Database {
                 )
                 .map_err(on_write)?;
         }
+        transaction.commit().map_err(on_write)
+    }
+
+    /// The students a staff member has Fokus on and the action points they
+    /// are responsible for, by student and in the order typed.
+    pub fn staff_ties(
+        &self,
+        staff_id: i64,
+    ) -> Result<(Vec<FocusTieRecord>, Vec<ResponsibilityRecord>), AppError> {
+        let mut statement = self
+            .conn
+            .prepare(
+                "SELECT s.id, s.name, s.archived_on
+                 FROM focus f JOIN students s ON s.id = f.student_id
+                 WHERE f.staff_id = ?1 ORDER BY s.id",
+            )
+            .map_err(on_read)?;
+        let focus = statement
+            .query_map([staff_id], |row| {
+                Ok(FocusTieRecord {
+                    student_id: row.get(0)?,
+                    student_name: row.get(1)?,
+                    archived_on: row.get(2)?,
+                })
+            })
+            .map_err(on_read)?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(on_read)?;
+        let mut statement = self
+            .conn
+            .prepare(
+                "SELECT e.review_id, s.id, s.name, s.archived_on, a.text
+                 FROM responsible_staff r
+                 JOIN action_points a ON a.entry_id = r.entry_id AND a.position = r.position
+                 JOIN entries e ON e.id = r.entry_id
+                 JOIN students s ON s.id = e.student_id
+                 WHERE r.staff_id = ?1
+                 ORDER BY e.review_id, s.id, a.position",
+            )
+            .map_err(on_read)?;
+        let responsibilities = statement
+            .query_map([staff_id], |row| {
+                Ok(ResponsibilityRecord {
+                    review_id: row.get(0)?,
+                    student_id: row.get(1)?,
+                    student_name: row.get(2)?,
+                    archived_on: row.get(3)?,
+                    text: row.get(4)?,
+                })
+            })
+            .map_err(on_read)?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(on_read)?;
+        Ok((focus, responsibilities))
+    }
+
+    /// Deletes a staff member and, through the foreign keys, their Fokus
+    /// and responsibilities, in one transaction. The students and action
+    /// points stay. With `secure_delete` on, SQLite overwrites the deleted
+    /// name and photo.
+    pub fn delete_staff(&mut self, id: i64) -> Result<(), AppError> {
+        let transaction = self.conn.transaction().map_err(on_write)?;
+        let deleted = transaction
+            .execute("DELETE FROM staff WHERE id = ?1", [id])
+            .map_err(on_write)?;
+        found(deleted)?;
         transaction.commit().map_err(on_write)
     }
 

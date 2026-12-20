@@ -8,5 +8,14 @@ interface Named {
 }
 
 export function sortByName<T extends Named>(people: readonly T[]): T[] {
-  return people.toSorted((a, b) => danish.compare(a.name, b.name));
+  return sortByNameOf(people, ({ name }) => name);
+}
+
+/** Things sorted by the name of the person each is about, such as an
+ * action point by its student's name. */
+export function sortByNameOf<T>(
+  items: readonly T[],
+  nameOf: (item: T) => string,
+): T[] {
+  return items.toSorted((a, b) => danish.compare(nameOf(a), nameOf(b)));
 }

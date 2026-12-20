@@ -31,6 +31,8 @@ vi.mock('../../api', async (importOriginal) => {
     pickPicturePath: vi.fn(),
     setStaffPhoto: vi.fn(),
     removeStaffPhoto: vi.fn(),
+    staffDeletionWarning: vi.fn(),
+    deleteStaff: vi.fn(),
   };
 });
 
@@ -516,5 +518,221 @@ describe('photos', () => {
 
     expect(await screen.findByText('Ikke gemt')).toBeVisible();
     expect(photoIn(rowOf('Karen Søgaard'))).toBeNull();
+  });
+});
+
+describe('deleting a staff member', () => {
+  const warning = (changes: Partial<api.StaffDeletionWarning> = {}) => ({
+    focus: [],
+    latestHeldOn: '2026-12-09',
+    latestActionPoints: [],
+    otherActionPoints: 0,
+    tiesAnyone: false,
+    ...changes,
+  });
+
+  beforeEach(() => {
+    vi.mocked(api.staffDeletionWarning).mockReset();
+    vi.mocked(api.deleteStaff).mockReset();
+  });
+
+  async function askToDelete(user: User, name: string) {
+    await user.click(
+      within(rowOf(name)).getByRole('button', { name: 'Redigér' }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Slet medarbejderen' }),
+    );
+    return screen.findByRole('dialog', { name: /^Slet / });
+  }
+
+  it('asks first, naming the students with Fokus and the action points that lose the name', async () => {
+    vi.mocked(api.staffDeletionWarning).mockResolvedValue(
+      warning({
+        focus: [
+          { id: 2, name: 'Åse Bøgh' },
+          { id: 1, name: 'Mads Hansen' },
+        ],
+        latestActionPoints: [
+          { studentId: 1, studentName: 'Mads Hansen', text: 'Ring til mor' },
+          { studentId: 3, studentName: 'Bo Berg', text: 'Følg op' },
+        ],
+        otherActionPoints: 12,
+        tiesAnyone: true,
+      }),
+    );
+    const user = await showStaff([karen, bo]);
+
+    const question = await askToDelete(user, 'Karen Søgaard');
+
+    expect(question).toHaveAccessibleName('Slet Karen Søgaard (KASØ)?');
+    expect(api.staffDeletionWarning).toHaveBeenCalledWith(1);
+    expect(
+      await within(question).findByText('Karen Søgaard har fokus på:'),
+    ).toBeVisible();
+    expect(
+      within(
+        within(question).getByRole('list', {
+          name: 'Karen Søgaard har fokus på:',
+        }),
+      )
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Mads Hansen', 'Åse Bøgh']);
+    const points = within(question).getByRole('list', {
+      name: 'Karen Søgaard er ansvarlig for disse handlinger fra gennemgangen 9. december 2026:',
+    });
+    expect(
+      within(points)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Bo Berg: Følg op', 'Mads Hansen: Ring til mor']);
+    expect(
+      within(question).getByText(
+        'Navnet fjernes også fra 12 andre handlinger.',
+      ),
+    ).toBeVisible();
+    expect(within(question).getByText('Det kan ikke fortrydes.')).toBeVisible();
+    const buttons = within(question).getAllByRole('button');
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      'Annuller',
+      'Slet medarbejderen',
+    ]);
+  });
+
+  it('asks a plain question when the staff member has no Fokus and no action points', async () => {
+    vi.mocked(api.staffDeletionWarning).mockResolvedValue(warning());
+    const user = await showStaff([karen]);
+
+    const question = await askToDelete(user, 'Karen Søgaard');
+
+    expect(
+      await within(question).findByText(
+        'Karen Søgaard har ikke fokus på nogen elever og er ikke ansvarlig for nogen handlinger.',
+      ),
+    ).toBeVisible();
+    expect(within(question).queryByRole('list')).toBeNull();
+  });
+
+  it('deletes nothing with Annuller or Escape', async () => {
+    vi.mocked(api.staffDeletionWarning).mockResolvedValue(warning());
+    const user = await showStaff([karen]);
+    const question = await askToDelete(user, 'Karen Søgaard');
+    await within(question).findByText(/har ikke fokus/);
+
+    await user.click(
+      within(question).getByRole('button', { name: 'Annuller' }),
+    );
+    expect(
+      screen.getByRole('dialog', { name: 'Redigér medarbejder' }),
+    ).toBeVisible();
+    await user.click(
+      screen.getByRole('button', { name: 'Slet medarbejderen' }),
+    );
+    await screen.findByRole('dialog', { name: /^Slet / });
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog', { name: /^Slet / })).toBeNull();
+    expect(
+      screen.getByRole('dialog', { name: 'Redigér medarbejder' }),
+    ).toBeVisible();
+    expect(api.deleteStaff).not.toHaveBeenCalled();
+  });
+
+  it('deletes on confirmation, closes both dialogs and says so', async () => {
+    vi.mocked(api.staffDeletionWarning).mockResolvedValue(warning());
+    vi.mocked(api.deleteStaff).mockResolvedValue([bo]);
+    const user = await showStaff([karen, bo]);
+    const question = await askToDelete(user, 'Karen Søgaard');
+    await within(question).findByText(/har ikke fokus/);
+
+    await user.click(
+      within(question).getByRole('button', { name: 'Slet medarbejderen' }),
+    );
+
+    expect(api.deleteStaff).toHaveBeenCalledWith(1);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(screen.queryByText('Karen Søgaard')).toBeNull();
+    expect(screen.getByText('Medarbejderen er slettet.')).toBeVisible();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Medarbejdere' }),
+    ).toHaveFocus();
+  });
+
+  it('keeps the question open and says nothing is deleted when the deletion fails', async () => {
+    vi.mocked(api.staffDeletionWarning).mockResolvedValue(warning());
+    vi.mocked(api.deleteStaff)
+      .mockRejectedValueOnce(new api.ApiError('cannotWrite'))
+      .mockResolvedValueOnce([bo]);
+    const user = await showStaff([karen, bo]);
+    const question = await askToDelete(user, 'Karen Søgaard');
+    await within(question).findByText(/har ikke fokus/);
+    const confirm = within(question).getByRole('button', {
+      name: 'Slet medarbejderen',
+    });
+
+    await user.click(confirm);
+
+    expect(
+      await within(question).findByText(
+        'Elevgennemgang kan ikke slette medarbejderen i filen. Medarbejderen er ikke slettet. Vælg Slet medarbejderen for at prøve igen.',
+      ),
+    ).toBeVisible();
+    expect(rowOf('Karen Søgaard')).toBeVisible();
+    await user.click(confirm);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
+  it('forgets the staff member in what the review screen remembers, so a later save does not send them', async () => {
+    const withKaren: ReviewPage = {
+      ...REVIEW,
+      latest: REVIEW.latest && {
+        ...REVIEW.latest,
+        entries: REVIEW.latest.entries.map((each) =>
+          each.studentId === 1
+            ? {
+                ...each,
+                entry: {
+                  wellbeing: { colour: 'green', text: '' },
+                  readiness: { colour: null, text: '' },
+                  actionPoints: [{ text: 'Ring til mor', staff: [1, 2] }],
+                },
+              }
+            : each,
+        ),
+      },
+    };
+    vi.mocked(api.staffDeletionWarning).mockResolvedValue(warning());
+    vi.mocked(api.deleteStaff).mockResolvedValue([bo]);
+    const user = await showApp([karen, bo], withKaren);
+    await openStaff(user);
+    const question = await askToDelete(user, 'Karen Søgaard');
+    await within(question).findByText(/har ikke fokus/);
+    await user.click(
+      within(question).getByRole('button', { name: 'Slet medarbejderen' }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Tilbage' }));
+    await user.click(
+      await screen.findByRole('textbox', { name: 'Opsummering af trivsel' }),
+    );
+    await user.keyboard('Trives.');
+
+    await waitFor(() => {
+      expect(api.saveEntry).toHaveBeenLastCalledWith(
+        1,
+        1,
+        expect.objectContaining({
+          actionPoints: [{ text: 'Ring til mor', staff: [2] }],
+        }),
+      );
+    });
   });
 });

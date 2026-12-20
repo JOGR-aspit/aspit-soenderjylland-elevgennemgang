@@ -1,0 +1,26 @@
+.text {
+  display: grid;
+  gap: var(--stack-md);
+  font: var(--body-md);
+  color: var(--on-surface);
+}
+
+.loss {
+  display: grid;
+  gap: var(--stack-xs);
+}
+
+/* Many students or action points scroll inside the question, so its
+   buttons stay in view. */
+.list {
+  max-height: 12rem;
+  margin: 0;
+  padding-left: var(--stack-lg);
+  overflow-y: auto;
+}
+
+.buttons {
+  display: flex;
+  align-items: center;
+  gap: var(--stack-md);
+}

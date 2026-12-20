@@ -54,3 +54,24 @@ export function forgetStudent(
   drafts.delete(studentId);
   return { ...memory, drafts };
 }
+
+/** The memory without a deleted staff member in any action point typed,
+ * so a later save never sends them (features/staff.md). */
+export function forgetStaff(
+  memory: ReviewMemory,
+  staffId: number,
+): ReviewMemory {
+  const drafts = new Map(
+    [...memory.drafts].map(([studentId, draft]) => [
+      studentId,
+      {
+        ...draft,
+        actionPoints: draft.actionPoints.map((field) => ({
+          ...field,
+          staff: field.staff.filter((id) => id !== staffId),
+        })),
+      },
+    ]),
+  );
+  return { ...memory, drafts };
+}

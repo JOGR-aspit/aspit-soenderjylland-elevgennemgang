@@ -26,3 +26,7 @@
   align-items: center;
   gap: var(--stack-md);
 }
+
+.delete {
+  margin-left: auto;
+}
