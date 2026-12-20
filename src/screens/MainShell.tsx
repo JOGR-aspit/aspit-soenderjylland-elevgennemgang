@@ -15,7 +15,7 @@ import { StudentsScreen } from './students/StudentsScreen';
 import { UnsavedDialog, type Leaving } from './UnsavedDialog';
 import { useBackupProblem } from './useBackupProblem';
 import { useCloseWhenSaved } from './useCloseWhenSaved';
-import { useShellPlace } from './useShellPlace';
+import { useShellPlace, type SubScreen } from './useShellPlace';
 
 interface MainShellProps {
   database: DatabaseInfo;
@@ -25,8 +25,8 @@ interface MainShellProps {
 }
 
 /** The main window once a file is open: the header, the save banner and
- * the current screen, or a student's history in its place. Every change is
- * saved before the user leaves a screen, opens another file or closes the
+ * the current screen, or a sub-screen in its place. Every change is saved
+ * before the user leaves a screen, opens another file or closes the
  * window. */
 export function MainShell({
   database,
@@ -56,8 +56,7 @@ export function MainShell({
   }
 
   /** Nothing typed about a deleted student stays in the window. */
-  function forgetDrafts(studentId: number | null) {
-    if (studentId === null) return;
+  function forgetDrafts(studentId: number) {
     setReviewMemory((memory) => memory && forgetStudent(memory, studentId));
   }
 
@@ -65,24 +64,27 @@ export function MainShell({
     void openAnotherFile();
   }
 
+  /** A student's history, the one sub-screen so far. */
+  function subScreenContent(subScreen: SubScreen) {
+    return (
+      <HistoryScreen
+        key={subScreen.studentId}
+        studentId={subScreen.studentId}
+        flush={flush}
+        saveOnce={saver.saveOnce}
+        onBack={place.closeSubScreen}
+        onDeleted={() => {
+          forgetDrafts(subScreen.studentId);
+          place.showStudentDeleted();
+        }}
+        onUseAnotherFile={chooseAnotherFile}
+        filePath={database.path}
+      />
+    );
+  }
+
   function content() {
-    if (place.history !== null) {
-      return (
-        <HistoryScreen
-          key={place.history}
-          studentId={place.history}
-          flush={flush}
-          saveOnce={saver.saveOnce}
-          onBack={place.closeHistory}
-          onDeleted={() => {
-            forgetDrafts(place.history);
-            place.showStudentDeleted();
-          }}
-          onUseAnotherFile={chooseAnotherFile}
-          filePath={database.path}
-        />
-      );
-    }
+    if (place.subScreen !== null) return subScreenContent(place.subScreen);
     switch (place.screen) {
       case 'review':
         return (
