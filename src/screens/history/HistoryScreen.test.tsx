@@ -17,6 +17,7 @@ vi.mock('../../api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api')>();
   return {
     ...actual,
+    listStaff: vi.fn(() => Promise.resolve([])),
     reviewPage: vi.fn(),
     saveEntry: vi.fn(),
     onWindowClose: vi.fn(() => Promise.resolve(() => undefined)),
@@ -34,11 +35,12 @@ function student(
   name: string,
   semester: number | null,
   archivedOn?: string,
+  focus: number[] = [],
 ): Student {
   const start = { term: 'august', year: 2025 } as const;
   return archivedOn === undefined
-    ? { id, name, start, semester, current: true, archivedOn: null }
-    : { id, name, start, semester, current: false, archivedOn };
+    ? { id, name, start, semester, current: true, archivedOn: null, focus }
+    : { id, name, start, semester, current: false, archivedOn, focus };
 }
 
 const mads = student(1, 'Mads Hansen', 3);
@@ -110,6 +112,7 @@ const reviewWithMads: ReviewPage = {
         { heldOn: '2026-03-10', colours: colours('green') },
         { heldOn: '2026-08-12', colours: NO_COLOURS },
       ],
+      focus: [],
     })),
   },
 };
@@ -231,6 +234,41 @@ describe("a student's history", () => {
     expect(
       within(entries[2] as HTMLElement).getByRole('listitem'),
     ).toHaveTextContent('Ring til mor');
+  });
+
+  it("shows the student's Fokus in its header, sorted by name", async () => {
+    vi.mocked(api.listStaff).mockResolvedValue([
+      { id: 1, name: 'Karen Søgaard', initials: 'KASØ', photo: null },
+      { id: 2, name: 'Bo Ravn', initials: 'BORA', photo: null },
+    ]);
+    vi.mocked(api.studentHistory).mockResolvedValue(
+      historyOf(student(1, 'Mads Hansen', 3, undefined, [1, 2])),
+    );
+    const user = await showApp();
+    await user.click(screen.getByRole('button', { name: 'Overblik' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Mads Hansen' }),
+    );
+
+    await historyHeading('Mads Hansen');
+    const focus = screen.getByRole('list', { name: 'Fokus' });
+    expect(
+      within(focus)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['BORABo Ravn', 'KASØKaren Søgaard']);
+    expect(within(focus).getByText('Bo Ravn')).toBeInTheDocument();
+  });
+
+  it('says nothing about Fokus when the student has none', async () => {
+    const user = await showApp();
+    await user.click(screen.getByRole('button', { name: 'Overblik' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Mads Hansen' }),
+    );
+
+    await historyHeading('Mads Hansen');
+    expect(screen.queryByRole('list', { name: 'Fokus' })).toBeNull();
   });
 
   it('moves to the entry of the swatch chosen in the strip', async () => {

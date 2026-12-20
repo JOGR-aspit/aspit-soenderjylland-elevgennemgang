@@ -23,6 +23,19 @@
   color: var(--on-surface-variant);
 }
 
+/* On the name line, as "Se historik" shows "Alt+H". */
+.focus {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--stack-xs);
+  align-self: center;
+}
+
+.shortcut {
+  font: var(--body-sm);
+  color: var(--on-surface-variant);
+}
+
 .columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

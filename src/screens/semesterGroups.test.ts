@@ -11,6 +11,7 @@ function student(name: string, semester: number | null): Student {
     semester,
     archivedOn: null,
     current: true,
+    focus: [],
   };
 }
 

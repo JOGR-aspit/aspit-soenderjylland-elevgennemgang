@@ -1,8 +1,10 @@
 .row {
   display: grid;
-  /* A fixed share for the name, so the columns line up in every group
-     whatever the row's buttons say. */
-  grid-template-columns: minmax(14rem, 30%) 1fr auto;
+  /* A fixed share for the name and a fixed width for the start term, so
+     the columns line up in every group whatever the row's buttons say, and
+     the Fokus button starts at the same place with the rest up to them. */
+  grid-template-columns: minmax(14rem, 30%) 13rem minmax(max-content, 1fr) auto;
+  grid-template-areas: 'name details focus actions';
   align-items: center;
   gap: var(--stack-lg);
   min-height: var(--row-height);
@@ -31,13 +33,33 @@
   border-radius: var(--rounded);
 }
 
+/* Where one line cannot hold the widest Fokus button and the row's
+   buttons, as at the 1280 px minimum, the Fokus button goes on a second
+   line under the name and the start term. */
+@container student-rows (width < 1750px) {
+  .row {
+    grid-template-columns: minmax(14rem, 30%) 1fr auto;
+    grid-template-areas:
+      'name details actions'
+      'focus focus actions';
+    row-gap: 0;
+  }
+
+  /* In line with the name above it, past the quiet button's padding. */
+  .focus {
+    margin-left: calc(-1 * var(--stack-md));
+  }
+}
+
 .name {
+  grid-area: name;
   font: var(--body-md);
   color: var(--on-surface);
   overflow-wrap: anywhere;
 }
 
 .details {
+  grid-area: details;
   display: flex;
   flex-wrap: wrap;
   column-gap: var(--stack-lg);
@@ -45,7 +67,14 @@
   color: var(--on-surface-variant);
 }
 
+/* Starts at the same place in every row. */
+.focus {
+  grid-area: focus;
+  justify-self: start;
+}
+
 .actions {
+  grid-area: actions;
   display: flex;
   justify-content: end;
   gap: var(--stack-xs);

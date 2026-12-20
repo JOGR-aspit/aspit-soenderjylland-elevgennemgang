@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 
-import type { History, Student } from '../../api';
+import type { History, StaffMember, Student } from '../../api';
 import { ColourStrip } from '../../components/ColourStrip';
 import { EntryDate, EntryText } from '../../components/PastEntry';
+import { StaffChip } from '../../components/StaffChip';
 import { coloursOf, SCALES } from '../../components/scales';
 import { useFocusOnChange } from '../../components/useFocusOnChange';
 import { semesterTitle } from '../../text/semesters';
@@ -11,13 +12,21 @@ import {
   startedAndLeftText,
   startText,
 } from '../../text/students';
+import { chosenStaff } from '../staff/chosenStaff';
 import styles from './HistoryView.module.css';
 
-/** The header, the full strip of each scale and every entry, newest first
- * (DESIGN.md History). Choosing a swatch in either strip moves to its
- * review's entry. */
-export function HistoryView({ history }: { history: History }) {
+interface HistoryViewProps {
+  history: History;
+  /** Every staff member, for the chips of the student's Fokus. */
+  staff: readonly StaffMember[];
+}
+
+/** The header with the student's Fokus, the full strip of each scale and
+ * every entry, newest first (DESIGN.md History). Choosing a swatch in
+ * either strip moves to its review's entry. */
+export function HistoryView({ history, staff }: HistoryViewProps) {
   const { student, reviews } = history;
+  const focus = chosenStaff(staff, student.focus);
   const nameRef = useFocusOnChange<HTMLHeadingElement>(student.id);
   const entriesRef = useRef<HTMLDivElement>(null);
   /** The review whose swatch was chosen in the strip. */
@@ -45,7 +54,10 @@ export function HistoryView({ history }: { history: History }) {
         <h1 ref={nameRef} tabIndex={-1} className={styles.name}>
           {student.name}
         </h1>
-        <p className={styles.details}>{detailsText(student)}</p>
+        <div className={styles.detailsLine}>
+          <p className={styles.details}>{detailsText(student)}</p>
+          {focus.length > 0 && <FocusChips focus={focus} />}
+        </div>
         {reviews.length > 0 &&
           SCALES.map((scale) => (
             <ColourStrip
@@ -82,6 +94,26 @@ export function HistoryView({ history }: { history: History }) {
         </div>
       )}
     </>
+  );
+}
+
+/** The staff with Fokus on the student: what holds now, not at any
+ * review. */
+function FocusChips({ focus }: { focus: readonly StaffMember[] }) {
+  const labelId = useId();
+  return (
+    <div className={styles.focus}>
+      <span id={labelId} className={styles.focusLabel}>
+        Fokus
+      </span>
+      <ul aria-labelledby={labelId} className={styles.chips}>
+        {focus.map((member) => (
+          <li key={member.id}>
+            <StaffChip member={member} />
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

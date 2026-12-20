@@ -4,8 +4,11 @@ import type {
   EntryLimits,
   PreviousEntry,
   ReviewStudent,
+  StaffMember,
   Strip,
 } from '../../api';
+import { StaffButton } from '../../components/StaffButton';
+import { focusText } from '../../text/staff';
 import {
   NOT_STARTED_ON_REVIEW_DATE,
   semesterTitle,
@@ -26,13 +29,16 @@ interface CurrentStudentProps {
   earlier: { previous: PreviousEntry | null; strip: Strip } | undefined;
   limits: EntryLimits;
   cursorIn: CursorStart;
+  /** The staff with Fokus on the student, sorted by name. */
+  focus: readonly StaffMember[];
+  onChooseFocus: () => void;
   onChange: (draft: Draft, now: boolean) => void;
   onShowHistory: () => void;
 }
 
-/** The student being reviewed: name, semester and a colour history strip
- * for each scale, then the previous entry beside the new one (DESIGN.md
- * Layout, review screen). */
+/** The student being reviewed: name, semester and their Fokus, a colour
+ * history strip for each scale, then the previous entry beside the new one
+ * (DESIGN.md Layout, review screen). */
 export function CurrentStudent({
   student,
   heldOn,
@@ -40,6 +46,8 @@ export function CurrentStudent({
   earlier,
   limits,
   cursorIn,
+  focus,
+  onChooseFocus,
   onChange,
   onShowHistory,
 }: CurrentStudentProps) {
@@ -55,6 +63,18 @@ export function CurrentStudent({
             ? NOT_STARTED_ON_REVIEW_DATE
             : semesterTitle(student.semester)}
         </p>
+        <span className={styles.focus}>
+          <StaffButton
+            chosen={focus}
+            label={focusText(focus)}
+            prefix="Fokus"
+            emptyText="Ingen fokus"
+            onClick={onChooseFocus}
+          />
+          <span aria-hidden="true" className={styles.shortcut}>
+            Alt+F
+          </span>
+        </span>
       </div>
       <StudentStrip
         // This review's swatches follow the colours as they are chosen.

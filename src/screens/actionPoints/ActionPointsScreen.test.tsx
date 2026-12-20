@@ -18,6 +18,7 @@ vi.mock('../../api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api')>();
   return {
     ...actual,
+    listStaff: vi.fn(() => Promise.resolve([])),
     reviewPage: vi.fn(),
     saveEntry: vi.fn(),
     actionPointList: vi.fn(),
@@ -90,6 +91,7 @@ function page(): ReviewPage {
         entry: entries.get(id) ?? null,
         previous: null,
         strip: [],
+        focus: [],
       })),
     },
   };
@@ -153,6 +155,7 @@ beforeEach(() => {
         semester: 3,
         archivedOn: null,
         current: true,
+        focus: [],
       },
       reviews: [],
       today: TODAY,

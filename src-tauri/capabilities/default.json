@@ -18,6 +18,7 @@
     "allow-update-staff",
     "allow-set-staff-photo",
     "allow-remove-staff-photo",
+    "allow-set-focus",
     "allow-review-page",
     "allow-start-review",
     "allow-change-review-date",

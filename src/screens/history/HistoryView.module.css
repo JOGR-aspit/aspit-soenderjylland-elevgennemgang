@@ -9,9 +9,38 @@
   overflow-wrap: anywhere;
 }
 
+/* The semester line, with the Fokus chips after it; wraps in a narrow
+   window. */
+.detailsLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--stack-xs) var(--stack-xl);
+}
+
 .details {
   font: var(--body-lg);
   color: var(--on-surface-variant);
+}
+
+.focus {
+  display: flex;
+  align-items: center;
+  gap: var(--stack-md);
+}
+
+.focusLabel {
+  font: var(--label-md);
+  color: var(--on-surface-variant);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--stack-sm) var(--stack-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 /* A readable measure for the summaries on a wide projector. */

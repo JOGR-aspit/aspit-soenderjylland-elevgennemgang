@@ -11,6 +11,7 @@ import {
 import {
   archiveStudent,
   restoreStudent,
+  type StaffMember,
   type Student,
   type StudentList,
 } from '../../api';
@@ -27,6 +28,9 @@ import { movedText } from './studentText';
 
 interface StudentListViewProps {
   list: StudentList;
+  /** Every staff member, for the chips of each student's Fokus. */
+  staff: readonly StaffMember[];
+  onChooseFocus: (student: Student) => void;
   onListChange: (list: StudentList) => void;
   save: Save;
   /** The status text the list starts with. */
@@ -44,6 +48,8 @@ type FocusTarget = { studentId: number; action: RowAction } | 'heading';
 
 export function StudentListView({
   list,
+  staff,
+  onChooseFocus,
   onListChange,
   save,
   message: startMessage,
@@ -115,6 +121,11 @@ export function StudentListView({
           <StudentRow
             key={student.id}
             student={student}
+            staff={staff}
+            onChooseFocus={(chosen) => {
+              setMessage('');
+              onChooseFocus(chosen);
+            }}
             onEdit={(edited) => {
               setMessage('');
               setDialog({ student: edited });

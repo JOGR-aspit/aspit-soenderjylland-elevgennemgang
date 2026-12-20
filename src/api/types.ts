@@ -82,6 +82,8 @@ export type Student = {
   start: StartTerm;
   /** The semester today, calculated by the core; null before the start. */
   semester: number | null;
+  /** The staff with Fokus on the student, by ID (features/staff.md). */
+  focus: number[];
 } & (
   | { current: true; archivedOn: null }
   | {
@@ -258,6 +260,9 @@ export interface StudentEntries {
   /** The student's colours in the most recent reviews before this one;
    * this review's colours are the ones being chosen. */
   strip: Strip;
+  /** The staff with Fokus on the student now, by ID; the screen keeps its
+   * own copy as it is changed. */
+  focus: number[];
 }
 
 export interface LatestReview {

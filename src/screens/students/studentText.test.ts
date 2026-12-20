@@ -10,6 +10,7 @@ const laura: Student = {
   semester: 8,
   archivedOn: null,
   current: true,
+  focus: [],
 };
 
 describe('the name problems', () => {

@@ -34,7 +34,7 @@ None.
 
 - **Student list:** the review's students, grouped by their semester on the review date (semester 1 first) and sorted by name with Danish rules within each group. Each row shows the colour recorded so far, the empty swatch if none, and a "Mangler farve" marker if the entry has text but no colour.
 - **Progress:** "18 af 25 elever har en farve for trivsel" above the student list. When every student in the review has a Trivsel colour, it reads "Alle 25 elever har en farve for trivsel". Parathed does not count. This is how a review shows as complete; there is no separate finish step.
-- **Current student:** name and semester ("Mads Hansen · 3. semester").
+- **Current student:** name and semester ("Mads Hansen · 3. semester"), then the staff with Fokus on them on the Fokus button, with its shortcut "Alt+F" ([staff](staff.md)). Fokus is what holds now, not part of the review; each tick in its picker is saved at once.
 - **Previous entry:** the student's most recent entry from an earlier review, with that review's date, both colours and texts, and action points. If the student has no earlier entry: "Ingen tidligere gennemgang".
 - **Save status:** "Gemt" or "Gemmer …" in the header, as in [DESIGN.md](../DESIGN.md#save-status).
 
@@ -144,6 +144,7 @@ There is no separate finish step. A review is done when the staff have been thro
 
 - Alt+1, Alt+2 and Alt+3: choose or clear Grøn, Gul and Rød for Trivsel; Alt+4, Alt+5 and Alt+6 for Parathed. Only Alt without Ctrl counts, because Windows reports AltGr as Ctrl+Alt, and AltGr+2 types "@" on a Danish keyboard.
 - Alt+↓ and Alt+↑: next and previous student, keeping focus in the Trivsel text.
+- Alt+F: open the staff picker for the current student's Fokus, also while typing; closing it puts focus back where it was ([staff](staff.md)).
 - Tab and Shift+Tab: move through the Trivsel colours, the Trivsel text, the Parathed colours, the Parathed text and the action points.
 - Enter in an action point: move to the next action point field, which is the empty last field after the last action point. Backspace in an empty action point other than the last field: remove it and move to the previous one.
 - **IF** the user presses Alt+↓ on the last student, **THEN** nothing happens. Alt+↑ on the first student does nothing either.
@@ -181,7 +182,7 @@ Follows [DESIGN.md](../DESIGN.md): the review screen layout, the student list, t
 
 ### Layout
 
-As the review screen in [DESIGN.md](../DESIGN.md#layout--spacing): the student list on the left with the progress line above it, and the current student in the main area with the previous entry on the left and the new entry on the right. The colour history strip, placed under the student's name in [DESIGN.md](../DESIGN.md), arrives with milestone 4. Until then, the space is not reserved.
+As the review screen in [DESIGN.md](../DESIGN.md#layout--spacing): the student list on the left with the progress line above it, and the current student in the main area with the previous entry on the left and the new entry on the right. The colour history strip, placed under the student's name in [DESIGN.md](../DESIGN.md), arrives with milestone 4. Until then, the space is not reserved. The Fokus button and "Alt+F" follow the semester on the name line, which wraps in a narrow window ([staff](staff.md)).
 
 The header navigation gets "Gennemgang" as its first item, before "Elever".
 

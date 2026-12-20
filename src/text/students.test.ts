@@ -10,6 +10,7 @@ const laura: Student = {
   semester: 8,
   archivedOn: null,
   current: true,
+  focus: [],
 };
 
 function student(changes: Partial<Omit<Student, 'current' | 'archivedOn'>>) {

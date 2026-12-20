@@ -11,6 +11,7 @@ const mads: Student = {
   semester: 3,
   archivedOn: null,
   current: true,
+  focus: [],
 };
 
 function history(student: Student, reviews: History['reviews']): History {

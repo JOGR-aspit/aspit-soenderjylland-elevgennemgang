@@ -8,7 +8,7 @@ None.
 
 **High-Level Goal:** Let the typist keep the list of students up to date (add, rename, archive and restore) and show each student's current semester, so every review lists the right students in the right groups.
 
-**Context:** Milestone 2 in [TODO.md](../TODO.md). It builds on [project-foundation](project-foundation.md) and adds the first data table. Reviews (milestone 3) take their list of students and their grouping from this feature. The overview and history (milestone 4) and GDPR export and deletion (milestone 6) also start from a student in this list.
+**Context:** Milestone 2 in [TODO.md](../TODO.md). It builds on [project-foundation](project-foundation.md) and adds the first data table. Reviews (milestone 3) take their list of students and their grouping from this feature. The overview and history (milestone 4) and GDPR export and deletion (milestone 6) also start from a student in this list. [staff](staff.md) gives each student zero or more staff with Fokus, a special focus on them, chosen from their row.
 
 **Non-Goals:**
 
@@ -32,6 +32,7 @@ None.
 - **Students who have not started yet:** a student whose start is after today has no semester yet. They are listed in a last group, "Starter senere", with their start term (for example "Starter august 2027").
 - **Archived students:** shown only when the user turns on "Vis tidligere elever", in a separate section below the active students, sorted by name, with the date they were archived.
 - **Semester label:** "1. semester", "2. semester" and so on.
+- **Fokus:** each row, current and former, shows the staff with Fokus on the student as chips on its Fokus button, sorted by name, or "Ingen fokus" ([staff](staff.md)). The button opens the staff picker, where each tick is saved at once.
 
 ### Persistent Data
 
@@ -126,7 +127,7 @@ Follows [DESIGN.md](../DESIGN.md): buttons, text inputs, empty states, the save 
 ### Layout
 
 - **Header:** the navigation gets its first item, "Elever".
-- **Student list:** the action "Tilføj elev" and the toggle "Vis tidligere elever" above the list. One section per semester with a heading, then "Starter senere", then the archived section when shown. Each row has the name, the start term in `on-surface-variant`, and the actions "Redigér" and "Flyt til tidligere elever" (or "Flyt tilbage" for archived students). Milestone 4 adds "Se historik" to every row, active and archived ([overview-and-history](overview-and-history.md)).
+- **Student list:** the action "Tilføj elev" and the toggle "Vis tidligere elever" above the list. One section per semester with a heading, then "Starter senere", then the archived section when shown. Each row has the name, the start term in `on-surface-variant`, the Fokus button ([staff](staff.md)), and the actions "Redigér" and "Flyt til tidligere elever" (or "Flyt tilbage" for archived students). Milestone 4 adds "Se historik" to every row, active and archived ([overview-and-history](overview-and-history.md)).
 - **Add and edit form:** a dialog with "Navn", "Startede" as a term choice and a year field, and the buttons "Gem" and "Luk". The duplicate-name warning appears inside the dialog above the buttons, with "Gem alligevel".
 
 ### Copywriting

@@ -32,6 +32,8 @@ vi.mock('../../api', async (importOriginal) => {
     startReview: vi.fn(),
     changeReviewDate: vi.fn(),
     saveEntry: vi.fn(),
+    listStaff: vi.fn(() => Promise.resolve([])),
+    setFocus: vi.fn(() => Promise.resolve()),
     overview: vi.fn(() =>
       Promise.resolve({ dates: [], students: [], anyFormer: false }),
     ),
@@ -95,6 +97,7 @@ interface Entries {
   entry?: Entry;
   previous?: PreviousEntry;
   strip?: Strip;
+  focus?: number[];
 }
 
 function pageWith(
@@ -114,6 +117,7 @@ function pageWith(
         entry: entries[id]?.entry ?? null,
         previous: entries[id]?.previous ?? null,
         strip: entries[id]?.strip ?? [],
+        focus: entries[id]?.focus ?? [],
       })),
     },
   };
@@ -1172,5 +1176,85 @@ describe('when the review cannot be read', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Gennemgang' }),
     ).toHaveFocus();
+  });
+});
+
+describe('Fokus on the review screen', () => {
+  const staffMember = (id: number, name: string, initials: string) => ({
+    id,
+    name,
+    initials,
+    photo: null,
+  });
+  const karen = staffMember(1, 'Karen Søgaard', 'KASØ');
+  const bo = staffMember(2, 'Bo Ravn', 'BORA');
+
+  beforeEach(() => {
+    vi.mocked(api.listStaff).mockResolvedValue([karen, bo]);
+    vi.mocked(api.setFocus).mockClear();
+  });
+
+  const focusButton = () => screen.getByRole('button', { name: /^Fokus:/ });
+
+  it("shows the student's Fokus next to their semester, with its shortcut", async () => {
+    await showReview(
+      pageWith(reviewOf([mads, aase]), { 1: { focus: [1, 2] } }),
+    );
+
+    expect(focusButton()).toHaveAccessibleName(
+      'Fokus: Bo Ravn og Karen Søgaard',
+    );
+    expect(screen.getByText('Alt+F')).toBeVisible();
+  });
+
+  it('opens the picker with Alt+F while typing, saves each tick, and puts the cursor back', async () => {
+    const user = await showReview(
+      pageWith(reviewOf([mads, aase]), { 1: { focus: [1] } }),
+    );
+    await user.click(wellbeingText());
+    await user.keyboard('Trives');
+
+    await user.keyboard(alt('f'));
+    const picker = screen.getByRole('dialog', { name: 'Fokus på Mads Hansen' });
+    expect(
+      within(picker).getByRole('checkbox', { name: 'Karen Søgaard' }),
+    ).toBeChecked();
+    await user.click(within(picker).getByRole('checkbox', { name: 'Bo Ravn' }));
+    expect(api.setFocus).toHaveBeenLastCalledWith(1, [1, 2]);
+
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(wellbeingText()).toHaveFocus();
+    expect(wellbeingText()).toHaveValue('Trives');
+    expect(focusButton()).toHaveAccessibleName(
+      'Fokus: Bo Ravn og Karen Søgaard',
+    );
+  });
+
+  it('opens the picker from the button and goes back to it', async () => {
+    const user = await showReview(pageWith(reviewOf([mads])));
+
+    await user.click(focusButton());
+    await user.click(screen.getByRole('button', { name: 'Luk' }));
+
+    expect(focusButton()).toHaveFocus();
+    expect(focusButton()).toHaveAccessibleName('Fokus: ingen valgt');
+  });
+
+  it("keeps each student's own Fokus when moving between students", async () => {
+    const user = await showReview(
+      pageWith(reviewOf([mads, aase]), { 2: { focus: [2] } }),
+    );
+    await user.click(focusButton());
+    await user.click(screen.getByRole('checkbox', { name: 'Karen Søgaard' }));
+    await user.keyboard('{Escape}');
+
+    await user.keyboard(alt('{ArrowDown}'));
+
+    expect(currentStudent()).toHaveTextContent('Åse Bøgh');
+    expect(focusButton()).toHaveAccessibleName('Fokus: Bo Ravn');
+    await user.keyboard(alt('{ArrowUp}'));
+    expect(focusButton()).toHaveAccessibleName('Fokus: Karen Søgaard');
   });
 });

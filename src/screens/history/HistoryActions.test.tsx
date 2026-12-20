@@ -11,6 +11,7 @@ vi.mock('../../api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api')>();
   return {
     ...actual,
+    listStaff: vi.fn(() => Promise.resolve([])),
     reviewPage: vi.fn(),
     saveEntry: vi.fn(),
     onWindowClose: vi.fn(() => Promise.resolve(() => undefined)),
@@ -31,6 +32,7 @@ const mads: Student = {
   semester: 3,
   archivedOn: null,
   current: true,
+  focus: [],
 };
 
 const review: ReviewPage = {
@@ -55,7 +57,9 @@ const review: ReviewPage = {
       ],
       progress: { coloured: 0, total: 1, complete: false },
     },
-    entries: [{ studentId: 1, entry: null, previous: null, strip: [] }],
+    entries: [
+      { studentId: 1, entry: null, previous: null, strip: [], focus: [] },
+    ],
   },
 };
 

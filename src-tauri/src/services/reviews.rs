@@ -12,8 +12,8 @@ use crate::domain::reviews::{
 };
 use crate::domain::semester::semester_on;
 use crate::error::AppError;
-use crate::services::backup;
 use crate::services::strips::{ColourHistory, Strip};
+use crate::services::{backup, staff};
 use crate::state::AppState;
 use crate::storage::database::Database;
 use crate::storage::reviews::ReviewRecord;
@@ -69,6 +69,9 @@ pub struct StudentEntries {
     /// The student's colours in the most recent reviews before this one;
     /// the interface adds this review's colours as they are chosen.
     pub strip: Strip,
+    /// The staff with Fokus on the student, by ID: what holds now, not at
+    /// the review. The interface keeps its own copy as it is changed.
+    pub focus: Vec<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -295,6 +298,7 @@ fn latest_review_in(
         .collect();
     let colours = ColourHistory::read(database)?;
     let earlier = history::most_recent_before_latest(&colours.reviews);
+    let mut focus = staff::focus_by_student(database)?;
     let entries = review
         .students
         .iter()
@@ -303,6 +307,7 @@ fn latest_review_in(
             entry: entries.remove(&student.id),
             previous: previous.remove(&student.id),
             strip: colours.strip(student.id, earlier),
+            focus: focus.remove(&student.id).unwrap_or_default(),
         })
         .collect();
     Ok(LatestReview { review, entries })
@@ -903,6 +908,7 @@ mod tests {
                                 "heldOn": "2026-08-12",
                                 "colours": { "wellbeing": "red", "readiness": "green" },
                             }],
+                            "focus": [],
                         }],
                     },
                     "earliestStartDate": "2026-12-09",
@@ -931,7 +937,11 @@ mod tests {
             json(change_date(&app.state, 2, TODAY, NOW).unwrap())["outcome"],
             "changed"
         );
+    }
 
+    /// The entry as the interface sends it, as typed in src/api/types.ts.
+    #[test]
+    fn an_entry_arrives_in_the_shape_the_interface_sends() {
         let typed: Entry = serde_json::from_value(serde_json::json!({
             "wellbeing": { "colour": "yellow", "text": "Trives." },
             "readiness": { "colour": null, "text": "" },

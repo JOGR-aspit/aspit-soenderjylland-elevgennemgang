@@ -1,7 +1,7 @@
 import { ArrowLeft } from 'lucide-react';
 import { useCallback } from 'react';
 
-import { studentHistory } from '../../api';
+import { listStaff, studentHistory } from '../../api';
 import { Button } from '../../components/Button';
 import { ReadProblem } from '../../components/ReadProblem';
 import { useFocusOnChange } from '../../components/useFocusOnChange';
@@ -41,8 +41,13 @@ export function HistoryScreen({
   onUseAnotherFile,
   filePath,
 }: HistoryScreenProps) {
+  // The staff are read with the history for the chips of the student's
+  // Fokus.
   const read = useCallback(
-    () => flush().then(() => studentHistory(studentId)),
+    () =>
+      flush()
+        .then(() => Promise.all([studentHistory(studentId), listStaff()]))
+        .then(([history, staff]) => ({ history, staff })),
     [flush, studentId],
   );
   const loaded = useLoaded(read);
@@ -71,7 +76,7 @@ export function HistoryScreen({
         </Button>
         {loaded.state === 'loaded' && (
           <HistoryActions
-            history={loaded.data}
+            history={loaded.data.history}
             flush={flush}
             saveOnce={saveOnce}
             onDeleted={onDeleted}
@@ -92,7 +97,9 @@ export function HistoryScreen({
           />
         </div>
       )}
-      {loaded.state === 'loaded' && <HistoryView history={loaded.data} />}
+      {loaded.state === 'loaded' && (
+        <HistoryView history={loaded.data.history} staff={loaded.data.staff} />
+      )}
     </div>
   );
 }

@@ -35,7 +35,7 @@ None beyond navigation: choosing a student, choosing a swatch in a history, and 
   - the entry's colour, if the student has an entry with a colour in that review;
   - the empty swatch, if the student took part in the review but has no colour there (no entry, or an entry without a colour on that scale);
   - nothing, leaving the space blank, if the student did not take part (for example before they started).
-- **History header:** the student's name and start term. A current student also gets their semester today ("Starter senere" if not started); an archived student gets the archive date instead, because their semester today would keep counting after they left and mean nothing.
+- **History header:** the student's name and start term. A current student also gets their semester today ("Starter senere" if not started); an archived student gets the archive date instead, because their semester today would keep counting after they left and mean nothing. After it, "Fokus" and the chips of the staff with Fokus on the student now, sorted by name, or nothing when no one has ([staff](staff.md)). Fokus has no history, so the earlier reviews show today's Fokus too.
 - **History strip:** one swatch for every review the student took part in, oldest left, newest right, with the same three cases as above.
 - **History entries:** every review the student took part in, newest first: the review date, each scale's swatch, colour and text, and the action points. A review where the student had no entry shows "Ingen vurdering i denne gennemgang".
 - **Review screen strip:** under the current student's name, the student's swatches for the same 6 most recent reviews as the overview, including the review in progress. The swatch for the review in progress changes as soon as the user picks a colour.
@@ -124,7 +124,7 @@ Follows [DESIGN.md](../DESIGN.md): the colour history strip, the status swatch w
 
 - **Header navigation:** "Gennemgang", "Overblik", "Elever".
 - **Overview:** a table with the date headers above the swatch columns, sticky while scrolling. Each row: name, swatches, drop marker at the end. The whole row is the link to the history.
-- **History:** a "Tilbage" button and the header at the top, then the full strip, then the entries as a single column, newest first. Each entry uses the same layout as the previous entry panel in [DESIGN.md](../DESIGN.md#previous-entry).
+- **History:** a "Tilbage" button and the header with the Fokus chips at the top, then the full strip, then the entries as a single column, newest first. Each entry uses the same layout as the previous entry panel in [DESIGN.md](../DESIGN.md#previous-entry).
 - **Review screen:** the strip under the student's name, with "Se historik" beside it.
 
 ### Copywriting

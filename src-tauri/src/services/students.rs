@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::domain::semester::{StartTerm, StartTermChoices, semester_on, start_term_choices};
 use crate::domain::students::{self, NameProblem};
 use crate::error::AppError;
-use crate::services::backup;
+use crate::services::{backup, staff};
 use crate::state::AppState;
 use crate::storage::database::Database;
 use crate::storage::students::StudentRecord;
@@ -25,6 +25,8 @@ pub struct Student {
     /// Decided by the core's rule, so the interface never works it out from
     /// the archive date.
     pub current: bool,
+    /// The staff with Fokus on the student, by ID; current or former.
+    pub focus: Vec<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -151,10 +153,14 @@ pub fn restore(state: &AppState, id: i64, now: NaiveDateTime) -> Result<StudentL
 }
 
 fn list_in(database: &Database, today: NaiveDate) -> Result<StudentList, AppError> {
+    let mut focus = staff::focus_by_student(database)?;
     let (current, former) = database
         .students()?
         .into_iter()
-        .map(|record| Student::on(record, today))
+        .map(|record| {
+            let focus = focus.remove(&record.id).unwrap_or_default();
+            Student::on(record, focus, today)
+        })
         .partition(|student| student.current);
     Ok(StudentList {
         current,
@@ -173,13 +179,13 @@ fn others_named(
     records
         .into_iter()
         .filter(|record| Some(record.id) != except && students::same_name(&record.name, name))
-        .map(|record| Student::on(record, today))
+        .map(|record| Student::on(record, Vec::new(), today))
         .collect()
 }
 
 impl Student {
-    /// The stored student with their semester on `day`.
-    pub(super) fn on(record: StudentRecord, day: NaiveDate) -> Self {
+    /// The stored student with their Fokus and their semester on `day`.
+    pub(super) fn on(record: StudentRecord, focus: Vec<i64>, day: NaiveDate) -> Self {
         Self {
             semester: semester_on(record.start, day),
             id: record.id,
@@ -187,6 +193,7 @@ impl Student {
             start: record.start,
             current: students::is_current(record.archived_on),
             archived_on: record.archived_on,
+            focus,
         }
     }
 }
@@ -272,6 +279,7 @@ mod tests {
                 semester: Some(3),
                 archived_on: None,
                 current: true,
+                focus: Vec::new(),
             }]
         );
         assert_eq!(app.list(), list);
@@ -509,6 +517,7 @@ mod tests {
                         "semester": 3,
                         "archivedOn": null,
                         "current": true,
+                        "focus": [],
                     }],
                     "former": [],
                     "startTerms": {

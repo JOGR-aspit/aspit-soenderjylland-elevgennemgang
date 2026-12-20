@@ -1,0 +1,9 @@
+/* Chips sit closer than the button's icon and label do. */
+.button {
+  gap: var(--stack-sm);
+  white-space: nowrap;
+}
+
+.more {
+  font: var(--label-md);
+}

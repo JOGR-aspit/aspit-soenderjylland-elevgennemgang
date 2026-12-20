@@ -6,6 +6,7 @@ interface Shortcuts {
   onNext: () => void;
   onPrevious: () => void;
   onHistory: () => void;
+  onFocus: () => void;
 }
 
 /** The digit that chooses each colour on each scale with Alt, on the number
@@ -30,8 +31,9 @@ const COLOUR_KEYS = new Map<string, { scale: Scale; colour: Colour }>(
 
 /** The review screen's shortcuts, from anywhere on the screen, including
  * while typing (features/review.md Keyboard): Alt and a digit choose a
- * colour on a scale, Alt+↓ and Alt+↑ change student, and Alt+H opens the
- * student's history (features/overview-and-history.md). Only Alt without
+ * colour on a scale, Alt+↓ and Alt+↑ change student, Alt+H opens the
+ * student's history (features/overview-and-history.md), and Alt+F the
+ * picker for their Fokus (features/staff.md). Only Alt without
  * Ctrl counts, because Windows reports AltGr as Ctrl+Alt, and AltGr+2 types
  * "@" on a Danish keyboard. Nothing happens while a dialog is open. */
 export function useReviewShortcuts(shortcuts: Shortcuts) {
@@ -48,6 +50,8 @@ export function useReviewShortcuts(shortcuts: Shortcuts) {
       shortcuts.onPrevious();
     } else if (event.code === 'KeyH') {
       shortcuts.onHistory();
+    } else if (event.code === 'KeyF') {
+      shortcuts.onFocus();
     } else {
       return;
     }

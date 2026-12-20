@@ -16,6 +16,7 @@ vi.mock('../../api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api')>();
   return {
     ...actual,
+    listStaff: vi.fn(() => Promise.resolve([])),
     reviewPage: vi.fn(() =>
       Promise.resolve({
         today: '2026-12-09',
@@ -252,6 +253,7 @@ describe('switching the overview between Trivsel and Parathed', () => {
         semester: 3,
         archivedOn: null,
         current: true,
+        focus: [],
       },
       reviews: [],
       today: '2026-12-09',
