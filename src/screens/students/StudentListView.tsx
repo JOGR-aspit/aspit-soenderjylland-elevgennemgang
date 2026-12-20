@@ -29,8 +29,8 @@ import { movedText } from './studentText';
 
 interface StudentListViewProps {
   list: StudentList;
-  /** Every staff member, for the chips of each student's Fokus. */
-  staff: readonly StaffMember[];
+  /** The staff with Fokus on the student as the screen shows it. */
+  focusOf: (student: Student) => readonly StaffMember[];
   onChooseFocus: (student: Student) => void;
   onListChange: (list: StudentList) => void;
   save: Save;
@@ -46,7 +46,7 @@ interface StudentListViewProps {
 
 export function StudentListView({
   list,
-  staff,
+  focusOf,
   onChooseFocus,
   onListChange,
   save,
@@ -110,7 +110,7 @@ export function StudentListView({
           <StudentRow
             key={student.id}
             student={student}
-            staff={staff}
+            focus={focusOf(student)}
             onChooseFocus={(chosen) => {
               setMessage('');
               onChooseFocus(chosen);
