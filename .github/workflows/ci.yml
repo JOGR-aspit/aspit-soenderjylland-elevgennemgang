@@ -10,10 +10,11 @@ on:
   pull_request:
 
 # A new push to a pull request cancels the run for its previous commit, which
-# no longer matters. Runs on main have no head_ref, so each gets its own group
-# and none is cancelled.
+# no longer matters. The group is the PR's number, not its branch name, which a
+# fork's PR can share. Runs on main have no PR number, so each gets its own
+# group and none is cancelled.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 permissions:
