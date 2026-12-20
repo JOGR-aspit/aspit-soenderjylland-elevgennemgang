@@ -2,22 +2,17 @@
 // call these functions and can be tested against a fake of this module.
 
 import { invoke } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
-import { getCurrentWindow } from '@tauri-apps/api/window';
-import { open, save } from '@tauri-apps/plugin-dialog';
+
+import { errorKind, toApiError } from './errors';
 
 import type {
   ActionPointList,
-  BackupProblem,
   ChangeDateResult,
   DatabaseInfo,
   DatabaseStatus,
   DatabaseStatusFromCore,
-  DialogText,
   Entry,
-  ErrorKind,
   History,
-  NewFileDialogText,
   Overview,
   PdfDocument,
   Review,
@@ -88,57 +83,14 @@ export type {
   Theme,
 } from './types';
 
-export class ApiError extends Error {
-  readonly kind: ErrorKind;
-  /** The file the error is about, when the core names one: the backup
-   * copy that could not be deleted. */
-  readonly path: string | null;
-
-  constructor(kind: ErrorKind, path: string | null = null) {
-    super(`Elevgennemgang core error: ${kind}`);
-    this.name = 'ApiError';
-    this.kind = kind;
-    this.path = path;
-  }
-}
-
-const ERROR_KINDS: readonly ErrorKind[] = [
-  'notFound',
-  'notElevgennemgang',
-  'newerVersion',
-  'migrationFailed',
-  'cannotWrite',
-  'cannotOpen',
-  'noFileOpen',
-  'studentNotFound',
-  'staffNotFound',
-  'reviewClosed',
-  'invalidEntry',
-  'backupNotDeleted',
-];
-
-/** The kind of an error from the core, or `unexpected` for anything else. */
-function errorKind(error: unknown): ErrorKind {
-  if (typeof error === 'object' && error !== null && 'kind' in error) {
-    const kind = ERROR_KINDS.find((known) => known === error.kind);
-    if (kind) return kind;
-  }
-  return 'unexpected';
-}
-
-/** Any error, from the core or not, as an `ApiError`: what a screen that
- * shows the error's kind catches. */
-export function toApiError(error: unknown): ApiError {
-  if (error instanceof ApiError) return error;
-  const path =
-    typeof error === 'object' &&
-    error !== null &&
-    'path' in error &&
-    typeof error.path === 'string'
-      ? error.path
-      : null;
-  return new ApiError(errorKind(error), path);
-}
+export { ApiError, toApiError } from './errors';
+export {
+  pickExistingDatabasePath,
+  pickNewDatabasePath,
+  pickPdfPath,
+  pickPicturePath,
+} from './dialogs';
+export { closeWindow, onBackupProblem, onWindowClose } from './window';
 
 async function call<T>(
   command: string,
@@ -298,115 +250,4 @@ export function deleteStudent(id: number): Promise<void> {
  * Gives the path it was written at. */
 export function savePdf(path: string, document: PdfDocument): Promise<string> {
   return call('save_pdf', { path, document });
-}
-
-/** Calls `beforeClose` when the user closes the window. The window closes
- * if it resolves true and stays open otherwise. Gives a function that
- * stops listening. */
-export async function onWindowClose(
-  beforeClose: () => Promise<boolean>,
-): Promise<() => void> {
-  try {
-    return await getCurrentWindow().onCloseRequested(async (event) => {
-      if (!(await beforeClose())) event.preventDefault();
-    });
-  } catch (error) {
-    throw toApiError(error);
-  }
-}
-
-/** The event the core sends when a backup made before a change failed
- * (src-tauri/src/commands.rs). */
-const BACKUP_FAILED_EVENT = 'backup-failed';
-
-/** Calls `onProblem` each time a backup made before a change fails; the
- * change itself was saved. Gives a function that stops listening. */
-export async function onBackupProblem(
-  onProblem: (problem: BackupProblem) => void,
-): Promise<() => void> {
-  try {
-    return await listen<BackupProblem>(BACKUP_FAILED_EVENT, (event) => {
-      onProblem(event.payload);
-    });
-  } catch (error) {
-    throw toApiError(error);
-  }
-}
-
-/** Closes the window without asking `onWindowClose` again. */
-export async function closeWindow(): Promise<void> {
-  try {
-    await getCurrentWindow().destroy();
-  } catch (error) {
-    throw toApiError(error);
-  }
-}
-
-/** Asks where to create a new file. Gives null when the user cancels. */
-export async function pickNewDatabasePath({
-  title,
-  fileType,
-  defaultName,
-}: NewFileDialogText): Promise<string | null> {
-  try {
-    return await save({
-      title,
-      defaultPath: defaultName,
-      filters: [{ name: fileType, extensions: ['sqlite'] }],
-    });
-  } catch (error) {
-    throw toApiError(error);
-  }
-}
-
-/** Asks for an existing file. Gives null when the user cancels. */
-export async function pickExistingDatabasePath({
-  title,
-  fileType,
-}: DialogText): Promise<string | null> {
-  try {
-    return await open({
-      title,
-      multiple: false,
-      directory: false,
-      filters: [{ name: fileType, extensions: ['sqlite'] }],
-    });
-  } catch (error) {
-    throw toApiError(error);
-  }
-}
-
-/** Asks where to save a PDF. Gives null when the user cancels. */
-export async function pickPdfPath({
-  title,
-  fileType,
-  defaultName,
-}: NewFileDialogText): Promise<string | null> {
-  try {
-    return await save({
-      title,
-      defaultPath: defaultName,
-      filters: [{ name: fileType, extensions: ['pdf'] }],
-    });
-  } catch (error) {
-    throw toApiError(error);
-  }
-}
-
-/** Asks for a picture of a staff member, JPG or PNG. Gives null when the
- * user cancels. */
-export async function pickPicturePath({
-  title,
-  fileType,
-}: DialogText): Promise<string | null> {
-  try {
-    return await open({
-      title,
-      multiple: false,
-      directory: false,
-      filters: [{ name: fileType, extensions: ['jpg', 'jpeg', 'png'] }],
-    });
-  } catch (error) {
-    throw toApiError(error);
-  }
 }
