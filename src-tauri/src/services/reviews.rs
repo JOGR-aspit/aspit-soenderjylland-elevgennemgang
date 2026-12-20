@@ -216,10 +216,13 @@ pub fn save_entry(
 ) -> Result<Review, AppError> {
     backup::change_file(state, now, |database| {
         let (latest, earliest) = latest_to_change(database, review_id)?;
-        let entry = typed.clean().map_err(|problem| {
+        let mut entry = typed.clean().map_err(|problem| {
             log::warn!("an entry was refused: {problem:?}");
             AppError::InvalidEntry
         })?;
+        if let Some(entry) = &mut entry {
+            leave_out_unknown_staff(database, entry)?;
+        }
         let takes_part = database
             .participants(latest.id)?
             .iter()
@@ -230,6 +233,17 @@ pub fn save_entry(
         database.save_entry(latest.id, student_id, entry.as_ref())?;
         review_in(database, latest, earliest)
     })
+}
+
+/// Leaves out responsible staff who no longer exist. A failed save is
+/// sent again with what was typed, which can name a staff member deleted
+/// since; refusing it would keep the save failing.
+fn leave_out_unknown_staff(database: &Database, entry: &mut Entry) -> Result<(), AppError> {
+    let known: Vec<i64> = database.staff()?.iter().map(|record| record.id).collect();
+    for point in &mut entry.action_points {
+        point.staff.retain(|id| known.contains(id));
+    }
+    Ok(())
 }
 
 /// The latest review, if it is `review_id`, and the date of the review
@@ -576,6 +590,90 @@ mod tests {
         assert_eq!(app.latest().review, review);
     }
 
+    /// An entry whose action points have these responsible staff.
+    fn with_staff(mut typed: Entry, staff: &[&[i64]]) -> Entry {
+        for (point, ids) in typed.action_points.iter_mut().zip(staff) {
+            point.staff = ids.to_vec();
+        }
+        typed
+    }
+
+    fn add_staff(app: &App, names: &[(&str, &str)]) {
+        for (name, initials) in names {
+            let input = crate::services::staff::StaffInput {
+                name: (*name).into(),
+                initials: (*initials).into(),
+            };
+            crate::services::staff::add(&app.state, &input, NOW).unwrap();
+        }
+    }
+
+    #[test]
+    fn responsible_staff_are_saved_with_the_entry_and_shown_next_time() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        add_staff(&app, &[("Karen Søgaard", "KASØ"), ("Bo Ravn", "BORA")]);
+        app.start(date(2026, 8, 12));
+        let typed = with_staff(
+            entry(Some(Colour::Red), "", &["Ring til mor", "Følg op"]),
+            &[&[2, 1], &[]],
+        );
+
+        app.save(1, 1, typed);
+
+        let saved = with_staff(
+            entry(Some(Colour::Red), "", &["Ring til mor", "Følg op"]),
+            &[&[1, 2], &[]],
+        );
+        assert_eq!(app.entries()[&1].entry, Some(saved.clone()));
+        app.start(TODAY);
+        assert_eq!(
+            app.entries()[&1]
+                .previous
+                .as_ref()
+                .map(|previous| &previous.entry),
+            Some(&saved),
+            "the previous entry shows them"
+        );
+    }
+
+    #[test]
+    fn a_staff_member_who_no_longer_exists_is_left_out() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        add_staff(&app, &[("Karen Søgaard", "KASØ")]);
+        app.start(TODAY);
+
+        app.save(1, 1, with_staff(entry(None, "", &["Følg op"]), &[&[1, 7]]));
+
+        let saved = app.entries()[&1].entry.clone().unwrap();
+        assert_eq!(saved.action_points[0].staff, [1]);
+    }
+
+    #[test]
+    fn a_failed_save_of_responsible_staff_changes_nothing() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        add_staff(&app, &[("Karen Søgaard", "KASØ")]);
+        app.start(TODAY);
+        app.save(1, 1, entry(None, "", &["Følg op"]));
+
+        let failing = FailingWrites::start(app.dir.path(), &["responsible_staff"]);
+        let result = reviews_save(&app, with_staff(entry(None, "", &["Følg op"]), &[&[1]]));
+        drop(failing);
+
+        assert_eq!(result, Err(AppError::CannotWrite));
+        assert!(
+            app.entries()[&1].entry.clone().unwrap().action_points[0]
+                .staff
+                .is_empty()
+        );
+    }
+
+    fn reviews_save(app: &App, typed: Entry) -> Result<Review, AppError> {
+        save_entry(&app.state, 1, 1, typed, NOW)
+    }
+
     #[test]
     fn the_review_is_complete_when_every_student_has_a_trivsel_colour() {
         let app = app_with_new_file();
@@ -902,7 +1000,7 @@ mod tests {
                                 "heldOn": "2026-08-12",
                                 "wellbeing": { "colour": "red", "text": "August." },
                                 "readiness": { "colour": "green", "text": "Klar." },
-                                "actionPoints": [{ "text": "Følg op" }],
+                                "actionPoints": [{ "text": "Følg op", "staff": [] }],
                             },
                             "strip": [{
                                 "heldOn": "2026-08-12",
@@ -945,13 +1043,16 @@ mod tests {
         let typed: Entry = serde_json::from_value(serde_json::json!({
             "wellbeing": { "colour": "yellow", "text": "Trives." },
             "readiness": { "colour": null, "text": "" },
-            "actionPoints": [{ "text": "Følg op" }, { "text": "" }],
+            "actionPoints": [
+                { "text": "Følg op", "staff": [2, 1, 2] },
+                { "text": "", "staff": [1] },
+            ],
         }))
         .unwrap();
-        assert_eq!(
-            typed,
-            entry(Some(Colour::Yellow), "Trives.", &["Følg op", ""])
-        );
+        let mut expected = entry(Some(Colour::Yellow), "Trives.", &["Følg op", ""]);
+        expected.action_points[0].staff = vec![2, 1, 2];
+        expected.action_points[1].staff = vec![1];
+        assert_eq!(typed, expected);
     }
 
     #[test]

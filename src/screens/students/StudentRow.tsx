@@ -49,6 +49,7 @@ export function StudentRow({
         <StaffButton
           chosen={focus}
           label={focusText(focus)}
+          maxChips={3}
           prefix="Fokus"
           emptyText="Ingen fokus"
           data-action="focus"

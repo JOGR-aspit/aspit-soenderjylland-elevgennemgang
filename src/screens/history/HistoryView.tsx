@@ -83,7 +83,12 @@ export function HistoryView({ history, staff }: HistoryViewProps) {
             >
               <EntryDate as="h2" heldOn={heldOn} />
               {entry ? (
-                <EntryText entry={entry} heldOn={heldOn} headingLevel={3} />
+                <EntryText
+                  entry={entry}
+                  heldOn={heldOn}
+                  headingLevel={3}
+                  responsible={(point) => chosenStaff(staff, point.staff)}
+                />
               ) : (
                 <p className={styles.none}>
                   Ingen vurdering i denne gennemgang

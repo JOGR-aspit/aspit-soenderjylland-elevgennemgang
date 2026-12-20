@@ -6,7 +6,7 @@ use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 
 use crate::domain::semester::{StartTerm, semester_on};
-use crate::domain::students;
+use crate::domain::{staff, students};
 
 /// The longest text of a rating, in characters.
 pub const MAX_TEXT_CHARS: usize = 2000;
@@ -159,23 +159,34 @@ impl Rating {
     }
 }
 
-/// One action point of an entry, something the staff agreed to do.
+/// One action point of an entry, something the staff agreed to do, and
+/// the staff responsible for it (features/staff.md).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActionPoint {
     pub text: String,
+    /// The responsible staff, by ID: none, one or several.
+    pub staff: Vec<i64>,
 }
 
 impl ActionPoint {
+    /// An action point no one is responsible for yet.
     pub fn new(text: impl Into<String>) -> Self {
-        Self { text: text.into() }
+        Self {
+            text: text.into(),
+            staff: Vec::new(),
+        }
     }
 
-    /// The action point without surrounding spaces, or nothing if no text
-    /// is left.
+    /// The action point without surrounding spaces and with each
+    /// responsible staff member once, or nothing if no text is left: an
+    /// emptied action point goes with its responsible staff.
     fn clean(self) -> Option<Self> {
         let text = self.text.trim();
-        (!text.is_empty()).then(|| Self::new(text))
+        (!text.is_empty()).then(|| Self {
+            text: text.to_owned(),
+            staff: staff::each_once(&self.staff),
+        })
     }
 }
 
@@ -351,6 +362,42 @@ mod tests {
     }
 
     #[test]
+    fn an_action_point_keeps_its_responsible_staff_each_once() {
+        let typed = Entry {
+            action_points: vec![
+                ActionPoint {
+                    text: " Ring til mor ".into(),
+                    staff: vec![3, 1, 3],
+                },
+                ActionPoint {
+                    text: "Tal med Søren".into(),
+                    staff: vec![],
+                },
+            ],
+            ..Entry::default()
+        };
+
+        let kept = typed.clean().unwrap().unwrap();
+
+        assert_eq!(kept.action_points[0].text, "Ring til mor");
+        assert_eq!(kept.action_points[0].staff, [1, 3]);
+        assert!(kept.action_points[1].staff.is_empty());
+    }
+
+    #[test]
+    fn an_emptied_action_point_goes_with_its_responsible_staff() {
+        let typed = Entry {
+            action_points: vec![ActionPoint {
+                text: "  ".into(),
+                staff: vec![1],
+            }],
+            ..Entry::default()
+        };
+
+        assert_eq!(typed.clean(), Ok(None), "nothing is left of the entry");
+    }
+
+    #[test]
     fn a_text_of_only_spaces_is_no_text() {
         assert_eq!(
             entry(Some(Colour::Green), " \n\t ", &[]).clean(),
@@ -487,12 +534,15 @@ mod tests {
         let typed = Entry {
             wellbeing: rating(Some(Colour::Yellow), "Trives."),
             readiness: rating(None, "Søger praktik."),
-            action_points: vec![ActionPoint::new("Følg op")],
+            action_points: vec![ActionPoint {
+                text: "Følg op".into(),
+                staff: vec![2, 5],
+            }],
         };
         let json = serde_json::json!({
             "wellbeing": { "colour": "yellow", "text": "Trives." },
             "readiness": { "colour": null, "text": "Søger praktik." },
-            "actionPoints": [{ "text": "Følg op" }],
+            "actionPoints": [{ "text": "Følg op", "staff": [2, 5] }],
         });
 
         assert_eq!(serde_json::to_value(&typed).unwrap(), json);

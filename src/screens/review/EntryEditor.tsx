@@ -1,4 +1,4 @@
-import type { EntryLimits } from '../../api';
+import type { EntryLimits, StaffMember } from '../../api';
 import { SCALES } from '../../components/scales';
 import { ActionPointList } from './ActionPointList';
 import type { Draft } from './drafts';
@@ -13,6 +13,10 @@ export type CursorStart = 'wellbeing' | 'actionPoints' | 'none';
 interface EntryEditorProps {
   draft: Draft;
   limits: EntryLimits;
+  /** Every staff member, for the action points' responsible staff. */
+  staff: readonly StaffMember[];
+  /** The student's Fokus, whom an action point's picker lists first. */
+  focus: readonly number[];
   cursorIn: CursorStart;
   /** `now` asks for the change to be saved at once instead of within the
    * second, as for a colour, which also shows in the student list. */
@@ -26,6 +30,8 @@ interface EntryEditorProps {
 export function EntryEditor({
   draft,
   limits,
+  staff,
+  focus,
   cursorIn,
   onChange,
 }: EntryEditorProps) {
@@ -46,6 +52,8 @@ export function EntryEditor({
       <ActionPointList
         fields={draft.actionPoints}
         maxChars={limits.actionPointMaxChars}
+        staff={staff}
+        focus={focus}
         autoFocusFirst={cursorIn === 'actionPoints'}
         onChange={(actionPoints) => {
           onChange({ ...draft, actionPoints }, false);
