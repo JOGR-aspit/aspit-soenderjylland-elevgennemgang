@@ -69,7 +69,7 @@ function StudentGroup({ student, heldOn, onOpen }: StudentGroupProps) {
       </h2>
       <ul aria-labelledby={nameId} className={styles.points}>
         {student.actionPoints.map((point, index) => (
-          <li key={index}>{point}</li>
+          <li key={index}>{point.text}</li>
         ))}
       </ul>
     </li>

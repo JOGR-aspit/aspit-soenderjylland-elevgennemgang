@@ -24,5 +24,9 @@ export function entry(
   actionPoints: string[] = [],
   readiness: Rating = rating(null),
 ): Entry {
-  return { wellbeing: rating(colour, text), readiness, actionPoints };
+  return {
+    wellbeing: rating(colour, text),
+    readiness,
+    actionPoints: actionPoints.map((text) => ({ text })),
+  };
 }

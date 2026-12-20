@@ -2,19 +2,22 @@
 // action points in the order typed, then always one empty field, so Tab from
 // the summary always reaches a field to type the next action point in.
 
-export interface ActionPointField {
+import type { ActionPoint } from '../../api';
+
+export interface ActionPointField extends ActionPoint {
   /** Stays with the field while fields before it come and go, so the field
    * keeps its focus and React keeps its input. */
   id: number;
-  text: string;
 }
 
 let lastId = 0;
 
-function field(text: string): ActionPointField {
+function field(point: ActionPoint): ActionPointField {
   lastId += 1;
-  return { id: lastId, text };
+  return { ...point, id: lastId };
 }
+
+const EMPTY: ActionPoint = { text: '' };
 
 const isLast = (fields: readonly ActionPointField[], id: number) =>
   fields.at(-1)?.id === id;
@@ -22,8 +25,10 @@ const isLast = (fields: readonly ActionPointField[], id: number) =>
 const isEmpty = (text: string) => text.trim() === '';
 
 /** The fields for saved action points. */
-export function fieldsFor(actionPoints: readonly string[]): ActionPointField[] {
-  return [...actionPoints.map(field), field('')];
+export function fieldsFor(
+  actionPoints: readonly ActionPoint[],
+): ActionPointField[] {
+  return [...actionPoints.map(field), field(EMPTY)];
 }
 
 /** Typing in the last, empty field turns it into an action point and adds
@@ -36,7 +41,7 @@ export function typeInField(
   const typed = fields.map((each) =>
     each.id === id ? { ...each, text } : each,
   );
-  return isLast(fields, id) && text !== '' ? [...typed, field('')] : typed;
+  return isLast(fields, id) && text !== '' ? [...typed, field(EMPTY)] : typed;
 }
 
 /** An empty field other than the last is removed when the user leaves it. */
@@ -59,6 +64,10 @@ export function removeField(
 }
 
 /** The action points to save. */
-export function texts(fields: readonly ActionPointField[]): string[] {
-  return fields.map(({ text }) => text).filter((text) => !isEmpty(text));
+export function actionPointsOf(
+  fields: readonly ActionPointField[],
+): ActionPoint[] {
+  return fields
+    .filter(({ text }) => !isEmpty(text))
+    .map(({ text }) => ({ text }));
 }

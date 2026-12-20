@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use chrono::{NaiveDate, NaiveDateTime, NaiveTime};
 
-use crate::domain::reviews::{Colour, Entry, Rating};
+use crate::domain::reviews::{ActionPoint, Colour, Entry, Rating};
 use crate::domain::semester::StartTerm;
 use crate::services::database_file;
 use crate::services::reviews::{self, Review, ReviewPage, StartOutcome};
@@ -97,7 +97,10 @@ pub fn entry(colour: Option<Colour>, text: &str, action_points: &[&str]) -> Entr
     Entry {
         wellbeing: rating(colour, text),
         readiness: Rating::default(),
-        action_points: action_points.iter().map(|&point| point.into()).collect(),
+        action_points: action_points
+            .iter()
+            .map(|&point| ActionPoint::new(point))
+            .collect(),
     }
 }
 

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  actionPointsOf,
   fieldsFor,
   leaveField,
   removeField,
-  texts,
   typeInField,
   type ActionPointField,
 } from './actionPoints';
@@ -12,19 +12,24 @@ import {
 const textsOf = (fields: readonly ActionPointField[]) =>
   fields.map(({ text }) => text);
 
+const points = (...texts: string[]) => texts.map((text) => ({ text }));
+
 describe('action point fields', () => {
   it('end with one empty field after the saved action points', () => {
     expect(textsOf(fieldsFor([]))).toEqual(['']);
-    expect(textsOf(fieldsFor(['Ring til mor']))).toEqual(['Ring til mor', '']);
+    expect(textsOf(fieldsFor(points('Ring til mor')))).toEqual([
+      'Ring til mor',
+      '',
+    ]);
   });
 
   it('give every field its own id', () => {
-    const ids = fieldsFor(['a', 'b']).map(({ id }) => id);
+    const ids = fieldsFor(points('a', 'b')).map(({ id }) => id);
     expect(new Set(ids).size).toBe(3);
   });
 
   it('add a new empty field when the last one is typed in', () => {
-    const fields = fieldsFor(['Ring til mor']);
+    const fields = fieldsFor(points('Ring til mor'));
     const last = fields[1]?.id ?? -1;
 
     const typed = typeInField(fields, last, 'T');
@@ -38,7 +43,7 @@ describe('action point fields', () => {
   });
 
   it('remove an empty field other than the last when it is left', () => {
-    const fields = fieldsFor(['a', 'b']);
+    const fields = fieldsFor(points('a', 'b'));
     const middle = fields[1]?.id ?? -1;
     const last = fields[2]?.id ?? -1;
     const emptied = typeInField(fields, middle, '  ');
@@ -49,7 +54,7 @@ describe('action point fields', () => {
   });
 
   it('remove a field on request, but never the last one', () => {
-    const fields = fieldsFor(['a']);
+    const fields = fieldsFor(points('a'));
     const first = fields[0]?.id ?? -1;
     const last = fields[1]?.id ?? -1;
 
@@ -58,10 +63,14 @@ describe('action point fields', () => {
   });
 
   it('give the action points to save, without empty fields', () => {
-    const fields = fieldsFor(['Ring til mor', 'Tal med Søren']);
+    const fields = fieldsFor(points('Ring til mor', 'Tal med Søren'));
     const middle = fields[1]?.id ?? -1;
 
-    expect(texts(fields)).toEqual(['Ring til mor', 'Tal med Søren']);
-    expect(texts(typeInField(fields, middle, ''))).toEqual(['Ring til mor']);
+    expect(actionPointsOf(fields)).toEqual(
+      points('Ring til mor', 'Tal med Søren'),
+    );
+    expect(actionPointsOf(typeInField(fields, middle, ''))).toEqual(
+      points('Ring til mor'),
+    );
   });
 });

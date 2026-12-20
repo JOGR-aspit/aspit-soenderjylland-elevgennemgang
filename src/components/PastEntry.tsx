@@ -55,7 +55,7 @@ export function EntryText({ entry, heldOn, headingLevel }: EntryTextProps) {
         {entry.actionPoints.length > 0 ? (
           <ul className={styles.list}>
             {entry.actionPoints.map((point, index) => (
-              <li key={index}>{point}</li>
+              <li key={index}>{point.text}</li>
             ))}
           </ul>
         ) : (

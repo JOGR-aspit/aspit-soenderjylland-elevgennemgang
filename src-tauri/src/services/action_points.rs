@@ -5,7 +5,7 @@
 use chrono::NaiveDate;
 use serde::Serialize;
 
-use crate::domain::reviews::{Colours, Entry};
+use crate::domain::reviews::{ActionPoint, Colours, Entry};
 use crate::domain::semester::semester_on;
 use crate::error::AppError;
 use crate::state::AppState;
@@ -22,7 +22,7 @@ pub struct StudentActionPoints {
     pub semester: Option<u32>,
     pub colours: Colours,
     /// In the order they were typed.
-    pub action_points: Vec<String>,
+    pub action_points: Vec<ActionPoint>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -82,7 +82,7 @@ mod tests {
         }
     }
 
-    fn listed(student: StudentActionPoints) -> (String, Option<u32>, Colours, Vec<String>) {
+    fn listed(student: StudentActionPoints) -> (String, Option<u32>, Colours, Vec<ActionPoint>) {
         (
             student.name,
             student.semester,
@@ -98,8 +98,8 @@ mod tests {
         }
     }
 
-    fn points(texts: &[&str]) -> Vec<String> {
-        texts.iter().map(|&text| text.into()).collect()
+    fn points(texts: &[&str]) -> Vec<ActionPoint> {
+        texts.iter().map(|&text| ActionPoint::new(text)).collect()
     }
 
     #[test]
@@ -218,7 +218,7 @@ mod tests {
                         "name": "Mads Hansen",
                         "semester": 3,
                         "colours": { "wellbeing": "green", "readiness": null },
-                        "actionPoints": ["Ring til mor"],
+                        "actionPoints": [{ "text": "Ring til mor" }],
                     },
                 ],
             })

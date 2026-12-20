@@ -200,7 +200,7 @@ mod tests {
                         "entry": {
                             "wellbeing": { "colour": "green", "text": "Trives." },
                             "readiness": { "colour": null, "text": "" },
-                            "actionPoints": ["Ring til mor"],
+                            "actionPoints": [{ "text": "Ring til mor" }],
                         },
                     },
                 ],

@@ -1,5 +1,9 @@
 import type { ByScale, Entry, Rating } from '../../api';
-import { fieldsFor, texts, type ActionPointField } from './actionPoints';
+import {
+  actionPointsOf,
+  fieldsFor,
+  type ActionPointField,
+} from './actionPoints';
 
 /** A student's entry as the editor holds it while it is typed: a rating on
  * each scale and the action point fields. The editor's copy is what the
@@ -23,6 +27,6 @@ export function entryFrom(draft: Draft): Entry {
   return {
     wellbeing: draft.wellbeing,
     readiness: draft.readiness,
-    actionPoints: texts(draft.actionPoints),
+    actionPoints: actionPointsOf(draft.actionPoints),
   };
 }

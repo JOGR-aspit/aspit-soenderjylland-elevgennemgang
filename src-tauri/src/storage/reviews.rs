@@ -7,7 +7,7 @@ use chrono::NaiveDate;
 use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
 use rusqlite::{Connection, Row, params};
 
-use crate::domain::reviews::{ByScale, Colour, Colours, Entry, Rating};
+use crate::domain::reviews::{ActionPoint, ByScale, Colour, Colours, Entry, Rating};
 use crate::error::AppError;
 use crate::storage::database::Database;
 use crate::storage::sqlite_errors;
@@ -287,12 +287,12 @@ impl Database {
                 transaction
                     .execute("DELETE FROM action_points WHERE entry_id = ?1", [entry_id])
                     .map_err(on_write)?;
-                for (position, text) in (0_i64..).zip(&entry.action_points) {
+                for (position, point) in (0_i64..).zip(&entry.action_points) {
                     transaction
                         .execute(
                             "INSERT INTO action_points (entry_id, position, text)
                              VALUES (?1, ?2, ?3)",
-                            params![entry_id, position, text],
+                            params![entry_id, position, point.text],
                         )
                         .map_err(on_write)?;
                 }
@@ -326,7 +326,9 @@ fn entry_with_action_points(
         .prepare_cached("SELECT text FROM action_points WHERE entry_id = ?1 ORDER BY position")
         .map_err(on_read)?;
     let action_points = statement
-        .query_map([entry_id], |row| row.get(0))
+        .query_map([entry_id], |row| {
+            row.get::<_, String>(0).map(ActionPoint::new)
+        })
         .map_err(on_read)?
         .collect::<Result<_, _>>()
         .map_err(on_read)?;
@@ -391,7 +393,10 @@ mod tests {
                 text: text.into(),
             },
             readiness: Rating::default(),
-            action_points: action_points.iter().map(|&point| point.into()).collect(),
+            action_points: action_points
+                .iter()
+                .map(|&point| ActionPoint::new(point))
+                .collect(),
         }
     }
 
