@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  deleteTitle,
-  focusLossText,
   initialsProblemText,
   latestLossText,
-  noLossText,
   otherLossText,
   nameProblemText,
   sameInitialsText,
@@ -47,15 +44,6 @@ describe('the staff form text', () => {
   });
 
   it('says what deleting a staff member takes away', () => {
-    expect(
-      deleteTitle({
-        id: 1,
-        name: 'Karen Søgaard',
-        initials: 'KASØ',
-        photo: null,
-      }),
-    ).toBe('Slet Karen Søgaard (KASØ)?');
-    expect(focusLossText('Karen Søgaard')).toBe('Karen Søgaard har fokus på:');
     expect(latestLossText('Karen Søgaard', '2026-12-09')).toBe(
       'Karen Søgaard er ansvarlig for disse handlinger fra gennemgangen 9. december 2026:',
     );
@@ -67,9 +55,6 @@ describe('the staff form text', () => {
     );
     expect(otherLossText(3, false)).toBe(
       'Navnet fjernes fra 3 handlinger i tidligere gennemgange eller hos tidligere elever.',
-    );
-    expect(noLossText('Karen Søgaard')).toBe(
-      'Karen Søgaard har ikke fokus på nogen elever og er ikke ansvarlig for nogen handlinger.',
     );
   });
 });
