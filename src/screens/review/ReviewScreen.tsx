@@ -61,6 +61,10 @@ export function ReviewScreen({
   /** The start dialog, and whether something typed was still unsaved when
    * it opened. */
   const [starting, setStarting] = useState<{ unsaved: boolean } | null>(null);
+  /** Whether the review shown takes the cursor as it opens: as the shell
+   * says for the review the screen opens at, always for one started here,
+   * whose first student gets the cursor in the Trivsel text. */
+  const [opensWithFocus, setOpensWithFocus] = useState(takesFocus);
   const noStudentsId = useId();
 
   if (loaded.state === 'loading') return null;
@@ -103,7 +107,7 @@ export function ReviewScreen({
           saver={saver}
           memory={memory}
           openAt={openAt}
-          takesFocus={takesFocus}
+          takesFocus={opensWithFocus}
           onLeave={onLeave}
           onShowHistory={onShowHistory}
           canStart={canStart}
@@ -141,6 +145,7 @@ export function ReviewScreen({
           unsaved={starting.unsaved}
           save={saver.save}
           onStarted={(started) => {
+            setOpensWithFocus(true);
             loaded.set({ page: started, staff });
           }}
           onClose={() => {
