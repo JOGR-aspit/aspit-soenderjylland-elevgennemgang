@@ -278,7 +278,7 @@ The people using the app are teachers and staff, not IT people. Every text in th
 3. **Readable from the back of the room:** no text under 18 px, body text at 7:1 contrast or better. Check: view each meeting screen on the real projector from the back row.
 4. **The screen never changes under the typist's hands:** no layout shift while typing, no auto-reordering of a list being worked through, no pop-ups during recording. Check: type a text while the app saves; nothing moves.
 5. **Quiet feedback:** saving is shown by a small, steady status text, never by toasts, sounds or animation. Errors are the exception and stay visible until resolved.
-6. **No decoration:** no illustrations, gradients, watermarks or photographs. The AspIT mark appears once per screen: in the header (48 px high), or on the file screen, which has no header.
+6. **No decoration:** no illustrations, gradients, watermarks or photographs. Staff photos are the one exception: they identify people and are never decoration, and they appear only inside the avatar (Staff Chip). The overview, the screen principle 1 is checked on, shows no staff. The AspIT mark appears once per screen: in the header (48 px high), or on the file screen, which has no header.
 
 ## Layout & Spacing
 
@@ -487,7 +487,8 @@ Keeping the list of students up to date ([students](features/students.md)).
 
 Keeping the list of staff up to date ([staff](features/staff.md)).
 
-- **Row:** the rows of the Elever list: at least `row-height`, `outline-variant` lines between them, hover fills `surface-container`. Three columns: the avatar at `avatar-large` (48 px) and the name (`body-md`), together 30 % of the row; the initials (`label-lg`); then the quiet button "Redigér". After a change, focus returns to the row's "Redigér".
+- **Row:** the rows of the Elever list: at least `row-height`, `outline-variant` lines between them, hover fills `surface-container`. Three columns: the avatar at `avatar-large` (48 px) and the name (`body-md`), together 30 % of the row; the initials (`label-lg`); then the quiet buttons "Redigér", "Vælg billede" (image-plus icon; "Skift billede" when there is a photo) and, with a photo, "Fjern billede" (image-minus icon). The rows share the list's columns, so each button lines up with the same button in every row, also where a row has no "Fjern billede". After a change, focus returns to the button the user pressed, or to "Vælg billede" when "Fjern billede" is gone.
+- **Picture:** "Vælg billede" opens the system's file dialog, titled "Vælg et billede af Karen Søgaard", for JPG and PNG files. A picture the core cannot use leaves the photo as it was, and the row says so under its columns, as a field's error: "Billedet kan ikke bruges. Vælg et JPG- eller PNG-billede på højst 20 MB." in `body-sm` `error` with the error icon.
 - **Empty:** "Ingen medarbejdere endnu" in `headline-sm` with "Vælg Tilføj medarbejder for at komme i gang." in a Level 1 panel.
 - **Dialog:** "Tilføj medarbejder" or "Redigér medarbejder" with the fields "Navn" and "Initialer", then "Gem" (primary) and "Luk". Adding keeps the dialog open with both fields cleared and the cursor in "Navn", and says "Karen Søgaard er tilføjet." to the right of the buttons. A refused name or initials show their problem under the field; initials another staff member has name them ("Karen Søgaard har allerede initialerne KASØ.") and cannot be saved anyway.
 
@@ -495,7 +496,7 @@ Keeping the list of staff up to date ([staff](features/staff.md)).
 
 How a staff member is shown next to something else ([staff](features/staff.md)).
 
-- **Anatomy:** the avatar, `avatar` (28 px) and `rounded-full`, then the initials in `label-md`, `stack-xs` apart. The avatar is a neutral circle in `surface-container-high` with Lucide's user icon in `on-surface-variant`.
+- **Anatomy:** the avatar, `avatar` (28 px) and `rounded-full`, then the initials in `label-md`, `stack-xs` apart. The avatar is the staff member's photo, cropped to the circle, or without one a neutral circle in `surface-container-high` with Lucide's user icon in `on-surface-variant`.
 - **Name:** the full name is the chip's tooltip and what screen readers hear, because a screen reader cannot read "KASØ" as a person. The avatar itself is hidden from screen readers.
 - **Behaviour:** not interactive by itself.
 
@@ -547,7 +548,7 @@ The PDF a student's data is handed over in ([gdpr](features/gdpr.md)). A plain d
 
 ### Icons
 
-One outline icon set (Lucide), 24 px, 2 px stroke, always next to visible text. Used for: drop marker (arrow down), error (circle with !), warning (triangle), settings, add (plus), edit (pencil), move to former students (archive box), move back (archive box with arrow), saved (check), history (clock with a back arrow), back (arrow left), delete (bin), save as PDF (file with a down arrow), staff (users), and the avatar's placeholder (user), drawn inside the avatar at 70 % of its size, next to the initials or the name.
+One outline icon set (Lucide), 24 px, 2 px stroke, always next to visible text. Used for: drop marker (arrow down), error (circle with !), warning (triangle), settings, add (plus), edit (pencil), move to former students (archive box), move back (archive box with arrow), saved (check), history (clock with a back arrow), back (arrow left), delete (bin), save as PDF (file with a down arrow), staff (users), choose and remove a picture (image with a plus, image with a minus), and the avatar's placeholder (user), drawn inside the avatar at 70 % of its size, next to the initials or the name.
 
 ### Motion
 

@@ -1,7 +1,8 @@
 //! Checks the security settings in the Tauri configuration files (NFR-03):
 //! the interface may call only the app's own commands, the file dialog,
 //! hearing the core's events and what closing its window needs, and may load
-//! only the app's own resources.
+//! only the app's own resources and the staff photos the core sends as
+//! `data:` images, which make no connection.
 
 use std::fs;
 use std::path::Path;
@@ -58,7 +59,7 @@ fn capabilities_allow_only_app_commands_the_file_dialog_and_closing_the_window()
 }
 
 #[test]
-fn the_content_security_policy_allows_only_the_apps_own_resources() {
+fn the_content_security_policy_allows_only_the_apps_own_resources_and_data_images() {
     let config = read_json("tauri.conf.json");
     let security = &config["app"]["security"];
     assert!(security.get("devCsp").is_none());
@@ -73,10 +74,12 @@ fn the_content_security_policy_allows_only_the_apps_own_resources() {
         .expect("a content security policy is set");
     assert_eq!(csp["default-src"], "'self'");
     for (directive, sources) in csp {
-        let allowed: &[&str] = if directive == "connect-src" {
-            &["ipc:", "http://ipc.localhost"]
-        } else {
-            &["'self'", "'none'"]
+        let allowed: &[&str] = match directive.as_str() {
+            "connect-src" => &["ipc:", "http://ipc.localhost"],
+            // Staff photos (features/staff.md) reach the window as data:
+            // URLs; an image the page already holds makes no connection.
+            "img-src" => &["'self'", "data:"],
+            _ => &["'self'", "'none'"],
         };
         for source in sources.as_str().unwrap().split_whitespace() {
             assert!(
@@ -85,4 +88,8 @@ fn the_content_security_policy_allows_only_the_apps_own_resources() {
             );
         }
     }
+    assert_eq!(
+        csp["img-src"], "'self' data:",
+        "staff photos are shown as data: images"
+    );
 }

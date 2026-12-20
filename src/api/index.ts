@@ -24,6 +24,7 @@ import type {
   ReviewPage,
   SaveStaffResult,
   SaveStudentResult,
+  SetPhotoResult,
   StaffInput,
   StaffMember,
   StartReviewResult,
@@ -70,6 +71,7 @@ export type {
   SaveStaffResult,
   SaveStudentResult,
   Scale,
+  SetPhotoResult,
   StaffInput,
   StaffMember,
   StartReviewResult,
@@ -226,6 +228,20 @@ export function updateStaff(
   return call('update_staff', { id, staff });
 }
 
+/** Makes a photo from the picture at `path` and gives it to the staff
+ * member. Only the core reads the picture. */
+export function setStaffPhoto(
+  id: number,
+  path: string,
+): Promise<SetPhotoResult> {
+  return call('set_staff_photo', { id, path });
+}
+
+/** Takes a staff member's photo away. Gives the new list. */
+export function removeStaffPhoto(id: number): Promise<StaffMember[]> {
+  return call('remove_staff_photo', { id });
+}
+
 /** The latest review with every entry, or what starting the first one
  * needs. */
 export function reviewPage(): Promise<ReviewPage> {
@@ -371,6 +387,24 @@ export async function pickPdfPath({
       title,
       defaultPath: defaultName,
       filters: [{ name: fileType, extensions: ['pdf'] }],
+    });
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+/** Asks for a picture of a staff member, JPG or PNG. Gives null when the
+ * user cancels. */
+export async function pickPicturePath({
+  title,
+  fileType,
+}: DialogText): Promise<string | null> {
+  try {
+    return await open({
+      title,
+      multiple: false,
+      directory: false,
+      filters: [{ name: fileType, extensions: ['jpg', 'jpeg', 'png'] }],
     });
   } catch (error) {
     throw toApiError(error);

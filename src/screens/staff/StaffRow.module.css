@@ -1,8 +1,9 @@
 /* The rows of the Elever list (DESIGN.md Student List), with the avatar
-   before the name. */
+   before the name, on the list's columns. */
 .row {
   display: grid;
-  grid-template-columns: minmax(14rem, 30%) 1fr auto;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
   gap: var(--stack-lg);
   min-height: var(--row-height);
@@ -48,8 +49,24 @@
   color: var(--on-surface);
 }
 
+/* Each button takes one of the list's columns. */
 .actions {
+  display: contents;
+}
+
+/* Under the row's columns, as a field's error is under the field. */
+.problem {
+  grid-column: 1 / -1;
   display: flex;
-  justify-content: end;
-  gap: var(--stack-xs);
+  align-items: center;
+  gap: var(--stack-sm);
+  padding-bottom: var(--stack-sm);
+  font: var(--body-sm);
+  color: var(--error);
+}
+
+.problemIcon {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
 }

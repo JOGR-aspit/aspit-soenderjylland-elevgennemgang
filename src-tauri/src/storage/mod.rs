@@ -6,6 +6,7 @@ pub mod config;
 pub mod database;
 pub mod migrations;
 pub mod pdf;
+pub mod photos;
 pub mod reviews;
 mod sqlite_errors;
 pub mod staff;

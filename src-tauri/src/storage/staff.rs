@@ -15,6 +15,8 @@ pub struct StaffRecord {
     pub name: String,
     /// In capitals.
     pub initials: String,
+    /// JPEG bytes, or `None` without a photo.
+    pub photo: Option<Vec<u8>>,
 }
 
 impl Database {
@@ -22,7 +24,7 @@ impl Database {
     pub fn staff(&self) -> Result<Vec<StaffRecord>, AppError> {
         let mut statement = self
             .conn
-            .prepare("SELECT id, name, initials FROM staff ORDER BY id")
+            .prepare("SELECT id, name, initials, photo FROM staff ORDER BY id")
             .map_err(on_read)?;
         let rows = statement
             .query_map([], |row| {
@@ -30,6 +32,7 @@ impl Database {
                     id: row.get(0)?,
                     name: row.get(1)?,
                     initials: row.get(2)?,
+                    photo: row.get(3)?,
                 })
             })
             .map_err(on_read)?;
@@ -52,6 +55,18 @@ impl Database {
             .execute(
                 "UPDATE staff SET name = ?2, initials = ?3 WHERE id = ?1",
                 params![id, name, initials],
+            )
+            .map_err(on_write)?;
+        found(changed)
+    }
+
+    /// Gives a staff member the photo, or takes theirs away with `None`.
+    pub fn set_staff_photo(&mut self, id: i64, photo: Option<&[u8]>) -> Result<(), AppError> {
+        let changed = self
+            .conn
+            .execute(
+                "UPDATE staff SET photo = ?2 WHERE id = ?1",
+                params![id, photo],
             )
             .map_err(on_write)?;
         found(changed)
@@ -115,16 +130,37 @@ mod tests {
                     id: 1,
                     name: "Karen Søgaard-Møller".into(),
                     initials: "KASM".into(),
+                    photo: None,
                 },
                 StaffRecord {
                     id: 2,
                     name: "Bo Berg".into(),
                     initials: "BB".into(),
+                    photo: None,
                 },
             ]
         );
         assert_eq!(
             database.update_staff(7, "Bo", "BO"),
+            Err(AppError::StaffNotFound)
+        );
+    }
+
+    #[test]
+    fn keeps_a_photo_until_it_is_taken_away() {
+        let (_dir, mut database) = new_database();
+        database.insert_staff("Karen Søgaard", "KASØ").unwrap();
+
+        database.set_staff_photo(1, Some(JPEG_START)).unwrap();
+        assert_eq!(
+            database.staff().unwrap()[0].photo.as_deref(),
+            Some(JPEG_START)
+        );
+
+        database.set_staff_photo(1, None).unwrap();
+        assert_eq!(database.staff().unwrap()[0].photo, None);
+        assert_eq!(
+            database.set_staff_photo(7, None),
             Err(AppError::StaffNotFound)
         );
     }

@@ -19,7 +19,11 @@
   text-align: right;
 }
 
+/* The rows share the list's columns, so each button lines up with the same
+   button in every row, also where a row has no "Fjern billede". */
 .rows {
+  display: grid;
+  grid-template-columns: minmax(14rem, 30%) 1fr repeat(3, auto);
   margin: 0;
   padding: 0;
   list-style: none;

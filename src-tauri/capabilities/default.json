@@ -16,6 +16,8 @@
     "allow-list-staff",
     "allow-add-staff",
     "allow-update-staff",
+    "allow-set-staff-photo",
+    "allow-remove-staff-photo",
     "allow-review-page",
     "allow-start-review",
     "allow-change-review-date",
