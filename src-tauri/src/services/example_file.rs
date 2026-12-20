@@ -31,12 +31,12 @@ fn the_example_file_holds_only_the_made_up_data() {
 
     assert!(
         contents(Path::new(PATH)) == contents(&written),
-        "{PATH} is not what write makes now. Write it again with the command in CLAUDE.md."
+        "{PATH} is not what write makes now. Write it again with the command in AGENTS.md."
     );
 }
 
 /// Writes the example file again from `write`. Run it with the command in
-/// CLAUDE.md after changing the schema or the made-up data.
+/// AGENTS.md after changing the schema or the made-up data.
 #[test]
 #[ignore = "writes the example file in docs/; run it on purpose"]
 fn write_the_example_file() {

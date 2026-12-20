@@ -122,7 +122,7 @@ fn saved_number(state: &AppState) -> u32 {
 
 /// Prints how long the core takes to read what the screens show and to save
 /// an entry, in a copy of the example file (50 students and 30 reviews), for
-/// timing NFR-01. Run it with the command in CLAUDE.md, in a release build.
+/// timing NFR-01. Run it with the command in AGENTS.md, in a release build.
 #[test]
 #[ignore = "prints timings and checks nothing; run it on purpose"]
 fn example_file_timings() {
