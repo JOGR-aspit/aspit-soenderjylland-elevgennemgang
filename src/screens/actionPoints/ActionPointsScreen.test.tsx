@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -11,7 +17,7 @@ import type {
   ReviewStudent,
 } from '../../api';
 import { coloursOf } from '../../components/scales';
-import { entry, NO_COLOURS, rating } from '../../test/fixtures';
+import { entry, NO_COLOURS, point, rating } from '../../test/fixtures';
 import { MainShell } from '../MainShell';
 
 vi.mock('../../api', async (importOriginal) => {
@@ -390,5 +396,163 @@ describe('the action point list', () => {
         name: 'Handlinger fra gennemgangen 9. december 2026',
       }),
     ).toHaveFocus();
+  });
+});
+
+describe('responsible staff on Handlinger', () => {
+  const staffMember = (id: number, name: string, initials: string) => ({
+    id,
+    name,
+    initials,
+    photo: null,
+  });
+  const karen = staffMember(1, 'Karen Søgaard', 'KASØ');
+  const bo = staffMember(2, 'Bo Ravn', 'BORA');
+
+  beforeEach(() => {
+    vi.mocked(api.listStaff).mockResolvedValue([karen, bo]);
+    entries.set(1, {
+      ...entry('green', 'Trives.'),
+      actionPoints: [
+        point('Ring til mor', [1, 2]),
+        point('Tal med Søren om praktik'),
+      ],
+    });
+    entries.set(2, {
+      ...entry('red', ''),
+      actionPoints: [point('Book et møde', [1])],
+    });
+  });
+
+  const byStaffMember = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('radio', { name: 'Medarbejder' }));
+  };
+
+  /** The action points under a group's heading, as their text reads. */
+  const pointsUnder = (heading: string) => {
+    const group = screen
+      .getByRole('heading', { level: 2, name: new RegExp(`^${heading}`) })
+      .closest('li');
+    if (!group) throw new Error(`no group for ${heading}`);
+    return within(group)
+      .getAllByRole('listitem')
+      .filter((item) => item.parentElement?.getAttribute('aria-label') === null)
+      .map((item) => item.textContent);
+  };
+
+  it("shows each action point's responsible staff by student", async () => {
+    const user = await showApp();
+    await openList(user);
+
+    expect(screen.getByRole('radio', { name: 'Elev' })).toBeChecked();
+    const ringTilMor = within(screen.getByRole('list', { name: 'Mads Hansen' }))
+      .getAllByRole('listitem')
+      .find((item) => item.textContent.startsWith('Ring til mor'));
+    expect(
+      within(ringTilMor as HTMLElement).getByRole('list', {
+        name: 'Ansvarlige',
+      }),
+    ).toHaveTextContent(/BORA.*KASØ/);
+  });
+
+  it('lists the action points per staff member by name, then those without anyone', async () => {
+    const user = await showApp();
+    await openList(user);
+
+    await byStaffMember(user);
+
+    expect(
+      screen
+        .getAllByRole('heading', { level: 2 })
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      'Bo Ravn1 handling',
+      'Karen Søgaard2 handlinger',
+      'Uden ansvarlig3 handlinger',
+    ]);
+    expect(pointsUnder('Karen Søgaard')).toEqual([
+      'Anna Berg Book et møde',
+      'Mads Hansen Ring til mor sammen med BORABo Ravn',
+    ]);
+    expect(pointsUnder('Uden ansvarlig')).toEqual([
+      'Åse Bøgh Følg op',
+      'Mads Hansen Tal med Søren om praktik',
+      'Ny Elev Byd velkommen',
+    ]);
+    expect(
+      screen.getByRole('heading', { level: 1, name: /^Handlinger fra/ }),
+    ).toBeVisible();
+    expect(screen.getByText('5 handlinger for 4 elever')).toBeVisible();
+  });
+
+  it("opens the review at a student chosen in a staff member's list", async () => {
+    const user = await showApp();
+    await openList(user);
+    await byStaffMember(user);
+
+    const boGroup = screen
+      .getByRole('heading', { level: 2, name: /^Bo Ravn/ })
+      .closest('li') as HTMLElement;
+    await user.click(
+      within(boGroup).getByRole('button', { name: 'Mads Hansen' }),
+    );
+
+    await reviewTitle();
+    expect(currentStudent()).toHaveTextContent('Mads Hansen');
+    expect(screen.getByRole('textbox', { name: 'Handling 1' })).toHaveFocus();
+  });
+
+  it('keeps the choice across visits to other screens while the window is open', async () => {
+    const user = await showApp();
+    await openList(user);
+    await byStaffMember(user);
+
+    await user.click(screen.getByRole('button', { name: 'Elever' }));
+    await screen.findByRole('heading', { level: 1, name: 'Elever' });
+    await openList(user);
+
+    expect(screen.getByRole('radio', { name: 'Medarbejder' })).toBeChecked();
+  });
+
+  it('opens by student again after a restart', async () => {
+    const user = await showApp();
+    await openList(user);
+    await byStaffMember(user);
+    cleanup();
+
+    const again = await showApp();
+    await openList(again);
+
+    expect(screen.getByRole('radio', { name: 'Elev' })).toBeChecked();
+  });
+
+  it('puts every action point under Uden ansvarlig when no one is responsible', async () => {
+    entries.set(1, entry('green', '', ['Ring til mor']));
+    entries.set(2, entry('red', '', ['Book et møde']));
+    const user = await showApp();
+    await openList(user);
+
+    await byStaffMember(user);
+
+    expect(
+      screen
+        .getAllByRole('heading', { level: 2 })
+        .map((heading) => heading.textContent),
+    ).toEqual(['Uden ansvarlig4 handlinger']);
+  });
+
+  it('shows the names and initials the staff list has when the screen opens', async () => {
+    vi.mocked(api.listStaff).mockResolvedValue([
+      staffMember(1, 'Karen Møller', 'KAMØ'),
+      bo,
+    ]);
+    const user = await showApp();
+    await openList(user);
+    await byStaffMember(user);
+
+    expect(
+      screen.getByRole('heading', { level: 2, name: /^Karen Møller/ }),
+    ).toBeVisible();
+    expect(screen.queryByText('KASØ')).toBeNull();
   });
 });

@@ -1,14 +1,22 @@
 import { useId } from 'react';
 
-import type { ActionPointList, StudentActionPoints } from '../../api';
+import type {
+  ActionPointList,
+  StaffMember,
+  StudentActionPoints,
+} from '../../api';
 import { SCALES } from '../../components/scales';
+import { StaffChipList } from '../../components/StaffChipList';
 import { StatusSwatch } from '../../components/StatusSwatch';
 import { swatchLabel } from '../../text/colours';
 import { inSemesterOrder } from '../semesterGroups';
+import { chosenStaff } from '../staff/chosenStaff';
 import styles from './ActionPointGroups.module.css';
 
 interface ActionPointGroupsProps {
   list: ActionPointList;
+  /** Every staff member, for the chips of the responsible staff. */
+  staff: readonly StaffMember[];
   onOpenStudent: (studentId: number) => void;
 }
 
@@ -17,6 +25,7 @@ interface ActionPointGroupsProps {
  * Action Point List). */
 export function ActionPointGroups({
   list,
+  staff,
   onOpenStudent,
 }: ActionPointGroupsProps) {
   return (
@@ -25,6 +34,7 @@ export function ActionPointGroups({
         <StudentGroup
           key={student.id}
           student={student}
+          staff={staff}
           heldOn={list.heldOn}
           onOpen={() => {
             onOpenStudent(student.id);
@@ -37,14 +47,15 @@ export function ActionPointGroups({
 
 interface StudentGroupProps {
   student: StudentActionPoints;
+  staff: readonly StaffMember[];
   heldOn: string;
   onOpen: () => void;
 }
 
 /** The student's colours, Trivsel then Parathed, and name, which opens them
  * on the review screen, then their action points in the order they were
- * typed. */
-function StudentGroup({ student, heldOn, onOpen }: StudentGroupProps) {
+ * typed, each with its responsible staff. */
+function StudentGroup({ student, staff, heldOn, onOpen }: StudentGroupProps) {
   const nameId = useId();
   return (
     <li className={styles.group}>
@@ -69,7 +80,14 @@ function StudentGroup({ student, heldOn, onOpen }: StudentGroupProps) {
       </h2>
       <ul aria-labelledby={nameId} className={styles.points}>
         {student.actionPoints.map((point, index) => (
-          <li key={index}>{point.text}</li>
+          <li key={index}>
+            {point.text}
+            <StaffChipList
+              staff={chosenStaff(staff, point.staff)}
+              label="Ansvarlige"
+              className={styles.chips}
+            />
+          </li>
         ))}
       </ul>
     </li>

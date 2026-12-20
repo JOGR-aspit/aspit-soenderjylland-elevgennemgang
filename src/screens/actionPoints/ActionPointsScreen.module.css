@@ -13,6 +13,14 @@
   gap: var(--stack-sm);
 }
 
+/* "Vis efter" sits after the title, as the overview's scale does. */
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--stack-md) var(--stack-xl);
+}
+
 .title {
   font: var(--headline-md);
 }
