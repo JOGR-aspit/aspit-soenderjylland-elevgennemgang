@@ -16,7 +16,7 @@ None.
 
 - The colour history strip and links to a student's history on the review screen. Milestone 4 adds both.
 - Changing entries in an older review once a newer review has started (FR-017), and deleting a review (FR-018). Both are in [BACKLOG.md](../BACKLOG.md).
-- Owners, deadlines or completion of action points ([CONCEPT.md](../CONCEPT.md#out-of-scope-mvp)).
+- Deadlines or completion of action points ([CONCEPT.md](../CONCEPT.md#out-of-scope-mvp)). Each action point's responsible staff come from [staff](staff.md).
 - Backups. Milestone 6 adds them.
 
 **Requirements Covered:** FR-010, FR-011, FR-012, FR-013, FR-014, FR-015, FR-016, NFR-01, NFR-02, UC-01, UC-02.
@@ -28,14 +28,14 @@ None.
 - **Review date:** a calendar date. Default today. It cannot be after today, and it cannot be earlier than the date of the latest existing review. The date of the latest review can be changed later under the same rules.
 - **Colour:** one of Grøn, Gul and Rød, or none.
 - **Trivsel and Parathed:** for each scale a colour (as above) and a text, free text up to 2,000 characters with line breaks. Parathed may be left out.
-- **Action points:** zero or more lines of free text, each up to 300 characters, in the order typed. The editor always ends with one empty action point field, which is never saved.
+- **Action points:** zero or more lines of free text, each up to 300 characters, in the order typed, each with zero or more responsible staff ("Ansvarlig", [staff](staff.md)), chosen in the staff picker from the Ansvarlig button after the field or with Alt+A in it. The editor always ends with one empty action point field, which is never saved and has no Ansvarlig button, though its place is kept.
 
 ### Displayed Data
 
 - **Student list:** the review's students, grouped by their semester on the review date (semester 1 first) and sorted by name with Danish rules within each group. Each row shows the colour recorded so far, the empty swatch if none, and a "Mangler farve" marker if the entry has text but no colour.
 - **Progress:** "18 af 25 elever har en farve for trivsel" above the student list. When every student in the review has a Trivsel colour, it reads "Alle 25 elever har en farve for trivsel". Parathed does not count. This is how a review shows as complete; there is no separate finish step.
 - **Current student:** name and semester ("Mads Hansen · 3. semester"), then the staff with Fokus on them on the Fokus button, with its shortcut "Alt+F" ([staff](staff.md)). Fokus is what holds now, not part of the review; each tick in its picker is saved at once.
-- **Previous entry:** the student's most recent entry from an earlier review, with that review's date, both colours and texts, and action points. If the student has no earlier entry: "Ingen tidligere gennemgang".
+- **Previous entry:** the student's most recent entry from an earlier review, with that review's date, both colours and texts, and action points, each followed by the chips of its responsible staff. If the student has no earlier entry: "Ingen tidligere gennemgang".
 - **Save status:** "Gemt" or "Gemmer …" in the header, as in [DESIGN.md](../DESIGN.md#save-status).
 
 ### Persistent Data
@@ -145,6 +145,7 @@ There is no separate finish step. A review is done when the staff have been thro
 - Alt+1, Alt+2 and Alt+3: choose or clear Grøn, Gul and Rød for Trivsel; Alt+4, Alt+5 and Alt+6 for Parathed. Only Alt without Ctrl counts, because Windows reports AltGr as Ctrl+Alt, and AltGr+2 types "@" on a Danish keyboard.
 - Alt+↓ and Alt+↑: next and previous student, keeping focus in the Trivsel text.
 - Alt+F: open the staff picker for the current student's Fokus, also while typing; closing it puts focus back where it was ([staff](staff.md)).
+- Alt+A in an action point with text: open the staff picker for its responsible staff, with the student's Fokus staff first under "Elevens fokus"; closing it puts the cursor back in the action point, so Enter moves on. Alt+A does nothing in the empty field. The responsible staff are saved with the entry within the second, as typed text is.
 - Tab and Shift+Tab: move through the Trivsel colours, the Trivsel text, the Parathed colours, the Parathed text and the action points.
 - Enter in an action point: move to the next action point field, which is the empty last field after the last action point. Backspace in an empty action point other than the last field: remove it and move to the previous one.
 - **IF** the user presses Alt+↓ on the last student, **THEN** nothing happens. Alt+↑ on the first student does nothing either.

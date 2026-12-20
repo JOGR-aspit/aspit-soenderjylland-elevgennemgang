@@ -5,9 +5,6 @@ import { Button } from './Button';
 import styles from './StaffButton.module.css';
 import { StaffChip } from './StaffChip';
 
-/** The most chips a button shows before "+2" stands for the rest. */
-export const MAX_CHIPS = 3;
-
 interface StaffButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   ref?: Ref<HTMLButtonElement>;
   /** Sorted by name. */
@@ -15,6 +12,8 @@ interface StaffButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** The button's name and tooltip: it lists everyone, also the staff the
    * button has no room for. */
   label: string;
+  /** The most chips shown before "+2" stands for the rest. */
+  maxChips: number;
   /** Shown before the chips, such as "Fokus". */
   prefix?: string;
   /** Shown instead of chips when no one is chosen; without it, the button
@@ -29,13 +28,14 @@ interface StaffButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 export function StaffButton({
   chosen,
   label,
+  maxChips,
   prefix,
   emptyText,
   icon,
   className,
   ...rest
 }: StaffButtonProps) {
-  const shown = chosen.slice(0, MAX_CHIPS);
+  const shown = chosen.slice(0, maxChips);
   const more = chosen.length - shown.length;
   return (
     <Button

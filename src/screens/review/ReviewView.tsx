@@ -4,7 +4,6 @@ import type { EntryLimits, LatestReview, Review, StaffMember } from '../../api';
 import type { Saver } from '../../components/useSaver';
 import { NOT_STARTED_ON_REVIEW_DATE } from '../../text/semesters';
 import { groupBySemester } from '../semesterGroups';
-import { chosenStaff } from '../staff/chosenStaff';
 import { FocusPicker } from '../staff/FocusPicker';
 import { CurrentStudent } from './CurrentStudent';
 import { draftFor } from './drafts';
@@ -179,7 +178,8 @@ export function ReviewView({
           onChange={(next, now) => {
             change(current.id, next, now);
           }}
-          focus={chosenStaff(staff, focus.focusOf(current.id))}
+          staff={staff}
+          focus={focus.focusOf(current.id)}
           onChooseFocus={focus.choose}
           onShowHistory={() => {
             onShowHistory(current.id);

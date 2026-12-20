@@ -9,6 +9,7 @@ import type {
 } from '../../api';
 import { StaffButton } from '../../components/StaffButton';
 import { focusText } from '../../text/staff';
+import { chosenStaff } from '../staff/chosenStaff';
 import {
   NOT_STARTED_ON_REVIEW_DATE,
   semesterTitle,
@@ -29,8 +30,10 @@ interface CurrentStudentProps {
   earlier: { previous: PreviousEntry | null; strip: Strip } | undefined;
   limits: EntryLimits;
   cursorIn: CursorStart;
-  /** The staff with Fokus on the student, sorted by name. */
-  focus: readonly StaffMember[];
+  /** Every staff member, for chips and pickers. */
+  staff: readonly StaffMember[];
+  /** The staff with Fokus on the student, by ID. */
+  focus: readonly number[];
   onChooseFocus: () => void;
   onChange: (draft: Draft, now: boolean) => void;
   onShowHistory: () => void;
@@ -46,12 +49,14 @@ export function CurrentStudent({
   earlier,
   limits,
   cursorIn,
+  staff,
   focus,
   onChooseFocus,
   onChange,
   onShowHistory,
 }: CurrentStudentProps) {
   const nameId = useId();
+  const focusStaff = chosenStaff(staff, focus);
   return (
     <section className={styles.student} aria-labelledby={nameId}>
       <div className={styles.heading}>
@@ -65,8 +70,9 @@ export function CurrentStudent({
         </p>
         <span className={styles.focus}>
           <StaffButton
-            chosen={focus}
-            label={focusText(focus)}
+            chosen={focusStaff}
+            label={focusText(focusStaff)}
+            maxChips={3}
             prefix="Fokus"
             emptyText="Ingen fokus"
             onClick={onChooseFocus}
@@ -85,7 +91,10 @@ export function CurrentStudent({
         onShowHistory={onShowHistory}
       />
       <div className={styles.columns}>
-        <PreviousEntryPanel previous={earlier?.previous ?? null} />
+        <PreviousEntryPanel
+          previous={earlier?.previous ?? null}
+          staff={staff}
+        />
         <section aria-label="Ny vurdering" className={styles.newEntry}>
           <h3 className={styles.columnTitle}>Ny vurdering</h3>
           {/* Its own inputs for each student, so nothing typed for one
@@ -94,6 +103,8 @@ export function CurrentStudent({
             key={student.id}
             draft={draft}
             limits={limits}
+            staff={staff}
+            focus={focus}
             cursorIn={cursorIn}
             onChange={onChange}
           />

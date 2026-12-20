@@ -368,7 +368,7 @@ The right-hand column of the review screen.
 - **Container:** a Level 1 panel titled "Ny vurdering" (`headline-sm`).
 - **Anatomy:** a group for Trivsel and one for Parathed, `stack-lg` apart, then the action point list "Handlinger". Each group is the scale's colour picker and, under its swatches, the scale's text (`body-lg`). Like an action point, the text has a hint ("Skriv om elevens trivsel") instead of a visible label of its own, because the scale's name heads the group; screen readers hear "Opsummering af trivsel". Tab goes from the Trivsel colours to the Trivsel text, the Parathed colours, the Parathed text and the action points.
 - **Texts:** `text-rows` (3) lines high, scrolling, not resizable, so nothing below moves while they are typed. Low enough that both groups and the first action point fit on the projector.
-- **Action points:** each action point is a single-line field, and the list always ends with one empty field that is never saved, so Tab from the Parathed text always reaches an action point field. The empty field shows the hint "Skriv en handling"; for screen readers the fields are named "Handling 1", "Handling 2" … and "Ny handling". Typing in the empty field turns it into an action point and adds a new empty field below. Enter moves to the next field; Backspace in an empty field other than the last moves focus to the previous one (or the next, for the first), and leaving an empty field other than the last removes it.
+- **Action points:** each action point is a single-line field with its Ansvarlig button (Staff Button, user-check icon) after it, and the list always ends with one empty field that is never saved, so Tab from the Parathed text always reaches an action point field. The button's place, at least as wide as the button without chips, is kept in every row, also the empty last one, so a field keeps its width when its first letter makes it an action point; a row whose button has chips gives its field less room. Alt+A in an action point with text opens its Staff Picker, titled "Ansvarlig for: Ring til mor", with the student's Fokus first under "Elevens fokus" and the rest under "Andre medarbejdere"; the button's tooltip names Alt+A. The empty field shows the hint "Skriv en handling"; for screen readers the fields are named "Handling 1", "Handling 2" … and "Ny handling". Typing in the empty field turns it into an action point and adds a new empty field below. Enter moves to the next field; Backspace in an empty field other than the last moves focus to the previous one (or the next, for the first), and leaving an empty field other than the last removes it.
 - **Limits:** a full field stops further typing, and a note says so in `body-sm` `on-surface-variant`: under the scale's name beside a full text ("Højst 2.000 tegn."), or at the end of the name's line where the name sits above the swatches; beside the label "Handlinger" for an action point ("En handling kan højst have 300 tegn."). The note uses space that is there anyway, so nothing moves when it appears.
 - **Behaviour:** Alt+↓ moves to the next student and Alt+↑ to the previous, keeping focus in the Trivsel text. Moving on saves the entry. A student can be left without an entry (PRD FR-016) by moving on without choosing a colour or typing anything. An entry with content but no Trivsel colour is kept and marked "Mangler trivsel" in the student list; Parathed may be left out, so nothing marks it ([trivsel-and-parathed](features/trivsel-and-parathed.md)).
 
@@ -377,7 +377,7 @@ The right-hand column of the review screen.
 The left-hand column of the review screen. Read-only.
 
 - **Container:** `surface-container`, `DEFAULT` radius, no inputs.
-- **Anatomy:** the title "Forrige vurdering" (`headline-sm`); the review's date ("12. august 2026", `label-lg`); for Trivsel, then Parathed, the small status swatch with the scale and colour ("Trivsel: Gul", "Parathed: Ingen farve", `label-md`) and the scale's text in `body-lg` with its line breaks; then "Handlinger" (`label-md`) and the action points as a plain list, or "Ingen handlinger".
+- **Anatomy:** the title "Forrige vurdering" (`headline-sm`); the review's date ("12. august 2026", `label-lg`); for Trivsel, then Parathed, the small status swatch with the scale and colour ("Trivsel: Gul", "Parathed: Ingen farve", `label-md`) and the scale's text in `body-lg` with its line breaks; then "Handlinger" (`label-md`) and the action points as a plain list, each followed by the Staff Chips of its responsible staff, `stack-md` after the text, or "Ingen handlinger".
 - **Empty state:** "Ingen tidligere gennemgang" for a student's first review.
 - **Reuse:** each entry in a student's history has the same parts, with the date line as the entry's heading.
 
@@ -504,15 +504,15 @@ How a staff member is shown next to something else ([staff](features/staff.md)).
 
 A quiet button that shows the chips of the staff chosen for something and opens the Staff Picker ([staff](features/staff.md)): Fokus on a student, or Ansvarlig on an action point.
 
-- **Content:** at most three Staff Chips, sorted by name, `stack-sm` apart, then "+2" (`label-md`) for the rest. The Fokus button starts with the word "Fokus" and says "Ingen fokus" when no one is chosen.
-- **Name:** its accessible name and tooltip list everyone, also those it has no room for: "Fokus: Bo Ravn og Karen Søgaard", "Fokus: ingen valgt".
+- **Content:** the first Staff Chips, sorted by name, `stack-sm` apart, then "+2" (`label-md`) for the rest: three on the Fokus button, two on the Ansvarlig button, which sits beside a field. The Fokus button starts with the word "Fokus" and says "Ingen fokus" when no one is chosen; the Ansvarlig button starts with the user-check icon and shows only the icon when no one is chosen, the one button without visible text.
+- **Name:** its accessible name and tooltip list everyone, also those it has no room for: "Fokus: Bo Ravn og Karen Søgaard", "Fokus: ingen valgt", "Ansvarlige: Bo Ravn og Karen Søgaard", "Vælg ansvarlige". The Ansvarlig button's tooltip adds "(Alt+A)".
 
 ### Staff Picker
 
 Choosing staff for a student's Fokus or an action point ([staff](features/staff.md)). A Dialog titled with what is chosen for ("Fokus på Mads Hansen").
 
 - **Anatomy:** one native checkbox per staff member, at least `row-height`, with the Staff Chip, then the full name in `label-lg`; the chips sit in a column of their own, so the names line up. Two staff with the same name get their initials after the name. Groups, when there are more than one, are headed in `label-md` `on-surface-variant`. Then the secondary button "Luk".
-- **Behaviour:** each tick or untick is saved at once, so there is no "Gem" and the dialog only closes, with "Luk" or Escape; focus goes back where it was before it opened, also into a text being typed. Focus starts on the first checkbox. Many staff scroll inside the dialog. Without staff, it says "Der er ingen medarbejdere endnu. Du tilføjer dem under Indstillinger, Medarbejdere."
+- **Behaviour:** each tick or untick is saved at once (Fokus) or with the entry within the second (Ansvarlig), so there is no "Gem" and the dialog only closes, with "Luk" or Escape; focus goes back where it was before it opened, also into a text being typed. Focus starts on the first checkbox, also when the list scrolls. Many staff scroll inside the dialog. Without staff, it says "Der er ingen medarbejdere endnu. Du tilføjer dem under Indstillinger, Medarbejdere."
 
 ### Action Point List
 
@@ -562,7 +562,7 @@ The PDF a student's data is handed over in ([gdpr](features/gdpr.md)). A plain d
 
 ### Icons
 
-One outline icon set (Lucide), 24 px, 2 px stroke, always next to visible text. Used for: drop marker (arrow down), error (circle with !), warning (triangle), settings, add (plus), edit (pencil), move to former students (archive box), move back (archive box with arrow), saved (check), history (clock with a back arrow), back (arrow left), delete (bin), save as PDF (file with a down arrow), staff (users), choose and remove a picture (image with a plus, image with a minus), and the avatar's placeholder (user), drawn inside the avatar at 70 % of its size, next to the initials or the name.
+One outline icon set (Lucide), 24 px, 2 px stroke, always next to visible text. Used for: drop marker (arrow down), error (circle with !), warning (triangle), settings, add (plus), edit (pencil), move to former students (archive box), move back (archive box with arrow), saved (check), history (clock with a back arrow), back (arrow left), delete (bin), save as PDF (file with a down arrow), staff (users), responsible staff (user with a check), choose and remove a picture (image with a plus, image with a minus), and the avatar's placeholder (user), drawn inside the avatar at 70 % of its size, next to the initials or the name.
 
 ### Motion
 

@@ -17,7 +17,7 @@ function field(point: ActionPoint): ActionPointField {
   return { ...point, id: lastId };
 }
 
-const EMPTY: ActionPoint = { text: '' };
+const EMPTY: ActionPoint = { text: '', staff: [] };
 
 const isLast = (fields: readonly ActionPointField[], id: number) =>
   fields.at(-1)?.id === id;
@@ -63,11 +63,22 @@ export function removeField(
   return isLast(fields, id) ? fields : fields.filter((each) => each.id !== id);
 }
 
-/** The action points to save. */
+/** Makes `staff` responsible for the action point in the field. The empty
+ * last field never has responsible staff. */
+export function chooseStaff(
+  fields: readonly ActionPointField[],
+  id: number,
+  staff: number[],
+): readonly ActionPointField[] {
+  if (isLast(fields, id)) return fields;
+  return fields.map((each) => (each.id === id ? { ...each, staff } : each));
+}
+
+/** The action points to save, each with its responsible staff. */
 export function actionPointsOf(
   fields: readonly ActionPointField[],
 ): ActionPoint[] {
   return fields
     .filter(({ text }) => !isEmpty(text))
-    .map(({ text }) => ({ text }));
+    .map(({ text, staff }) => ({ text, staff }));
 }

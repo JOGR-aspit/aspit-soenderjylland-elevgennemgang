@@ -18,3 +18,11 @@ export function focusText(staff: readonly Named[]): string {
     ? 'Fokus: ingen valgt'
     : `Fokus: ${staffNamesText(staff)}`;
 }
+
+/** An Ansvarlig button's name, which lists everyone responsible for the
+ * action point, or asks for them. */
+export function responsibleText(staff: readonly Named[]): string {
+  if (staff.length === 0) return 'Vælg ansvarlige';
+  const word = staff.length === 1 ? 'Ansvarlig' : 'Ansvarlige';
+  return `${word}: ${staffNamesText(staff)}`;
+}

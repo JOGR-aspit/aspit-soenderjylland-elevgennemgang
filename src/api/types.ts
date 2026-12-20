@@ -188,6 +188,8 @@ export interface Rating {
 /** One action point of an entry, something the staff agreed to do. */
 export interface ActionPoint {
   text: string;
+  /** The staff responsible for it, by ID (features/staff.md). */
+  staff: number[];
 }
 
 /** One student's entry in one review, as typed or as stored. */

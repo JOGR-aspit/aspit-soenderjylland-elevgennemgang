@@ -295,6 +295,15 @@ impl Database {
                             params![entry_id, position, point.text],
                         )
                         .map_err(on_write)?;
+                    for staff_id in &point.staff {
+                        transaction
+                            .execute(
+                                "INSERT INTO responsible_staff (entry_id, position, staff_id)
+                                 VALUES (?1, ?2, ?3)",
+                                params![entry_id, position, staff_id],
+                            )
+                            .map_err(on_write)?;
+                    }
                 }
             }
         }
@@ -325,13 +334,33 @@ fn entry_with_action_points(
     let mut statement = conn
         .prepare_cached("SELECT text FROM action_points WHERE entry_id = ?1 ORDER BY position")
         .map_err(on_read)?;
-    let action_points = statement
+    let mut action_points: Vec<ActionPoint> = statement
         .query_map([entry_id], |row| {
             row.get::<_, String>(0).map(ActionPoint::new)
         })
         .map_err(on_read)?
         .collect::<Result<_, _>>()
         .map_err(on_read)?;
+    let mut responsible = conn
+        .prepare_cached(
+            "SELECT position, staff_id FROM responsible_staff
+             WHERE entry_id = ?1 ORDER BY position, staff_id",
+        )
+        .map_err(on_read)?;
+    let pairs = responsible
+        .query_map([entry_id], |row| {
+            Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?))
+        })
+        .map_err(on_read)?;
+    for pair in pairs {
+        let (position, staff_id) = pair.map_err(on_read)?;
+        let point = usize::try_from(position)
+            .ok()
+            .and_then(|position| action_points.get_mut(position));
+        if let Some(point) = point {
+            point.staff.push(staff_id);
+        }
+    }
     Ok(Entry {
         wellbeing: ratings.wellbeing,
         readiness: ratings.readiness,
@@ -559,6 +588,34 @@ mod tests {
         assert_eq!(database.entries(review).unwrap()[&1], second);
         assert_eq!(count(&database, "entries"), 1);
         assert_eq!(count(&database, "action_points"), 1);
+    }
+
+    #[test]
+    fn keeps_each_action_points_responsible_staff_and_replaces_them_with_the_entry() {
+        let (_dir, mut database, review) = database_with_review();
+        database
+            .conn
+            .execute_batch(
+                "INSERT INTO staff (name, initials) VALUES ('Karen Søgaard', 'KASØ');
+                 INSERT INTO staff (name, initials) VALUES ('Bo Ravn', 'BORA');",
+            )
+            .unwrap();
+        let mut typed = entry(None, "", &["Ring til mor", "Følg op", "Tal med Søren"]);
+        typed.action_points[0].staff = vec![1, 2];
+        typed.action_points[2].staff = vec![2];
+        database.save_entry(review, 1, Some(&typed)).unwrap();
+
+        assert_eq!(database.entries(review).unwrap()[&1], typed);
+        assert_eq!(count(&database, "responsible_staff"), 3);
+
+        let mut changed = entry(None, "", &["Ring til mor"]);
+        changed.action_points[0].staff = vec![2];
+        database.save_entry(review, 1, Some(&changed)).unwrap();
+
+        assert_eq!(database.entries(review).unwrap()[&1], changed);
+        assert_eq!(count(&database, "responsible_staff"), 1);
+        database.save_entry(review, 1, None).unwrap();
+        assert_eq!(count(&database, "responsible_staff"), 0);
     }
 
     #[test]

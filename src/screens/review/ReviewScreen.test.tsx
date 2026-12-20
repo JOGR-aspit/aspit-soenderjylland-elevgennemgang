@@ -21,7 +21,7 @@ import type {
 } from '../../api';
 import { coloursOf } from '../../components/scales';
 import { SAVE_DELAY_MS } from '../../components/useSaver';
-import { colours, entry, NO_COLOURS, rating } from '../../test/fixtures';
+import { colours, entry, NO_COLOURS, point, rating } from '../../test/fixtures';
 import { MainShell } from '../MainShell';
 
 vi.mock('../../api', async (importOriginal) => {
@@ -621,8 +621,8 @@ describe('recording a student', () => {
 
     await waitFor(() => {
       expect(savedFor(1).at(-1)?.actionPoints).toEqual([
-        { text: 'Ring til mor' },
-        { text: 'Følg op' },
+        { text: 'Ring til mor', staff: [] },
+        { text: 'Følg op', staff: [] },
       ]);
     });
   });
@@ -1256,5 +1256,241 @@ describe('Fokus on the review screen', () => {
     expect(focusButton()).toHaveAccessibleName('Fokus: Bo Ravn');
     await user.keyboard(alt('{ArrowUp}'));
     expect(focusButton()).toHaveAccessibleName('Fokus: Karen Søgaard');
+  });
+});
+
+describe('responsible staff on the review screen', () => {
+  const staffMember = (id: number, name: string, initials: string) => ({
+    id,
+    name,
+    initials,
+    photo: null,
+  });
+  const karen = staffMember(1, 'Karen Søgaard', 'KASØ');
+  const bo = staffMember(2, 'Bo Ravn', 'BORA');
+  const lene = staffMember(3, 'Lene Dahl', 'LEDA');
+
+  beforeEach(() => {
+    vi.mocked(api.listStaff).mockResolvedValue([karen, bo, lene]);
+  });
+
+  /** An entry with action points that have responsible staff. */
+  const withPoints = (...points: ReturnType<typeof point>[]) => ({
+    ...entry('green', ''),
+    actionPoints: points,
+  });
+
+  const responsibleButtons = () =>
+    screen.queryAllByRole('button', { name: /ansvarlig/i });
+
+  /** The names in a group of the picker, in the order shown. */
+  const namesIn = (group: HTMLElement) =>
+    within(group)
+      .getAllByRole('checkbox')
+      .map((box) => box.closest('label')?.textContent ?? '');
+
+  it('gives each action point with text an Ansvarlig button, and the empty field none', async () => {
+    await showReview(
+      pageWith(reviewOf([mads]), {
+        1: {
+          entry: withPoints(point('Ring til mor', [1, 2]), point('Følg op')),
+        },
+      }),
+    );
+
+    expect(
+      responsibleButtons().map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Ansvarlige: Bo Ravn og Karen Søgaard', 'Vælg ansvarlige']);
+    expect(responsibleButtons()[1]).toHaveAttribute(
+      'title',
+      'Vælg ansvarlige (Alt+A)',
+    );
+  });
+
+  it("opens the picker with Alt+A, with the student's Fokus first, and puts the cursor back", async () => {
+    const user = await showReview(
+      pageWith(reviewOf([mads]), {
+        1: { entry: withPoints(point('Ring til mor')), focus: [2] },
+      }),
+    );
+    const first = screen.getByRole('textbox', { name: 'Handling 1' });
+    await user.click(first);
+
+    await user.keyboard(alt('a'));
+
+    const picker = screen.getByRole('dialog', {
+      name: 'Ansvarlig for: Ring til mor',
+    });
+    const fokus = within(picker).getByRole('group', { name: 'Elevens fokus' });
+    const others = within(picker).getByRole('group', {
+      name: 'Andre medarbejdere',
+    });
+    expect(namesIn(fokus)).toEqual([expect.stringContaining('Bo Ravn')]);
+    expect(namesIn(others)).toEqual([
+      expect.stringContaining('Karen Søgaard'),
+      expect.stringContaining('Lene Dahl'),
+    ]);
+    await user.click(
+      within(picker).getByRole('checkbox', { name: 'Lene Dahl' }),
+    );
+    await user.keyboard('{Escape}');
+
+    expect(first).toHaveFocus();
+    expect(responsibleButtons()[0]).toHaveAccessibleName(
+      'Ansvarlig: Lene Dahl',
+    );
+  });
+
+  it('does nothing with Alt+A in the empty field', async () => {
+    const user = await showReview(pageWith(reviewOf([mads])));
+    await user.click(screen.getByRole('textbox', { name: 'Ny handling' }));
+
+    await user.keyboard(alt('a'));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(responsibleButtons()).toEqual([]);
+  });
+
+  it('lists every staff member in one group when the student has no Fokus', async () => {
+    const user = await showReview(
+      pageWith(reviewOf([mads]), {
+        1: { entry: withPoints(point('Følg op')) },
+      }),
+    );
+
+    await user.click(responsibleButtons()[0] as HTMLElement);
+
+    const picker = screen.getByRole('dialog');
+    expect(within(picker).queryByText('Elevens fokus')).toBeNull();
+    expect(within(picker).getAllByRole('checkbox')).toHaveLength(3);
+  });
+
+  it('saves the responsible staff with the entry within a second', async () => {
+    const user = await showReview(pageWith(reviewOf([mads])));
+    await user.click(screen.getByRole('textbox', { name: 'Ny handling' }));
+    await user.keyboard('Ring til mor');
+    await user.keyboard(alt('a'));
+    await user.click(screen.getByRole('checkbox', { name: 'Karen Søgaard' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Bo Ravn' }));
+    await user.keyboard('{Escape}');
+
+    await waitFor(
+      () => {
+        expect(savedFor(1).at(-1)?.actionPoints).toEqual([
+          point('Ring til mor', [1, 2]),
+        ]);
+      },
+      { timeout: SAVE_DELAY_MS + 500 },
+    );
+  });
+
+  it('removes an action point whose text is cleared and left, with its responsible staff', async () => {
+    const user = await showReview(
+      pageWith(reviewOf([mads]), {
+        1: {
+          entry: withPoints(point('Ring til mor', [1]), point('Følg op')),
+        },
+      }),
+    );
+    await user.clear(screen.getByRole('textbox', { name: 'Handling 1' }));
+    expect(responsibleButtons()).toHaveLength(1);
+
+    await user.tab();
+
+    await waitFor(() => {
+      expect(savedFor(1).at(-1)?.actionPoints).toEqual([point('Følg op')]);
+    });
+  });
+
+  it('runs a full review of five students with the keyboard only, choosing Fokus for two and responsible staff for three action points', async () => {
+    vi.mocked(api.setFocus).mockClear();
+    const students = [
+      participant(1, 'Anna Andersen', 1),
+      participant(2, 'Bo Berg', 1),
+      participant(3, 'Carl Clausen', 2),
+      participant(4, 'Dorte Dahl', 2),
+      participant(5, 'Erik Eriksen', 3),
+    ];
+    const user = await showReview(pageWith(reviewOf(students)));
+    /** Ticks the first staff member in the open picker and closes it. */
+    const tickFirst = async () => {
+      await user.keyboard(' ');
+      await user.keyboard('{Escape}');
+    };
+    /** A colour, a text and action points, the first ones with the first
+     * staff member responsible. */
+    const record = async (
+      colourKey: string,
+      text: string,
+      points: string[],
+      responsible: number,
+    ) => {
+      await user.keyboard(alt(colourKey));
+      await user.keyboard(text);
+      await user.tab();
+      await user.tab();
+      await user.tab();
+      for (const [index, text] of points.entries()) {
+        await user.keyboard(text);
+        if (index < responsible) {
+          await user.keyboard(alt('a'));
+          await tickFirst();
+        }
+        await user.keyboard('{Enter}');
+      }
+      await user.keyboard(alt('{ArrowDown}'));
+    };
+
+    await user.keyboard(alt('f'));
+    await tickFirst();
+    await record('1', 'Trives.', ['Følg op', 'Ring hjem'], 2);
+    await record('2', 'Træt.', ['Tal med UU'], 1);
+    await user.keyboard(alt('f'));
+    await tickFirst();
+    await record('3', 'Glad.', ['Ros ham'], 0);
+    await record('1', 'Fint.', [], 0);
+    await user.keyboard(alt('3'));
+
+    await waitFor(() => {
+      expect(savedFor(5).at(-1)?.wellbeing.colour).toBe('red');
+    });
+    expect(savedFor(1).at(-1)?.actionPoints).toEqual([
+      point('Følg op', [2]),
+      point('Ring hjem', [2]),
+    ]);
+    expect(savedFor(2).at(-1)?.actionPoints).toEqual([
+      point('Tal med UU', [2]),
+    ]);
+    expect(savedFor(3).at(-1)?.actionPoints).toEqual([point('Ros ham')]);
+    expect(vi.mocked(api.setFocus).mock.calls).toEqual([
+      [1, [2]],
+      [3, [2]],
+    ]);
+  });
+
+  it("shows the previous entry's responsible staff after each action point", async () => {
+    await showReview(
+      pageWith(reviewOf([mads]), {
+        1: {
+          previous: {
+            heldOn: '2026-08-12',
+            ...withPoints(point('Ring til mor', [3, 1]), point('Følg op')),
+          },
+        },
+      }),
+    );
+
+    const previous = screen.getByRole('region', { name: 'Forrige vurdering' });
+    const items = within(previous)
+      .getAllByRole('listitem')
+      .filter((item) => item.closest('[aria-label="Ansvarlige"]') === null);
+    expect(items[0]).toHaveTextContent('Ring til mor');
+    expect(
+      within(items[0] as HTMLElement).getByRole('list', {
+        name: 'Ansvarlige',
+      }),
+    ).toHaveTextContent(/KASØ.*LEDA/);
+    expect(items[1]).toHaveTextContent('Følg op');
+    expect(within(items[1] as HTMLElement).queryByRole('list')).toBeNull();
   });
 });

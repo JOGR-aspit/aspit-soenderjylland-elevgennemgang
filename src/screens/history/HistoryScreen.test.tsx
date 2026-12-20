@@ -260,6 +260,36 @@ describe("a student's history", () => {
     expect(within(focus).getByText('Bo Ravn')).toBeInTheDocument();
   });
 
+  it("shows each action point's responsible staff in the entries", async () => {
+    vi.mocked(api.listStaff).mockResolvedValue([
+      { id: 1, name: 'Karen Søgaard', initials: 'KASØ', photo: null },
+    ]);
+    vi.mocked(api.studentHistory).mockResolvedValue(
+      historyOf(mads, [
+        {
+          reviewId: 1,
+          heldOn: TODAY,
+          semester: 3,
+          entry: {
+            ...entry('green', ''),
+            actionPoints: [{ text: 'Ring til mor', staff: [1] }],
+          },
+        },
+      ]),
+    );
+    const user = await showApp();
+    await user.click(screen.getByRole('button', { name: 'Overblik' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Mads Hansen' }),
+    );
+
+    await historyHeading('Mads Hansen');
+    const responsible = within(screen.getByRole('article')).getByRole('list', {
+      name: 'Ansvarlige',
+    });
+    expect(responsible).toHaveTextContent('KASØKaren Søgaard');
+  });
+
   it('says nothing about Fokus when the student has none', async () => {
     const user = await showApp();
     await user.click(screen.getByRole('button', { name: 'Overblik' }));

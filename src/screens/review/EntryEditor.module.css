@@ -87,6 +87,18 @@
   list-style: none;
 }
 
+/* The field, then its Ansvarlig button, whose place is never narrower
+   than the button without chips, also in the empty last row: a field
+   keeps its width when its first letter makes it an action point. A row
+   whose button has chips gives its field less room; the empty field keeps
+   the most for the next action point. */
+.actionPointRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(3.5rem, auto);
+  align-items: center;
+  gap: var(--stack-xs);
+}
+
 .actionPoint {
   width: 100%;
   min-height: var(--control-height);

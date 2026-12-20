@@ -118,6 +118,23 @@ mod tests {
     }
 
     #[test]
+    fn each_action_point_comes_with_its_responsible_staff() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        let karen = crate::services::staff::StaffInput {
+            name: "Karen Søgaard".into(),
+            initials: "KASØ".into(),
+        };
+        crate::services::staff::add(&app.state, &karen, NOW).unwrap();
+        app.start(TODAY);
+        let mut typed = entry(None, "", &["Ring til mor", "Følg op"]);
+        typed.action_points[1].staff = vec![1];
+        app.save(1, 1, typed.clone());
+
+        assert_eq!(app.history(1).reviews[0].entry, Some(typed));
+    }
+
+    #[test]
     fn each_review_has_the_semester_the_student_was_in_then() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
@@ -205,7 +222,7 @@ mod tests {
                         "entry": {
                             "wellbeing": { "colour": "green", "text": "Trives." },
                             "readiness": { "colour": null, "text": "" },
-                            "actionPoints": [{ "text": "Ring til mor" }],
+                            "actionPoints": [{ "text": "Ring til mor", "staff": [] }],
                         },
                     },
                 ],

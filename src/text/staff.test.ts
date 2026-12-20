@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { focusText, staffNamesText } from './staff';
+import { focusText, responsibleText, staffNamesText } from './staff';
 
 const karen = { name: 'Karen Søgaard' };
 const bo = { name: 'Bo Ravn' };
@@ -18,5 +18,13 @@ describe('staff text', () => {
   it("names a student's Fokus, or says that no one is chosen", () => {
     expect(focusText([bo, karen])).toBe('Fokus: Bo Ravn og Karen Søgaard');
     expect(focusText([])).toBe('Fokus: ingen valgt');
+  });
+
+  it("names an action point's responsible staff, or asks for them", () => {
+    expect(responsibleText([karen])).toBe('Ansvarlig: Karen Søgaard');
+    expect(responsibleText([bo, karen])).toBe(
+      'Ansvarlige: Bo Ravn og Karen Søgaard',
+    );
+    expect(responsibleText([])).toBe('Vælg ansvarlige');
   });
 });

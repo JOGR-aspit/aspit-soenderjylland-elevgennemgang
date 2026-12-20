@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   actionPointsOf,
+  chooseStaff,
   fieldsFor,
   leaveField,
   removeField,
@@ -12,7 +13,8 @@ import {
 const textsOf = (fields: readonly ActionPointField[]) =>
   fields.map(({ text }) => text);
 
-const points = (...texts: string[]) => texts.map((text) => ({ text }));
+const points = (...texts: string[]) =>
+  texts.map((text) => ({ text, staff: [] as number[] }));
 
 describe('action point fields', () => {
   it('end with one empty field after the saved action points', () => {
@@ -72,5 +74,44 @@ describe('action point fields', () => {
     expect(actionPointsOf(typeInField(fields, middle, ''))).toEqual(
       points('Ring til mor'),
     );
+  });
+
+  it('keep the responsible staff of each action point, and save them with it', () => {
+    const fields = fieldsFor([
+      { text: 'Ring til mor', staff: [2] },
+      { text: 'Følg op', staff: [] },
+    ]);
+    const second = fields[1]?.id ?? -1;
+
+    const chosen = chooseStaff(fields, second, [1, 3]);
+
+    expect(actionPointsOf(chosen)).toEqual([
+      { text: 'Ring til mor', staff: [2] },
+      { text: 'Følg op', staff: [1, 3] },
+    ]);
+    expect(
+      actionPointsOf(typeInField(chosen, second, 'Følg op i morgen')),
+    ).toEqual([
+      { text: 'Ring til mor', staff: [2] },
+      { text: 'Følg op i morgen', staff: [1, 3] },
+    ]);
+  });
+
+  it('remove an emptied action point with its responsible staff when it is left', () => {
+    const fields = chooseStaff(fieldsFor(points('a', 'b')), -1, []);
+    const first = fields[0]?.id ?? -1;
+    const withStaff = chooseStaff(fields, first, [1]);
+
+    const left = leaveField(typeInField(withStaff, first, ''), first);
+
+    expect(actionPointsOf(left)).toEqual(points('b'));
+  });
+
+  it('give the empty last field no staff', () => {
+    const fields = fieldsFor(points('a'));
+    const last = fields[1]?.id ?? -1;
+
+    expect(fields[1]?.staff).toEqual([]);
+    expect(chooseStaff(fields, last, [1])).toBe(fields);
   });
 });

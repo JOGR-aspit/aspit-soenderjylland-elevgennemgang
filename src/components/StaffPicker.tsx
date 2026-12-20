@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 import type { StaffMember } from '../api';
 import { Button } from './Button';
@@ -35,6 +35,15 @@ export function StaffPicker({
 }: StaffPickerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const everyone = groups.flatMap((group) => group.staff);
+
+  // Focus starts on the first checkbox. The dialog would otherwise give it
+  // to the list itself when the list scrolls, as WebView2 lets the
+  // keyboard scroll it. Runs after the dialog has opened.
+  useEffect(() => {
+    dialogRef.current
+      ?.querySelector<HTMLInputElement>('input[type="checkbox"]')
+      ?.focus();
+  }, []);
 
   function toggle(staffId: number, ticked: boolean) {
     onChange(

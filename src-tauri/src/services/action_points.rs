@@ -218,7 +218,7 @@ mod tests {
                         "name": "Mads Hansen",
                         "semester": 3,
                         "colours": { "wellbeing": "green", "readiness": null },
-                        "actionPoints": [{ "text": "Ring til mor" }],
+                        "actionPoints": [{ "text": "Ring til mor", "staff": [] }],
                     },
                 ],
             })

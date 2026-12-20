@@ -4,7 +4,10 @@ import { countText, titleText } from './actionPointText';
 
 const withPoints = (...counts: number[]) =>
   counts.map((count) => ({
-    actionPoints: Array.from({ length: count }, () => ({ text: 'x' })),
+    actionPoints: Array.from({ length: count }, () => ({
+      text: 'x',
+      staff: [],
+    })),
   }));
 
 describe('the action point list text', () => {
