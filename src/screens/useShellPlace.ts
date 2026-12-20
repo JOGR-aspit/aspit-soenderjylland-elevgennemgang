@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { ScreenName } from '../components/MainNav';
 import type { StudentInReview } from './review/reviewPlace';
@@ -29,6 +29,15 @@ export function useShellPlace(flush: () => Promise<boolean>) {
   const [reviewAt, setReviewAt] = useState<StudentInReview | null>(null);
   /** Elever opens after a student was deleted, and says so. */
   const [studentDeleted, setStudentDeleted] = useState(false);
+  /** The settings button, which stays in the header while the screens
+   * change. */
+  const settingsRef = useRef<HTMLButtonElement>(null);
+  const backToSettings = returnTo?.to === 'settings';
+
+  // Back from the staff list, focus goes to the button it was opened from.
+  useEffect(() => {
+    if (backToSettings) settingsRef.current?.focus();
+  }, [backToSettings]);
 
   function showScreen(next: ScreenName) {
     void flush();
@@ -81,7 +90,10 @@ export function useShellPlace(flush: () => Promise<boolean>) {
   return {
     screen,
     subScreen,
-    returnTo,
+    /** The student whose history was just closed, whose row takes focus. */
+    returnToStudent: returnTo?.to === 'student' ? returnTo.studentId : null,
+    backToSettings,
+    settingsRef,
     reviewAt,
     studentDeleted,
     showScreen,
