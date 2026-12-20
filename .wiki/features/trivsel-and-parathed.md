@@ -44,7 +44,7 @@ None.
 
 - **Review screen student list:** two small swatches per student, Trivsel then Parathed, each the empty swatch when not chosen. "Mangler trivsel" under the name when the entry has content but no Trivsel colour.
 - **Progress:** counts the students with a Trivsel colour and says that it counts Trivsel, for example "18 af 25 elever har en farve for trivsel".
-- **Current student:** under the name, two colour history strips labelled "Trivsel" and "Parathed", each for the same 6 most recent reviews. The last swatch of each follows the colour being chosen.
+- **Current student:** under the name, above the previous entry, two colour history strips labelled "Trivsel" and "Parathed", each for the same 6 most recent reviews. The last swatch of each follows the colour being chosen.
 - **Previous entry:** the review date, then Trivsel with its colour and text, then Parathed with its colour and text, then the action points. A scale without a colour says "Ingen farve"; an empty text shows nothing.
 - **Overview:** the swatches and drop markers of the chosen scale. When none of the reviews shown has a Parathed colour, the Parathed view says so above the table.
 - **History:** two full strips, labelled "Trivsel" and "Parathed". Every entry is laid out as the previous entry.

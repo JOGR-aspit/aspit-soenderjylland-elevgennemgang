@@ -38,9 +38,9 @@ interface CurrentStudentProps {
   onShowHistory: () => void;
 }
 
-/** The student being reviewed: name, semester and their Fokus, a colour
- * history strip for each scale, then the previous entry beside the new one
- * (DESIGN.md Layout, review screen). */
+/** The student being reviewed: name, semester and their Fokus, then two
+ * columns: a colour history strip for each scale above the previous entry,
+ * and the new entry (DESIGN.md Layout, review screen). */
 export function CurrentStudent({
   student,
   heldOn,
@@ -76,19 +76,23 @@ export function CurrentStudent({
           </span>
         </span>
       </div>
-      <StudentStrip
-        // This review's swatches follow the colours as they are chosen.
-        strip={[
-          ...(earlier?.strip ?? []),
-          { heldOn, colours: coloursOf(draft) },
-        ]}
-        onShowHistory={onShowHistory}
-      />
       <div className={styles.columns}>
-        <PreviousEntryPanel
-          previous={earlier?.previous ?? null}
-          staff={staff}
-        />
+        {/* What came before sits above the previous entry, so the new
+            entry starts right under the name and fits at 1920 × 1080. */}
+        <div className={styles.earlier}>
+          <StudentStrip
+            // This review's swatches follow the colours as they are chosen.
+            strip={[
+              ...(earlier?.strip ?? []),
+              { heldOn, colours: coloursOf(draft) },
+            ]}
+            onShowHistory={onShowHistory}
+          />
+          <PreviousEntryPanel
+            previous={earlier?.previous ?? null}
+            staff={staff}
+          />
+        </div>
         <section aria-label="Ny vurdering" className={styles.newEntry}>
           <h3 className={styles.columnTitle}>Ny vurdering</h3>
           {/* Its own inputs for each student, so nothing typed for one

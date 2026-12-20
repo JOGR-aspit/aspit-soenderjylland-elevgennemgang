@@ -1,5 +1,5 @@
-/* Both strips and the history button on one row on the projector; they
-   wrap in a narrow window. */
+/* Both strips and the history button on one row above the previous entry
+   on the projector; they wrap in a narrow window. */
 .row {
   display: flex;
   flex-wrap: wrap;

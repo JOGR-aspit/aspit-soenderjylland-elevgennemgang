@@ -183,7 +183,7 @@ Follows [DESIGN.md](../DESIGN.md): the review screen layout, the student list, t
 
 ### Layout
 
-As the review screen in [DESIGN.md](../DESIGN.md#layout--spacing): the student list on the left with the progress line above it, and the current student in the main area with the previous entry on the left and the new entry on the right. The colour history strip, placed under the student's name in [DESIGN.md](../DESIGN.md), arrives with milestone 4. Until then, the space is not reserved. The Fokus button and "Alt+F" follow the semester on the name line, which wraps in a narrow window ([staff](staff.md)).
+As the review screen in [DESIGN.md](../DESIGN.md#layout--spacing): the student list on the left with the progress line above it, and the current student in the main area with the previous entry on the left and the new entry on the right. The colour history strips go under the student's name, above the previous entry, as in [DESIGN.md](../DESIGN.md). The Fokus button and "Alt+F" follow the semester on the name line, which wraps in a narrow window ([staff](staff.md)).
 
 The header navigation gets "Gennemgang" as its first item, before "Elever".
 
