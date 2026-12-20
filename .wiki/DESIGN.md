@@ -75,6 +75,8 @@ spacing:
     row-height: 56px
     status-swatch: 28px
     status-swatch-large: 56px
+    avatar: 28px
+    avatar-large: 48px
     scale-name-width: 6rem
     text-rows: 3
     stack-xs: 4px
@@ -259,6 +261,15 @@ The people using the app are teachers and staff, not IT people. Every text in th
 | One student's earlier reviews | historik (Se historik) | log, tidslinje |
 | Leaving a history | Tilbage | Luk, Annuller |
 | A student whose colour got worse | Faldet | Forværret, Advarsel |
+| A member of the department's staff ([staff](features/staff.md)) | medarbejder; the list: Medarbejdere | personale, lærer (not all staff teach) |
+| A staff member's short name, such as "KASØ" | Initialer | Forkortelse, Kode |
+| Staff with a special focus on a student (the user's word) | Fokus | Kontaktperson, Mentor |
+| Staff responsible for an action point | Ansvarlig | Ejer, Tovholder |
+| Adding a staff member | Tilføj medarbejder | Opret medarbejder, Ny medarbejder |
+| A staff member's picture | Vælg billede, Skift billede, Fjern billede | Upload, Foto, Profilbillede |
+| Deleting a staff member | Slet medarbejderen | Fjern medarbejder, Arkivér |
+| Action points no staff member is responsible for | Uden ansvarlig | Ikke tildelt, Ingen ejer |
+| Reading Handlinger per student or per staff member | Vis efter: Elev, Medarbejder | Sortér efter, Gruppér |
 
 ## Design Principles
 
@@ -284,6 +295,8 @@ The view fills the window below the header, and the list and the current student
 **Overview:** the title "Overblik" (`headline-md`) with the toggle "Trivsel" / "Parathed" after it (the segmented control of the Theme Switch, named "Vis farver for"), then a table in a Level 1 panel that fills the window below the header and scrolls on its own. The header row has "Elev" and one short date per review (`label-md` `on-surface-variant`), the 6 most recent oldest left, and stays at the top while the rows scroll. Semester headings (`label-lg`, as `h2`) head each group, semester 1 first and "Starter senere" last. Each row is at least `row-height`: the name (`body-md`, 30 % of the width, as in the Elever list), one 28 px swatch centred under each date, and the drop marker. The whole row opens the student's history: hover fills it with `surface-container` and shows a pointer, and the name is the row's button for the keyboard. The swatches and drop markers are those of the scale chosen; Trivsel when the app starts, and the choice holds while the window is open. When no review shown has a colour on the chosen scale, "Ingen elever har fået en farve for parathed i disse gennemgange." (`body-md` `on-surface-variant`) sits above the table. Before the first review the text "Der er ingen gennemgange endnu." sits there instead, above a table of names only.
 
 **History:** the secondary button "Tilbage" (arrow-left icon) at the top, then the student's name (`headline-lg`), a line in `body-lg` `on-surface-variant` ("3. semester · Startede august 2025"; for a former student "Startede august 2024 · Tidligere elev siden 02-11-2026", because their semester today means nothing), and the full colour history strips, Trivsel above Parathed. The top row has "Tilbage" at the start and, at the end, "Gem som PDF" (secondary, file-download icon) and "Slet eleven helt" (danger, bin icon). After a PDF is saved, "PDF'en er gemt." follows under the row with a check icon in `primary` and the path in `body-sm` `on-surface-variant`; if it cannot be saved, a problem notice there says "PDF'en kunne ikke gemmes. Elevens oplysninger er ikke ændret. Vælg et andet sted, og prøv igen." with the place chosen. These stay in place, and the entries below them scroll on their own, so the strips are always there to choose from. The entries are one column at most 60 rem wide, newest first, each laid out as the previous entry: on `surface-container`, the date as its heading, each scale's swatch and colour with its text, and the action points; "Ingen vurdering i denne gennemgang" where the student had no entry. The column is narrower than the window so the summaries keep a readable line length on the projector. The history takes the place of the screen it was opened from; the navigation still marks that screen. "Tilbage" or Escape, from anywhere but the settings menu, returns to it.
+
+**Staff list (Medarbejdere):** opened from the settings menu ([staff](features/staff.md)), in place of the screen it was opened from, like a history; the navigation still marks that screen. The secondary button "Tilbage" (arrow-left icon) at the top, then the title "Medarbejdere" (`headline-md`), the toolbar with "Tilføj medarbejder" (primary, add icon) and the status text at the right, as on Elever, then one Level 1 panel of rows sorted by name (Staff List below). "Tilbage" or Escape, from anywhere but the settings menu, returns to the screen with focus on "Indstillinger".
 
 **Action point list (Handlinger):** the title "Handlinger fra gennemgangen 9. december 2026" (`headline-md`) with the count under it ("12 handlinger for 8 elever", `body-lg` `on-surface-variant`), then the Action Point List: a Level 1 panel at most 60 rem wide, like a history's entries, that fills the window below the title and scrolls on its own. Before the first review the title is just "Handlinger".
 
@@ -312,7 +325,7 @@ Depth is shown with tonal surfaces and borders only. Shadows are not used, becau
 
 - **Inputs and buttons:** `rounded-sm` (0.375rem).
 - **Panels and dialogs:** `DEFAULT` (0.75rem).
-- **Status swatches:** `full`. The circle echoes the AspIT mark and is reserved for status; no other element is a circle.
+- **Status swatches:** `full`. The circle echoes the AspIT mark and is reserved for status; the only other circle is a staff member's avatar, which always holds a photo or the user icon, so it can never be taken for a swatch (Staff Chip).
 - **Focus ring:** 3 px solid `focus`, 2 px offset, on `:focus-visible` only. Thicker than usual so the typist and the room can see where the cursor is.
 
 ## Components
@@ -470,6 +483,22 @@ Keeping the list of students up to date ([students](features/students.md)).
 - **Moving a student:** happens at once, without a confirmation, because it can be undone. Focus moves to the same button on the next row, or the previous one at the end, and the status text says where the student went.
 - **Empty:** "Ingen elever endnu" in `headline-sm` with "Vælg Tilføj elev for at komme i gang." in a Level 1 panel; "Ingen nuværende elever" when only former students exist; "Ingen tidligere elever" in the former section.
 
+### Staff List (Medarbejdere)
+
+Keeping the list of staff up to date ([staff](features/staff.md)).
+
+- **Row:** the rows of the Elever list: at least `row-height`, `outline-variant` lines between them, hover fills `surface-container`. Three columns: the avatar at `avatar-large` (48 px) and the name (`body-md`), together 30 % of the row; the initials (`label-lg`); then the quiet button "Redigér". After a change, focus returns to the row's "Redigér".
+- **Empty:** "Ingen medarbejdere endnu" in `headline-sm` with "Vælg Tilføj medarbejder for at komme i gang." in a Level 1 panel.
+- **Dialog:** "Tilføj medarbejder" or "Redigér medarbejder" with the fields "Navn" and "Initialer", then "Gem" (primary) and "Luk". Adding keeps the dialog open with both fields cleared and the cursor in "Navn", and says "Karen Søgaard er tilføjet." to the right of the buttons. A refused name or initials show their problem under the field; initials another staff member has name them ("Karen Søgaard har allerede initialerne KASØ.") and cannot be saved anyway.
+
+### Staff Chip
+
+How a staff member is shown next to something else ([staff](features/staff.md)).
+
+- **Anatomy:** the avatar, `avatar` (28 px) and `rounded-full`, then the initials in `label-md`, `stack-xs` apart. The avatar is a neutral circle in `surface-container-high` with Lucide's user icon in `on-surface-variant`.
+- **Name:** the full name is the chip's tooltip and what screen readers hear, because a screen reader cannot read "KASØ" as a person. The avatar itself is hidden from screen readers.
+- **Behaviour:** not interactive by itself.
+
 ### Action Point List
 
 Every action point from the latest review, grouped by student, read aloud at the end of a meeting ([action-points](features/action-points.md)).
@@ -490,7 +519,7 @@ A two-option control in the header: "Lys" and "Mørk". Light is the default. The
 
 The secondary button "Indstillinger" with the settings icon, at the far right of the header.
 
-- **Anatomy:** it opens a panel below the button, right edges aligned: "Fil:" in `label-md` `on-surface-variant`, the file name in `body-md` with the full path as its tooltip, and the secondary button "Brug en anden fil".
+- **Anatomy:** it opens a panel below the button, right edges aligned: "Fil:" in `label-md` `on-surface-variant`, the file name in `body-md` with the full path as its tooltip, the secondary button "Brug en anden fil", and under it the secondary button "Medarbejdere" with the users icon, which closes the menu and opens the staff list.
 - **Container:** `surface`, 1 px `outline` border, `DEFAULT` radius, `stack-lg` padding, no shadow.
 - **Behaviour:** a light-dismiss popover: Escape, a click outside or the button closes it.
 
@@ -518,7 +547,7 @@ The PDF a student's data is handed over in ([gdpr](features/gdpr.md)). A plain d
 
 ### Icons
 
-One outline icon set (Lucide), 24 px, 2 px stroke, always next to visible text. Used for: drop marker (arrow down), error (circle with !), warning (triangle), settings, add (plus), edit (pencil), move to former students (archive box), move back (archive box with arrow), saved (check), history (clock with a back arrow), back (arrow left), delete (bin), save as PDF (file with a down arrow).
+One outline icon set (Lucide), 24 px, 2 px stroke, always next to visible text. Used for: drop marker (arrow down), error (circle with !), warning (triangle), settings, add (plus), edit (pencil), move to former students (archive box), move back (archive box with arrow), saved (check), history (clock with a back arrow), back (arrow left), delete (bin), save as PDF (file with a down arrow), staff (users), and the avatar's placeholder (user), drawn inside the avatar at 70 % of its size, next to the initials or the name.
 
 ### Motion
 

@@ -1,8 +1,9 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 
 import styles from './Button.module.css';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  ref?: Ref<HTMLButtonElement>;
   /** `quiet` is for actions repeated on every row of a list, so the list
    * reads as names first. `danger` is a secondary button whose label warns
    * of a permanent action; `destructive` confirms it, only in the dialog

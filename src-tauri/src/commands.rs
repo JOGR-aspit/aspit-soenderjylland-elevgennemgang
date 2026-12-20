@@ -15,6 +15,7 @@ use crate::services::history::{self, History};
 use crate::services::overview::{self, Overview};
 use crate::services::reviews::{self, DateOutcome, Review, ReviewPage, StartOutcome};
 use crate::services::settings;
+use crate::services::staff::{self, StaffInput, StaffMember, StaffSaveOutcome};
 use crate::services::students::{self, SaveOutcome, StudentInput, StudentList};
 use crate::state::AppState;
 use crate::storage::config::Theme;
@@ -76,6 +77,28 @@ pub fn archive_student(state: State<'_, AppState>, id: i64) -> Result<StudentLis
 #[tauri::command(async)]
 pub fn restore_student(state: State<'_, AppState>, id: i64) -> Result<StudentList, AppError> {
     students::restore(&state, id, now())
+}
+
+#[tauri::command(async)]
+pub fn list_staff(state: State<'_, AppState>) -> Result<Vec<StaffMember>, AppError> {
+    staff::list(&state)
+}
+
+#[tauri::command(async)]
+pub fn add_staff(
+    state: State<'_, AppState>,
+    staff: StaffInput,
+) -> Result<StaffSaveOutcome, AppError> {
+    staff::add(&state, &staff, now())
+}
+
+#[tauri::command(async)]
+pub fn update_staff(
+    state: State<'_, AppState>,
+    id: i64,
+    staff: StaffInput,
+) -> Result<StaffSaveOutcome, AppError> {
+    staff::update(&state, id, &staff, now())
 }
 
 #[tauri::command(async)]

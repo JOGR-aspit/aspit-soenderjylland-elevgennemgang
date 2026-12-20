@@ -1,4 +1,5 @@
 import { CircleAlert } from 'lucide-react';
+import type { RefObject } from 'react';
 
 import type { DatabaseInfo, Theme } from '../api';
 import { AspitMark } from './AspitMark';
@@ -17,6 +18,9 @@ interface AppHeaderProps {
   theme: Theme;
   onThemeChange: (theme: Theme) => void;
   onUseAnotherFile: () => void;
+  onShowStaff: () => void;
+  /** The settings button, which takes focus back from the staff list. */
+  settingsRef: RefObject<HTMLButtonElement | null>;
 }
 
 export function AppHeader({
@@ -28,6 +32,8 @@ export function AppHeader({
   theme,
   onThemeChange,
   onUseAnotherFile,
+  onShowStaff,
+  settingsRef,
 }: AppHeaderProps) {
   return (
     <header className={styles.header}>
@@ -37,7 +43,12 @@ export function AppHeader({
       <div className={styles.end}>
         <SaveStatus saving={saving} notSaved={notSaved} />
         <ThemeSwitch theme={theme} onChange={onThemeChange} />
-        <SettingsMenu database={database} onUseAnotherFile={onUseAnotherFile} />
+        <SettingsMenu
+          database={database}
+          onUseAnotherFile={onUseAnotherFile}
+          onShowStaff={onShowStaff}
+          buttonRef={settingsRef}
+        />
       </div>
     </header>
   );

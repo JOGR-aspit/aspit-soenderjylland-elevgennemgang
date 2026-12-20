@@ -22,7 +22,10 @@ import type {
   PdfDocument,
   Review,
   ReviewPage,
+  SaveStaffResult,
   SaveStudentResult,
+  StaffInput,
+  StaffMember,
   StartReviewResult,
   StudentInput,
   StudentList,
@@ -49,6 +52,7 @@ export type {
   FileErrorKind,
   History,
   HistoryReview,
+  InitialsProblem,
   LatestReview,
   NameProblem,
   NewFileDialogText,
@@ -63,8 +67,11 @@ export type {
   Review,
   ReviewPage,
   ReviewStudent,
+  SaveStaffResult,
   SaveStudentResult,
   Scale,
+  StaffInput,
+  StaffMember,
   StartReviewResult,
   StartTerm,
   StartTermChoices,
@@ -102,6 +109,7 @@ const ERROR_KINDS: readonly ErrorKind[] = [
   'cannotOpen',
   'noFileOpen',
   'studentNotFound',
+  'staffNotFound',
   'reviewClosed',
   'invalidEntry',
   'backupNotDeleted',
@@ -200,6 +208,22 @@ export function archiveStudent(id: number): Promise<StudentList> {
 /** Moves a former student back. Gives the new list. */
 export function restoreStudent(id: number): Promise<StudentList> {
   return call('restore_student', { id });
+}
+
+/** Every staff member, unsorted. */
+export function listStaff(): Promise<StaffMember[]> {
+  return call('list_staff');
+}
+
+export function addStaff(staff: StaffInput): Promise<SaveStaffResult> {
+  return call('add_staff', { staff });
+}
+
+export function updateStaff(
+  id: number,
+  staff: StaffInput,
+): Promise<SaveStaffResult> {
+  return call('update_staff', { id, staff });
 }
 
 /** The latest review with every entry, or what starting the first one

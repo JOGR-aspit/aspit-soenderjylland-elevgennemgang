@@ -1,0 +1,27 @@
+/* Round like a swatch, but never empty: the user icon fills the
+   placeholder, so an avatar cannot be taken for a status (DESIGN.md
+   Shapes). */
+.avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border-radius: var(--rounded-full);
+  background: var(--surface-container-high);
+  color: var(--on-surface-variant);
+  overflow: hidden;
+}
+
+.small {
+  width: var(--avatar);
+  height: var(--avatar);
+}
+
+.large {
+  width: var(--avatar-large);
+  height: var(--avatar-large);
+}
+
+.icon {
+  width: 70%;
+  height: 70%;
+}

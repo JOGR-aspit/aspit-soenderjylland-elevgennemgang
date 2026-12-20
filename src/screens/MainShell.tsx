@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { closeWindow, type DatabaseInfo, type Scale, type Theme } from '../api';
 import { AppHeader } from '../components/AppHeader';
@@ -11,6 +11,7 @@ import styles from './MainShell.module.css';
 import { OverviewScreen } from './overview/OverviewScreen';
 import { forgetStudent, type ReviewMemory } from './review/reviewPlace';
 import { ReviewScreen } from './review/ReviewScreen';
+import { StaffScreen } from './staff/StaffScreen';
 import { StudentsScreen } from './students/StudentsScreen';
 import { UnsavedDialog, type Leaving } from './UnsavedDialog';
 import { useBackupProblem } from './useBackupProblem';
@@ -42,6 +43,16 @@ export function MainShell({
    * every meeting starts on Trivsel (features/trivsel-and-parathed.md). */
   const [overviewScale, setOverviewScale] = useState<Scale>('wellbeing');
   const [leaving, setLeaving] = useState<Leaving | null>(null);
+  const settingsRef = useRef<HTMLButtonElement>(null);
+  const returnToStudent =
+    place.returnTo?.to === 'student' ? place.returnTo.studentId : null;
+  const backToSettings = place.returnTo?.to === 'settings';
+
+  // Back from the staff list, focus goes to the button it was opened from,
+  // which stays in the header while the screens change.
+  useEffect(() => {
+    if (backToSettings) settingsRef.current?.focus();
+  }, [backToSettings]);
 
   const backup = useBackupProblem(database.backupProblem);
 
@@ -64,23 +75,34 @@ export function MainShell({
     void openAnotherFile();
   }
 
-  /** A student's history, the one sub-screen so far. */
   function subScreenContent(subScreen: SubScreen) {
-    return (
-      <HistoryScreen
-        key={subScreen.studentId}
-        studentId={subScreen.studentId}
-        flush={flush}
-        saveOnce={saver.saveOnce}
-        onBack={place.closeSubScreen}
-        onDeleted={() => {
-          forgetDrafts(subScreen.studentId);
-          place.showStudentDeleted();
-        }}
-        onUseAnotherFile={chooseAnotherFile}
-        filePath={database.path}
-      />
-    );
+    switch (subScreen.name) {
+      case 'history':
+        return (
+          <HistoryScreen
+            key={subScreen.studentId}
+            studentId={subScreen.studentId}
+            flush={flush}
+            saveOnce={saver.saveOnce}
+            onBack={place.closeSubScreen}
+            onDeleted={() => {
+              forgetDrafts(subScreen.studentId);
+              place.showStudentDeleted();
+            }}
+            onUseAnotherFile={chooseAnotherFile}
+            filePath={database.path}
+          />
+        );
+      case 'staff':
+        return (
+          <StaffScreen
+            save={saver.save}
+            onBack={place.closeSubScreen}
+            onUseAnotherFile={chooseAnotherFile}
+            filePath={database.path}
+          />
+        );
+    }
   }
 
   function content() {
@@ -92,6 +114,7 @@ export function MainShell({
             saver={saver}
             memory={reviewMemory}
             openAt={place.reviewAt}
+            takesFocus={!backToSettings}
             onLeave={setReviewMemory}
             onShowHistory={place.showHistory}
             onUseAnotherFile={chooseAnotherFile}
@@ -104,7 +127,7 @@ export function MainShell({
             flush={flush}
             scale={overviewScale}
             onScaleChange={setOverviewScale}
-            returnTo={place.returnTo}
+            returnTo={returnToStudent}
             onShowHistory={place.showHistory}
             onShowStudents={() => {
               place.showScreen('students');
@@ -127,7 +150,7 @@ export function MainShell({
           <StudentsScreen
             save={saver.save}
             studentDeleted={place.studentDeleted}
-            returnTo={place.returnTo}
+            returnTo={returnToStudent}
             onShowHistory={place.showHistory}
             onUseAnotherFile={chooseAnotherFile}
             filePath={database.path}
@@ -148,6 +171,8 @@ export function MainShell({
           theme={theme}
           onThemeChange={onThemeChange}
           onUseAnotherFile={chooseAnotherFile}
+          onShowStaff={place.showStaff}
+          settingsRef={settingsRef}
         />
         {retry && <SaveBanner path={database.path} onRetry={retry} />}
         {backup.problem && (

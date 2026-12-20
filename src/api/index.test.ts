@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   actionPointList,
+  addStaff,
   addStudent,
   ApiError,
   archiveStudent,
@@ -22,6 +23,7 @@ import {
   pickExistingDatabasePath,
   pickNewDatabasePath,
   pickPdfPath,
+  listStaff,
   listStudents,
   restoreStudent,
   reviewPage,
@@ -30,6 +32,7 @@ import {
   setTheme,
   startReview,
   studentHistory,
+  updateStaff,
   updateStudent,
 } from '.';
 
@@ -111,6 +114,32 @@ describe('commands', () => {
     vi.mocked(invoke).mockRejectedValue({ kind: 'noFileOpen' });
     const noFile: unknown = await listStudents().catch((e: unknown) => e);
     expect((noFile as ApiError).kind).toBe('noFileOpen');
+  });
+
+  it('calls the staff commands with their arguments', async () => {
+    const staff = [{ id: 1, name: 'Karen Søgaard', initials: 'KASØ' }];
+    const typed = { name: 'Karen Søgaard', initials: 'kasø' };
+    vi.mocked(invoke).mockResolvedValue(staff);
+
+    await expect(listStaff()).resolves.toEqual(staff);
+    expect(invoke).toHaveBeenLastCalledWith('list_staff', {});
+
+    vi.mocked(invoke).mockResolvedValue({ outcome: 'saved', staff });
+    await expect(addStaff(typed)).resolves.toEqual({
+      outcome: 'saved',
+      staff,
+    });
+    expect(invoke).toHaveBeenLastCalledWith('add_staff', { staff: typed });
+
+    await updateStaff(1, typed);
+    expect(invoke).toHaveBeenLastCalledWith('update_staff', {
+      id: 1,
+      staff: typed,
+    });
+
+    vi.mocked(invoke).mockRejectedValue({ kind: 'staffNotFound' });
+    const error: unknown = await updateStaff(7, typed).catch((e: unknown) => e);
+    expect((error as ApiError).kind).toBe('staffNotFound');
   });
 
   it('calls the review commands with their arguments', async () => {

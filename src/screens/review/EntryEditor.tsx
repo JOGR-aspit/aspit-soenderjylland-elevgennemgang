@@ -5,9 +5,10 @@ import type { Draft } from './drafts';
 import styles from './EntryEditor.module.css';
 import { RatingEditor } from './RatingEditor';
 
-/** Where the cursor is when a student opens: the Trivsel text, or the first
- * action point for a student opened to correct their action points. */
-export type CursorStart = 'wellbeing' | 'actionPoints';
+/** Where the cursor is when a student opens: the Trivsel text, the first
+ * action point for a student opened to correct their action points, or
+ * nowhere when focus stays where the shell put it. */
+export type CursorStart = 'wellbeing' | 'actionPoints' | 'none';
 
 interface EntryEditorProps {
   draft: Draft;

@@ -1,0 +1,421 @@
+//! The staff list (features/staff.md): adding staff and changing their
+//! names and initials. Each write answers with the whole list.
+
+use chrono::NaiveDateTime;
+use serde::{Deserialize, Serialize};
+
+use crate::domain::staff::{self, InitialsProblem, MAX_INITIALS, MIN_INITIALS};
+use crate::domain::students::{MAX_NAME_CHARS, NameProblem};
+use crate::error::AppError;
+use crate::services::backup;
+use crate::state::AppState;
+use crate::storage::database::Database;
+use crate::storage::staff::StaffRecord;
+
+/// A staff member as the interface shows them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StaffMember {
+    pub id: i64,
+    pub name: String,
+    /// In capitals.
+    pub initials: String,
+}
+
+/// A new staff member, or the changes to one, as typed in the form.
+#[derive(Debug, Clone, Deserialize)]
+pub struct StaffInput {
+    pub name: String,
+    pub initials: String,
+}
+
+/// The result of saving the form. Only `Saved` changed the file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(
+    tag = "outcome",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum StaffSaveOutcome {
+    Saved {
+        /// Every staff member, in the order they were added; the interface
+        /// sorts names for display.
+        staff: Vec<StaffMember>,
+    },
+    InvalidName {
+        problem: NameProblem,
+        /// The longest name allowed, for the message about a long name.
+        max_chars: usize,
+    },
+    InvalidInitials {
+        problem: InitialsProblem,
+        /// How many letters initials can have, for the message.
+        min_letters: usize,
+        max_letters: usize,
+    },
+    /// Another staff member has the initials, ignoring case. Unlike a
+    /// student's name, they cannot be saved anyway.
+    SameInitials { other: StaffMember },
+}
+
+/// Every staff member, in the order they were added.
+pub fn list(state: &AppState) -> Result<Vec<StaffMember>, AppError> {
+    state.with_database(list_in)
+}
+
+pub fn add(
+    state: &AppState,
+    input: &StaffInput,
+    now: NaiveDateTime,
+) -> Result<StaffSaveOutcome, AppError> {
+    backup::change_file(state, now, |database| {
+        let (name, initials) = match checked(database, input, None)? {
+            Ok(checked) => checked,
+            Err(refused) => return Ok(refused),
+        };
+        database.insert_staff(name, &initials)?;
+        Ok(StaffSaveOutcome::Saved {
+            staff: list_in(database)?,
+        })
+    })
+}
+
+/// Changes a staff member's name and initials. Keeping their own initials
+/// is no clash.
+pub fn update(
+    state: &AppState,
+    id: i64,
+    input: &StaffInput,
+    now: NaiveDateTime,
+) -> Result<StaffSaveOutcome, AppError> {
+    backup::change_file(state, now, |database| {
+        let (name, initials) = match checked(database, input, Some(id))? {
+            Ok(checked) => checked,
+            Err(refused) => return Ok(refused),
+        };
+        database.update_staff(id, name, &initials)?;
+        Ok(StaffSaveOutcome::Saved {
+            staff: list_in(database)?,
+        })
+    })
+}
+
+/// The name and initials to store, or why they cannot be: the name is
+/// checked first, then the initials, then whether a staff member other
+/// than `except` has them.
+fn checked<'a>(
+    database: &Database,
+    input: &'a StaffInput,
+    except: Option<i64>,
+) -> Result<Result<(&'a str, String), StaffSaveOutcome>, AppError> {
+    let name = match staff::clean_name(&input.name) {
+        Ok(name) => name,
+        Err(problem) => {
+            return Ok(Err(StaffSaveOutcome::InvalidName {
+                problem,
+                max_chars: MAX_NAME_CHARS,
+            }));
+        }
+    };
+    let initials = match staff::clean_initials(&input.initials) {
+        Ok(initials) => initials,
+        Err(problem) => {
+            return Ok(Err(StaffSaveOutcome::InvalidInitials {
+                problem,
+                min_letters: MIN_INITIALS,
+                max_letters: MAX_INITIALS,
+            }));
+        }
+    };
+    let other = database.staff()?.into_iter().find(|record| {
+        Some(record.id) != except && staff::same_initials(&record.initials, &initials)
+    });
+    Ok(match other {
+        Some(record) => Err(StaffSaveOutcome::SameInitials {
+            other: StaffMember::from(record),
+        }),
+        None => Ok((name, initials)),
+    })
+}
+
+fn list_in(database: &Database) -> Result<Vec<StaffMember>, AppError> {
+    Ok(database
+        .staff()?
+        .into_iter()
+        .map(StaffMember::from)
+        .collect())
+}
+
+impl From<StaffRecord> for StaffMember {
+    fn from(record: StaffRecord) -> Self {
+        Self {
+            id: record.id,
+            name: record.name,
+            initials: record.initials,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::services::test_support::{App, FailingWrites, NOW, app_with_new_file};
+    use crate::test_log;
+
+    fn input(name: &str, initials: &str) -> StaffInput {
+        StaffInput {
+            name: name.into(),
+            initials: initials.into(),
+        }
+    }
+
+    fn member(id: i64, name: &str, initials: &str) -> StaffMember {
+        StaffMember {
+            id,
+            name: name.into(),
+            initials: initials.into(),
+        }
+    }
+
+    impl App {
+        fn add_staff_member(&self, name: &str, initials: &str) -> StaffSaveOutcome {
+            add(&self.state, &input(name, initials), NOW).unwrap()
+        }
+
+        fn staff(&self) -> Vec<StaffMember> {
+            list(&self.state).unwrap()
+        }
+    }
+
+    fn saved(outcome: StaffSaveOutcome) -> Vec<StaffMember> {
+        match outcome {
+            StaffSaveOutcome::Saved { staff } => staff,
+            other => panic!("expected the staff member to be saved, got {other:?}"),
+        }
+    }
+
+    fn invalid_initials(problem: InitialsProblem) -> StaffSaveOutcome {
+        StaffSaveOutcome::InvalidInitials {
+            problem,
+            min_letters: 2,
+            max_letters: 4,
+        }
+    }
+
+    #[test]
+    fn a_new_file_has_no_staff() {
+        assert!(app_with_new_file().staff().is_empty());
+    }
+
+    #[test]
+    fn an_added_staff_member_is_listed_with_initials_in_capitals() {
+        let app = app_with_new_file();
+
+        let staff = saved(app.add_staff_member("  Karen Søgaard ", " kasø "));
+
+        assert_eq!(staff, [member(1, "Karen Søgaard", "KASØ")]);
+        assert_eq!(app.staff(), staff);
+    }
+
+    #[test]
+    fn refuses_a_missing_or_too_long_name_and_saves_nothing() {
+        let app = app_with_new_file();
+        let invalid_name = |problem| StaffSaveOutcome::InvalidName {
+            problem,
+            max_chars: 100,
+        };
+
+        assert_eq!(
+            app.add_staff_member(" ", "KASØ"),
+            invalid_name(NameProblem::Missing)
+        );
+        assert_eq!(
+            app.add_staff_member(&"ø".repeat(101), "KASØ"),
+            invalid_name(NameProblem::TooLong)
+        );
+        assert!(app.staff().is_empty());
+    }
+
+    #[test]
+    fn refuses_initials_that_are_not_two_to_four_letters() {
+        let app = app_with_new_file();
+
+        assert_eq!(
+            app.add_staff_member("Karen Søgaard", ""),
+            invalid_initials(InitialsProblem::Missing)
+        );
+        for typed in ["K", "KASØR", "K1", "K S"] {
+            assert_eq!(
+                app.add_staff_member("Karen Søgaard", typed),
+                invalid_initials(InitialsProblem::Invalid),
+                "{typed}"
+            );
+        }
+        assert!(app.staff().is_empty());
+    }
+
+    #[test]
+    fn refuses_initials_another_staff_member_has_whatever_the_case() {
+        let app = app_with_new_file();
+        app.add_staff_member("Karen Søgaard", "KASØ");
+
+        assert_eq!(
+            app.add_staff_member("Kasper Søndergaard", "kasø"),
+            StaffSaveOutcome::SameInitials {
+                other: member(1, "Karen Søgaard", "KASØ"),
+            }
+        );
+        assert_eq!(app.staff().len(), 1);
+    }
+
+    #[test]
+    fn two_staff_members_can_share_a_name() {
+        let app = app_with_new_file();
+        app.add_staff_member("Karen Søgaard", "KASØ");
+
+        let staff = saved(app.add_staff_member("Karen Søgaard", "KS"));
+
+        assert_eq!(staff.len(), 2);
+    }
+
+    #[test]
+    fn a_change_renames_and_keeping_ones_own_initials_is_no_clash() {
+        let app = app_with_new_file();
+        app.add_staff_member("Karen Søgaard", "KASØ");
+        app.add_staff_member("Bo Berg", "BB");
+
+        let staff =
+            saved(update(&app.state, 1, &input("Karen Søgaard-Møller", "kasø"), NOW).unwrap());
+
+        assert_eq!(staff[0], member(1, "Karen Søgaard-Møller", "KASØ"));
+        assert_eq!(
+            update(&app.state, 2, &input("Bo Berg", "KASØ"), NOW).unwrap(),
+            StaffSaveOutcome::SameInitials {
+                other: member(1, "Karen Søgaard-Møller", "KASØ"),
+            }
+        );
+        assert_eq!(
+            update(&app.state, 2, &input("", "BB"), NOW).unwrap(),
+            StaffSaveOutcome::InvalidName {
+                problem: NameProblem::Missing,
+                max_chars: 100,
+            }
+        );
+        assert_eq!(app.staff()[1], member(2, "Bo Berg", "BB"));
+    }
+
+    #[test]
+    fn changing_a_staff_member_that_does_not_exist_is_reported() {
+        let app = app_with_new_file();
+
+        assert_eq!(
+            update(&app.state, 7, &input("Bo Berg", "BB"), NOW),
+            Err(AppError::StaffNotFound)
+        );
+    }
+
+    #[test]
+    fn without_an_open_file_nothing_is_listed_or_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = AppState::load(dir.path());
+
+        assert_eq!(list(&state), Err(AppError::NoFileOpen));
+        assert_eq!(
+            add(&state, &input("Bo Berg", "BB"), NOW),
+            Err(AppError::NoFileOpen)
+        );
+    }
+
+    #[test]
+    fn a_failed_save_is_reported_and_changes_nothing() {
+        let app = app_with_new_file();
+        app.add_staff_member("Karen Søgaard", "KASØ");
+
+        let failing = FailingWrites::start(app.dir.path(), &["staff"]);
+        let added = add(&app.state, &input("Bo Berg", "BB"), NOW);
+        let changed = update(&app.state, 1, &input("Karen", "KS"), NOW);
+        drop(failing);
+
+        assert_eq!(added, Err(AppError::CannotWrite));
+        assert_eq!(changed, Err(AppError::CannotWrite));
+        assert_eq!(app.staff(), [member(1, "Karen Søgaard", "KASØ")]);
+    }
+
+    fn json(value: impl Serialize) -> serde_json::Value {
+        serde_json::to_value(value).unwrap()
+    }
+
+    /// The JSON the interface reads, as typed in src/api/types.ts.
+    #[test]
+    fn the_interface_gets_the_shape_its_types_describe() {
+        let app = app_with_new_file();
+
+        assert_eq!(
+            json(app.add_staff_member("Karen Søgaard", "KASØ")),
+            serde_json::json!({
+                "outcome": "saved",
+                "staff": [{ "id": 1, "name": "Karen Søgaard", "initials": "KASØ" }],
+            })
+        );
+        assert_eq!(
+            json(app.add_staff_member("", "BB")),
+            serde_json::json!({ "outcome": "invalidName", "problem": "missing", "maxChars": 100 })
+        );
+        assert_eq!(
+            json(app.add_staff_member("Bo Berg", "B")),
+            serde_json::json!({
+                "outcome": "invalidInitials",
+                "problem": "invalid",
+                "minLetters": 2,
+                "maxLetters": 4,
+            })
+        );
+        assert_eq!(
+            json(app.add_staff_member("Kasper", "kasø")),
+            serde_json::json!({
+                "outcome": "sameInitials",
+                "other": { "id": 1, "name": "Karen Søgaard", "initials": "KASØ" },
+            })
+        );
+
+        let typed: StaffInput =
+            serde_json::from_value(serde_json::json!({ "name": "Bo Berg", "initials": "bb" }))
+                .unwrap();
+        assert_eq!(
+            (typed.name.as_str(), typed.initials.as_str()),
+            ("Bo Berg", "bb")
+        );
+    }
+
+    #[test]
+    fn no_staff_name_or_initials_reach_the_log() {
+        test_log::capture();
+        let app = app_with_new_file();
+
+        app.add_staff_member("Zebulon Ærøskøbing", "ZEÆR");
+        update(
+            &app.state,
+            1,
+            &input("Zebulon Ærøskøbing-Ølgod", "ZEÆØ"),
+            NOW,
+        )
+        .unwrap();
+        {
+            let _failing = FailingWrites::start(app.dir.path(), &["staff"]);
+            add(&app.state, &input("Zebulon Ærøskøbing", "ZÆRØ"), NOW).unwrap_err();
+            update(&app.state, 1, &input("Zebulon Ærøskøbing", "ZÆRØ"), NOW).unwrap_err();
+        }
+
+        let lines = test_log::lines_from_this_test();
+        assert!(!lines.is_empty(), "the failed saves were logged");
+        for line in lines {
+            assert!(
+                !line.contains("Zebulon")
+                    && !line.contains("Ærøskøbing")
+                    && !line.contains("ZEÆ")
+                    && !line.contains("ZÆRØ"),
+                "a staff member's name or initials reached the log: {line}"
+            );
+        }
+    }
+}

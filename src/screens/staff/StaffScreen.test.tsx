@@ -1,0 +1,409 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import * as api from '../../api';
+import type { ReviewPage, StaffMember } from '../../api';
+import { colours } from '../../test/fixtures';
+import { MainShell } from '../MainShell';
+
+vi.mock('../../api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api')>();
+  return {
+    ...actual,
+    reviewPage: vi.fn(),
+    saveEntry: vi.fn(),
+    onWindowClose: vi.fn(() => Promise.resolve(() => undefined)),
+    listStudents: vi.fn(() =>
+      Promise.resolve({
+        current: [],
+        former: [],
+        startTerms: {
+          suggested: { term: 'august', year: 2026 },
+          firstYear: 2000,
+          lastYear: 2027,
+        },
+      }),
+    ),
+    listStaff: vi.fn(),
+    addStaff: vi.fn(),
+    updateStaff: vi.fn(),
+  };
+});
+
+const NO_REVIEW: ReviewPage = {
+  today: '2026-12-09',
+  latest: null,
+  earliestStartDate: null,
+  canStart: true,
+  limits: { textMaxChars: 2000, actionPointMaxChars: 300 },
+};
+
+/** A review of Mads and Åse, neither with an entry yet. */
+const REVIEW: ReviewPage = {
+  ...NO_REVIEW,
+  latest: {
+    review: {
+      id: 1,
+      heldOn: '2026-12-09',
+      earliestDate: null,
+      students: [1, 2].map((id) => ({
+        id,
+        name: id === 1 ? 'Mads Hansen' : 'Åse Bøgh',
+        semester: 3,
+        colours: colours(null),
+        lacksWellbeing: false,
+        rated: false,
+      })),
+      progress: { coloured: 0, total: 2, complete: false },
+    },
+    entries: [1, 2].map((studentId) => ({
+      studentId,
+      entry: null,
+      previous: null,
+      strip: [],
+    })),
+  },
+};
+
+function member(id: number, name: string, initials: string): StaffMember {
+  return { id, name, initials };
+}
+
+const karen = member(1, 'Karen Søgaard', 'KASØ');
+const bo = member(2, 'Bo Berg', 'BB');
+
+async function showApp(staff: StaffMember[] = [], page = NO_REVIEW) {
+  vi.mocked(api.reviewPage).mockResolvedValue(page);
+  vi.mocked(api.listStaff).mockResolvedValue(staff);
+  vi.mocked(api.saveEntry).mockImplementation(() =>
+    Promise.resolve(REVIEW.latest?.review ?? Promise.reject(new Error())),
+  );
+  const user = userEvent.setup();
+  render(
+    <MainShell
+      database={{
+        path: 'C:\\elevgennemgang.sqlite',
+        fileName: 'elevgennemgang.sqlite',
+        backupProblem: null,
+      }}
+      theme="light"
+      onThemeChange={vi.fn()}
+      onUseAnotherFile={vi.fn()}
+    />,
+  );
+  await screen.findByRole('heading', { level: 1 });
+  return user;
+}
+
+type User = Awaited<ReturnType<typeof showApp>>;
+
+/** Opens the staff list from the settings menu. jsdom has no popover API,
+ * so the menu's panel counts as hidden. */
+async function openStaff(user: User) {
+  await user.click(
+    screen.getByRole('button', { name: 'Medarbejdere', hidden: true }),
+  );
+  return screen.findByRole('heading', { level: 1, name: 'Medarbejdere' });
+}
+
+async function showStaff(staff: StaffMember[]) {
+  const user = await showApp(staff);
+  await openStaff(user);
+  return user;
+}
+
+const rows = () =>
+  within(screen.getByRole('list', { name: 'Medarbejdere' })).getAllByRole(
+    'listitem',
+  );
+
+function rowOf(name: string) {
+  const row = rows().find((item) => item.textContent.includes(name));
+  if (!row) throw new Error(`no row for ${name}`);
+  return row;
+}
+
+const settingsButton = () =>
+  screen.getByRole('button', { name: 'Indstillinger' });
+
+async function openAddDialog(user: User) {
+  await user.click(screen.getByRole('button', { name: 'Tilføj medarbejder' }));
+  return screen.getByRole('dialog', { name: 'Tilføj medarbejder' });
+}
+
+const nameField = (dialog: HTMLElement) =>
+  within(dialog).getByRole('textbox', { name: 'Navn' });
+const initialsField = (dialog: HTMLElement) =>
+  within(dialog).getByRole('textbox', { name: 'Initialer' });
+
+beforeEach(() => {
+  vi.mocked(api.addStaff).mockReset();
+  vi.mocked(api.updateStaff).mockReset();
+});
+
+describe('the staff list', () => {
+  it('opens from Indstillinger in place of the screen, which the navigation still marks', async () => {
+    const user = await showApp([karen]);
+
+    const heading = await openStaff(user);
+
+    expect(heading).toHaveFocus();
+    const nav = screen.getByRole('navigation', { name: 'Hovedmenu' });
+    expect(
+      within(nav).getByRole('button', { name: 'Gennemgang' }),
+    ).toHaveAttribute('aria-current', 'page');
+    expect(
+      screen.queryByRole('heading', { level: 1, name: 'Gennemgang' }),
+    ).toBeNull();
+  });
+
+  it('goes back with Tilbage to the screen it came from, with focus on Indstillinger', async () => {
+    const user = await showApp([karen]);
+    await user.click(screen.getByRole('button', { name: 'Elever' }));
+    await screen.findByRole('heading', { level: 1, name: 'Elever' });
+    await openStaff(user);
+
+    await user.click(screen.getByRole('button', { name: 'Tilbage' }));
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Elever' }),
+    ).toBeVisible();
+    expect(settingsButton()).toHaveFocus();
+  });
+
+  it('goes back with Escape', async () => {
+    const user = await showStaff([karen]);
+
+    await user.keyboard('{Escape}');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Gennemgang' }),
+    ).toBeVisible();
+    expect(settingsButton()).toHaveFocus();
+  });
+
+  it('saves what was typed first, and the review comes back at the same student with it', async () => {
+    const user = await showApp([karen], REVIEW);
+    await user.click(screen.getByRole('button', { name: /^Åse Bøgh/ }));
+    await user.keyboard('Trives.');
+
+    await openStaff(user);
+    expect(api.saveEntry).toHaveBeenCalledWith(
+      1,
+      2,
+      expect.objectContaining({
+        wellbeing: { colour: null, text: 'Trives.' },
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Tilbage' }));
+
+    const text = await screen.findByRole('textbox', {
+      name: 'Opsummering af trivsel',
+    });
+    expect(text).toHaveValue('Trives.');
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Åse Bøgh' }),
+    ).toBeVisible();
+    expect(settingsButton()).toHaveFocus();
+  });
+
+  it('lists the staff by name the Danish way, with their initials', async () => {
+    await showStaff([
+      member(3, 'Åse Ørum', 'ÅØ'),
+      member(4, 'Zenia Holm', 'ZH'),
+      bo,
+    ]);
+
+    const shown = rows().map((row) => row.textContent);
+    expect(shown[0]).toContain('Bo Berg');
+    expect(shown[0]).toContain('BB');
+    expect(shown[1]).toContain('Zenia Holm');
+    expect(shown[2]).toContain('Åse Ørum');
+  });
+
+  it('says so when there are no staff yet', async () => {
+    await showStaff([]);
+
+    expect(
+      screen.getByRole('heading', { name: 'Ingen medarbejdere endnu' }),
+    ).toBeVisible();
+    expect(
+      screen.getByText('Vælg Tilføj medarbejder for at komme i gang.'),
+    ).toBeVisible();
+  });
+
+  it('shows a problem when the list cannot be read, and tries again', async () => {
+    const user = await showApp([]);
+    vi.mocked(api.listStaff).mockRejectedValueOnce(
+      new api.ApiError('cannotOpen'),
+    );
+    await openStaff(user);
+
+    expect(
+      await screen.findByText(/kan ikke læse listen over medarbejdere/),
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Prøv igen' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Ingen medarbejdere endnu' }),
+    ).toBeVisible();
+  });
+});
+
+describe('adding and changing staff', () => {
+  it('keeps the dialog open with empty fields and the cursor in Navn after each', async () => {
+    const user = await showStaff([]);
+    vi.mocked(api.addStaff).mockResolvedValueOnce({
+      outcome: 'saved',
+      staff: [karen],
+    });
+    const dialog = await openAddDialog(user);
+    expect(nameField(dialog)).toHaveFocus();
+
+    await user.keyboard('Karen Søgaard');
+    await user.tab();
+    await user.keyboard('kasø{Enter}');
+
+    expect(api.addStaff).toHaveBeenCalledWith({
+      name: 'Karen Søgaard',
+      initials: 'kasø',
+    });
+    expect(
+      await within(dialog).findByText('Karen Søgaard er tilføjet.'),
+    ).toBeVisible();
+    expect(nameField(dialog)).toHaveValue('');
+    expect(initialsField(dialog)).toHaveValue('');
+    expect(nameField(dialog)).toHaveFocus();
+    expect(rowOf('Karen Søgaard')).toHaveTextContent('KASØ');
+  });
+
+  it('shows the problem with the name under its field', async () => {
+    const user = await showStaff([]);
+    vi.mocked(api.addStaff).mockResolvedValueOnce({
+      outcome: 'invalidName',
+      problem: 'tooLong',
+      maxChars: 100,
+    });
+    const dialog = await openAddDialog(user);
+
+    await user.keyboard('x{Enter}');
+
+    expect(nameField(dialog)).toHaveAccessibleDescription(
+      'Navnet er for langt. Det må højst være 100 tegn.',
+    );
+    await user.keyboard('y');
+    expect(nameField(dialog)).not.toHaveAccessibleDescription();
+  });
+
+  it('shows the problem with the initials under their field', async () => {
+    const user = await showStaff([]);
+    vi.mocked(api.addStaff)
+      .mockResolvedValueOnce({
+        outcome: 'invalidInitials',
+        problem: 'invalid',
+        minLetters: 2,
+        maxLetters: 4,
+      })
+      .mockResolvedValueOnce({
+        outcome: 'invalidInitials',
+        problem: 'missing',
+        minLetters: 2,
+        maxLetters: 4,
+      });
+    const dialog = await openAddDialog(user);
+    await user.keyboard('Karen Søgaard');
+    await user.tab();
+
+    await user.keyboard('K1{Enter}');
+    expect(initialsField(dialog)).toHaveAccessibleDescription(
+      'Initialerne skal være 2 til 4 bogstaver, uden tal og mellemrum.',
+    );
+
+    await user.clear(initialsField(dialog));
+    await user.keyboard('{Enter}');
+    expect(initialsField(dialog)).toHaveAccessibleDescription(
+      'Skriv medarbejderens initialer.',
+    );
+  });
+
+  it('names the staff member who already has the initials', async () => {
+    const user = await showStaff([karen]);
+    vi.mocked(api.addStaff).mockResolvedValueOnce({
+      outcome: 'sameInitials',
+      other: karen,
+    });
+    const dialog = await openAddDialog(user);
+    await user.keyboard('Kasper Sønder');
+    await user.tab();
+
+    await user.keyboard('kasø{Enter}');
+
+    expect(initialsField(dialog)).toHaveAccessibleDescription(
+      'Karen Søgaard har allerede initialerne KASØ.',
+    );
+    expect(within(dialog).getByRole('button', { name: 'Gem' })).toBeVisible();
+  });
+
+  it('saves a new name and initials, and keeps focus on the staff member', async () => {
+    const user = await showStaff([karen, bo]);
+    vi.mocked(api.updateStaff).mockResolvedValueOnce({
+      outcome: 'saved',
+      staff: [member(1, 'Karen Møller', 'KAMØ'), bo],
+    });
+    await user.click(
+      within(rowOf('Karen Søgaard')).getByRole('button', { name: 'Redigér' }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Redigér medarbejder' });
+    expect(nameField(dialog)).toHaveValue('Karen Søgaard');
+    expect(initialsField(dialog)).toHaveValue('KASØ');
+
+    await user.clear(nameField(dialog));
+    await user.keyboard('Karen Møller');
+    await user.clear(initialsField(dialog));
+    await user.keyboard('kamø{Enter}');
+
+    expect(api.updateStaff).toHaveBeenCalledWith(1, {
+      name: 'Karen Møller',
+      initials: 'kamø',
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(
+      within(rowOf('Karen Møller')).getByRole('button', { name: 'Redigér' }),
+    ).toHaveFocus();
+    expect(rowOf('Karen Møller')).toHaveTextContent('KAMØ');
+  });
+
+  it('keeps the form and what was typed, and says nothing was saved', async () => {
+    const user = await showStaff([]);
+    vi.mocked(api.addStaff).mockRejectedValueOnce(
+      new api.ApiError('cannotWrite'),
+    );
+    const dialog = await openAddDialog(user);
+    await user.keyboard('Karen Søgaard');
+    await user.tab();
+
+    await user.keyboard('KASØ{Enter}');
+
+    expect(
+      await within(dialog).findByText(/Medarbejderen er ikke gemt endnu/),
+    ).toBeVisible();
+    expect(nameField(dialog)).toHaveValue('Karen Søgaard');
+    expect(initialsField(dialog)).toHaveValue('KASØ');
+    expect(screen.getByText('Ikke gemt')).toBeVisible();
+  });
+
+  it('closes with Escape and stays on the staff list', async () => {
+    const user = await showStaff([karen]);
+    await openAddDialog(user);
+
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Medarbejdere' }),
+    ).toBeVisible();
+  });
+});

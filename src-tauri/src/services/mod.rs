@@ -13,6 +13,7 @@ pub mod overview;
 mod release_checks;
 pub mod reviews;
 pub mod settings;
+pub mod staff;
 mod strips;
 pub mod students;
 #[cfg(test)]
