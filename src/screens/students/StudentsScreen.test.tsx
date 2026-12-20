@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -650,6 +650,42 @@ describe('Fokus', () => {
     });
     expect(button).toHaveTextContent('+1');
     expect(button).not.toHaveTextContent('OLBA');
+  });
+
+  it('keeps a tick on screen when an earlier move answers with the list from before it', async () => {
+    vi.mocked(api.listStaff).mockResolvedValue([karen]);
+    const mads = student('Mads Hansen', august(2025), 3);
+    const peter = student('Peter Jensen', august(2025), 3);
+    const user = await showStudents(studentList([mads, peter]));
+    let answerMove: (list: StudentList) => void = () => undefined;
+    vi.mocked(api.archiveStudent).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answerMove = resolve;
+      }),
+    );
+    await user.click(buttonIn('Peter Jensen', 'Flyt til tidligere elever'));
+
+    await user.click(
+      within(rowOf('Mads Hansen')).getByRole('button', { name: /^Fokus/ }),
+    );
+    await user.keyboard(' ');
+    await user.keyboard('{Escape}');
+    answerMove(
+      studentList(
+        [mads],
+        [{ ...peter, current: false, archivedOn: '2026-12-09' }],
+      ),
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByText('Peter Jensen')).toBeNull();
+    });
+    expect(
+      within(rowOf('Mads Hansen')).getByRole('button', { name: /^Fokus/ }),
+    ).toHaveAccessibleName('Fokus: Karen Søgaard');
+    await waitFor(() => {
+      expect(api.setFocus).toHaveBeenCalledWith(mads.id, [1]);
+    });
   });
 
   it('keeps the tick and shows the save banner when Fokus cannot be saved', async () => {

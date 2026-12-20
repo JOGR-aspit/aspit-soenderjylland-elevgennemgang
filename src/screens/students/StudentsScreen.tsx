@@ -3,15 +3,15 @@ import { useEffect, useRef, useState } from 'react';
 import {
   listStaff,
   listStudents,
-  setFocus,
   type StaffMember,
-  type Student,
   type StudentList,
 } from '../../api';
 import { ReadProblem } from '../../components/ReadProblem';
 import { useLoaded } from '../../components/useLoaded';
 import type { Save } from '../../components/useSaver';
+import { chosenStaff } from '../staff/chosenStaff';
 import { FocusPicker } from '../staff/FocusPicker';
+import { useFocusEdits } from '../staff/useFocusEdits';
 import { StudentListView } from './StudentListView';
 import styles from './StudentsScreen.module.css';
 
@@ -51,6 +51,9 @@ export function StudentsScreen({
   const students = useLoaded(readStudentsAndStaff, headingRef);
   /** The student whose Fokus is being chosen. */
   const [choosingFocus, setChoosingFocus] = useState<number | null>(null);
+  /** What was ticked here, which the list's answers to other writes do
+   * not undo. */
+  const focus = useFocusEdits(save);
   // The button that opened the deletion is gone with the history.
   useEffect(() => {
     if (studentDeleted) headingRef.current?.focus();
@@ -72,7 +75,12 @@ export function StudentsScreen({
       {students.state === 'loaded' && (
         <StudentListView
           list={students.data.list}
-          staff={students.data.staff}
+          focusOf={(student) =>
+            chosenStaff(
+              students.data.staff,
+              focus.focusOf(student.id, student.focus),
+            )
+          }
           onChooseFocus={(student) => {
             setChoosingFocus(student.id);
           }}
@@ -90,10 +98,8 @@ export function StudentsScreen({
         <ChooseFocus
           {...students.data}
           studentId={choosingFocus}
-          save={save}
-          onListChange={(list) => {
-            students.set({ ...students.data, list });
-          }}
+          focusOf={focus.focusOf}
+          onChange={focus.change}
           onClose={() => {
             setChoosingFocus(null);
           }}
@@ -107,8 +113,8 @@ interface ChooseFocusProps {
   list: StudentList;
   staff: readonly StaffMember[];
   studentId: number;
-  save: Save;
-  onListChange: (list: StudentList) => void;
+  focusOf: (studentId: number, stored: readonly number[]) => readonly number[];
+  onChange: (studentId: number, focus: number[]) => void;
   onClose: () => void;
 }
 
@@ -119,32 +125,22 @@ function ChooseFocus({
   list,
   staff,
   studentId,
-  save,
-  onListChange,
+  focusOf,
+  onChange,
   onClose,
 }: ChooseFocusProps) {
   const student = [...list.current, ...list.former].find(
     ({ id }) => id === studentId,
   );
   if (!student) return null;
-
-  function change(focus: number[]) {
-    const changed = (each: Student) =>
-      each.id === studentId ? { ...each, focus } : each;
-    onListChange({
-      ...list,
-      current: list.current.map(changed),
-      former: list.former.map(changed),
-    });
-    void save(() => setFocus(studentId, focus), `focus ${String(studentId)}`);
-  }
-
   return (
     <FocusPicker
       studentName={student.name}
       staff={staff}
-      chosen={student.focus}
-      onChange={change}
+      chosen={focusOf(student.id, student.focus)}
+      onChange={(focus) => {
+        onChange(student.id, focus);
+      }}
       onClose={onClose}
     />
   );

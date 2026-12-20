@@ -12,8 +12,9 @@ export type RowAction = 'history' | 'edit' | MoveAction;
 
 interface StudentRowProps {
   student: Student;
-  /** Every staff member, for the chips of the student's Fokus. */
-  staff: readonly StaffMember[];
+  /** The staff with Fokus on the student as the screen shows it, sorted
+   * by name. */
+  focus: readonly StaffMember[];
   onChooseFocus: (student: Student) => void;
   onEdit: (student: Student) => void;
   onMove: (student: Student, action: MoveAction) => void;
@@ -25,7 +26,7 @@ interface StudentRowProps {
  * the name, so a screen reader says whose row they act on. */
 export function StudentRow({
   student,
-  staff,
+  focus,
   onChooseFocus,
   onEdit,
   onMove,
@@ -44,8 +45,7 @@ export function StudentRow({
       </span>
       <span className={styles.focus}>
         <FocusButton
-          staff={staff}
-          focus={student.focus}
+          focus={focus}
           data-action="focus"
           onClick={() => {
             onChooseFocus(student);

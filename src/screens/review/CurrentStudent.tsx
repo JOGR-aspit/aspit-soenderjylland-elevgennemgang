@@ -7,6 +7,7 @@ import type {
   StaffMember,
   Strip,
 } from '../../api';
+import { chosenStaff } from '../staff/chosenStaff';
 import { FocusButton } from '../staff/FocusButton';
 import {
   NOT_STARTED_ON_REVIEW_DATE,
@@ -66,7 +67,10 @@ export function CurrentStudent({
             : semesterTitle(student.semester)}
         </p>
         <span className={styles.focus}>
-          <FocusButton staff={staff} focus={focus} onClick={onChooseFocus} />
+          <FocusButton
+            focus={chosenStaff(staff, focus)}
+            onClick={onChooseFocus}
+          />
           <span aria-hidden="true" className={styles.shortcut}>
             Alt+F
           </span>
