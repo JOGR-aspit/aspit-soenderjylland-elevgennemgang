@@ -58,6 +58,16 @@ impl Database {
         rows.map(|row| row.map_err(on_read)).collect()
     }
 
+    /// The IDs of every staff member, without their photos.
+    pub fn staff_ids(&self) -> Result<Vec<i64>, AppError> {
+        let mut statement = self
+            .conn
+            .prepare("SELECT id FROM staff ORDER BY id")
+            .map_err(on_read)?;
+        let rows = statement.query_map([], |row| row.get(0)).map_err(on_read)?;
+        rows.map(|row| row.map_err(on_read)).collect()
+    }
+
     pub fn insert_staff(&mut self, name: &str, initials: &str) -> Result<(), AppError> {
         self.conn
             .execute(

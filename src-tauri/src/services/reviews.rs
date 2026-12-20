@@ -221,7 +221,12 @@ pub fn save_entry(
             AppError::InvalidEntry
         })?;
         if let Some(entry) = &mut entry {
-            leave_out_unknown_staff(database, entry)?;
+            // A staff member deleted since the text was typed is left out,
+            // as from a Fokus save (services::staff::set_focus).
+            let known = database.staff_ids()?;
+            for point in &mut entry.action_points {
+                point.staff.retain(|id| known.contains(id));
+            }
         }
         let takes_part = database
             .participants(latest.id)?
@@ -233,17 +238,6 @@ pub fn save_entry(
         database.save_entry(latest.id, student_id, entry.as_ref())?;
         review_in(database, latest, earliest)
     })
-}
-
-/// Leaves out responsible staff who no longer exist. A failed save is
-/// sent again with what was typed, which can name a staff member deleted
-/// since; refusing it would keep the save failing.
-fn leave_out_unknown_staff(database: &Database, entry: &mut Entry) -> Result<(), AppError> {
-    let known: Vec<i64> = database.staff()?.iter().map(|record| record.id).collect();
-    for point in &mut entry.action_points {
-        point.staff.retain(|id| known.contains(id));
-    }
-    Ok(())
 }
 
 /// The latest review, if it is `review_id`, and the date of the review
