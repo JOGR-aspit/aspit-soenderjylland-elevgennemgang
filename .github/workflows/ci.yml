@@ -1,10 +1,20 @@
 name: CI
 
-# Every push and pull request runs the whole check, because branches that each
-# pass can still break main together. The release workflow reuses the commands.
+# Every pull request, whatever its base, and every push to main runs the whole
+# check, because branches that each pass can still break main together. A push
+# to any other branch runs nothing: its pull request already runs the check,
+# and the release workflow runs it again for a tag.
 on:
   push:
+    branches: [main]
   pull_request:
+
+# A new push to a pull request cancels the run for its previous commit, which
+# no longer matters. Runs on main have no head_ref, so each gets its own group
+# and none is cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
