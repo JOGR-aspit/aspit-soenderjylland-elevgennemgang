@@ -17,6 +17,7 @@ import {
 } from '../../api';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
+import { useFocusAfterChange } from '../../components/useFocusAfterChange';
 import type { Save } from '../../components/useSaver';
 import { sortByName } from '../byName';
 import { groupBySemester } from '../semesterGroups';
@@ -43,9 +44,6 @@ interface StudentListViewProps {
   onShowHistory: (studentId: number) => void;
 }
 
-/** Where focus goes once the list has changed. */
-type FocusTarget = { studentId: number; action: RowAction } | 'heading';
-
 export function StudentListView({
   list,
   staff,
@@ -66,30 +64,19 @@ export function StudentListView({
   const [message, setMessage] = useState(startMessage);
   const viewRef = useRef<HTMLDivElement>(null);
   const formerRef = useRef<HTMLElement>(null);
-  const focusTarget = useRef<FocusTarget | null>(
-    returnTo === null ? null : { studentId: returnTo, action: 'history' },
+  const focusAfterChange = useFocusAfterChange(
+    list,
+    viewRef,
+    headingRef,
+    returnTo === null
+      ? null
+      : { row: 'student', id: returnTo, action: 'history' },
   );
   /** The user just ticked "Vis tidligere elever". */
   const formerShown = useRef(false);
 
   const groups = groupBySemester(list.current, STARTS_LATER);
   const former = sortByName(list.former);
-
-  // A moved or changed row is rendered anew, so focus would fall back to
-  // the start of the page. Put it where the user was instead.
-  useEffect(() => {
-    const target = focusTarget.current;
-    focusTarget.current = null;
-    if (target === 'heading') {
-      headingRef.current?.focus();
-    } else if (target) {
-      viewRef.current
-        ?.querySelector<HTMLElement>(
-          `[data-student="${String(target.studentId)}"] [data-action="${target.action}"]`,
-        )
-        ?.focus();
-    }
-  }, [list, headingRef]);
 
   // The former students are below the current ones, often out of sight.
   useEffect(() => {
@@ -108,7 +95,9 @@ export function StudentListView({
       const changed = await (action === 'archive'
         ? archiveStudent(student.id)
         : restoreStudent(student.id));
-      focusTarget.current = next ? { studentId: next.id, action } : 'heading';
+      focusAfterChange(
+        next ? { row: 'student', id: next.id, action } : 'heading',
+      );
       setMessage(movedText(action, student.name));
       onListChange(changed);
     });
@@ -200,10 +189,11 @@ export function StudentListView({
           save={save}
           onSaved={(changed) => {
             if (dialog.student) {
-              focusTarget.current = {
-                studentId: dialog.student.id,
-                action: 'edit',
-              };
+              focusAfterChange({
+                row: 'student',
+                id: dialog.student.id,
+                action: 'edit' satisfies RowAction,
+              });
             }
             onListChange(changed);
           }}
