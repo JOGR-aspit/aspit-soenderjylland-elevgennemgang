@@ -2,7 +2,7 @@
 
 > Authority: This document owns product purpose, users, principles, and boundaries. It does not own the implementation backlog or current architecture.
 
-> Status: Draft, reviewed with the user on 2026-12-09. Trivsel and Parathed added with the user on 2026-12-11.
+> Status: Draft, reviewed with the user on 2026-12-09. Trivsel and Parathed added with the user on 2026-12-11. Staff, Fokus and responsible staff added with the user on 2026-12-20.
 
 ---
 
@@ -25,7 +25,7 @@ The Excel sheet causes two problems:
 
 ### 1. Fast recording during the meeting
 
-The app is built for one typist and a room full of readers. It steps through the students one at a time, shows each student's previous entry next to the new one, and lets the typist record both colours, both texts and action points without leaving the keyboard. Text and colours are large enough to read on a projector.
+The app is built for one typist and a room full of readers. It steps through the students one at a time, shows each student's previous entry next to the new one, and lets the typist record both colours, both texts and action points without leaving the keyboard. The staff with Fokus on the student, a special focus on them, are shown with the student and can be changed there. Text and colours are large enough to read on a projector.
 
 ### 2. Student history
 
@@ -37,7 +37,7 @@ An overview shows all students at once, grouped by the semester they are in: the
 
 ### 4. Action point overview
 
-Action points from all students appear in one easy-to-read list, so staff can see what was agreed at the last review without opening each student. The list is an overview only. It does not assign owners, deadlines or checkboxes.
+Action points from all students appear in one easy-to-read list, so staff can see what was agreed at the last review without opening each student. Each action point can name the staff responsible for it, and the list can be read per staff member, so each person sees what they agreed to do. The list has no deadlines or checkboxes.
 
 ## Target Audience
 
@@ -88,16 +88,17 @@ Students who are doing fine take a minute each. After 90 minutes, all 25 student
 - A timeline of colours, texts and action points for each student.
 - An overview of all students with current and recent colours for Trivsel or Parathed and changes since the last review, with drops highlighted.
 - An overview of action points from the latest review.
+- A list of staff with initials and an optional photo, staff with Fokus on a student, and responsible staff on each action point.
 - Export of all data about one student, for a GDPR access request.
 - Permanent deletion of all data about one student, for a GDPR erasure request.
 
 ### Out of Scope (MVP)
 
-- User accounts, logins and per-user permissions. Everyone with access to the app sees all data.
+- User accounts, logins and per-user permissions. Everyone with access to the app sees all data. The staff list says who the staff are, not who uses the app, and anyone with the app can change it.
 - More than one person editing at the same time.
 - Access for students or parents.
 - Integration with other school systems.
-- Owners, deadlines or completion tracking for action points.
+- Deadlines or completion tracking for action points.
 - Support for several departments in one app.
 - Mobile apps and hosted web versions.
 - Importing earlier reviews from the Excel sheet. If old history turns out to matter, staff can enter it by hand.

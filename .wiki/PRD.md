@@ -12,7 +12,7 @@ For why the product exists and who it serves, see [CONCEPT.md](./CONCEPT.md). Fo
 
 **Release target:** MVP
 
-**Status:** Draft, reviewed with the user on 2026-12-09. Trivsel and Parathed added with the user on 2026-12-11.
+**Status:** Draft, reviewed with the user on 2026-12-09. Trivsel and Parathed added with the user on 2026-12-11. Staff, Fokus and responsible staff added with the user on 2026-12-20.
 
 The MVP replaces the Excel sheet in the department's review meetings. It covers the four pillars in [CONCEPT.md](./CONCEPT.md#solution): fast recording during the meeting, a history per student, an overview with trends across all students, and an overview of action points. It runs as a Danish-language desktop app on the meeting laptop and stores all data in one local database file.
 
@@ -60,6 +60,9 @@ Segments are defined in [CONCEPT.md](./CONCEPT.md#target-audience).
 | UC-07 | Meeting typist | As the typist, I want to correct an entry after the meeting so that typos and mistakes do not stay in the history. | Should |
 | UC-08 | Meeting typist | As the typist, I want to export all data about one student so that the school can answer the student's GDPR access request. | Must |
 | UC-09 | Meeting typist | As the typist, I want to permanently delete all data about one student so that the school can carry out the student's GDPR erasure request. | Must |
+| UC-10 | Meeting typist | As the typist, I want to keep a list of the staff with their initials and photos so that students and action points can be tied to them. | Must |
+| UC-11 | Department staff | As a staff member, I want to see which staff have Fokus on a student so that we know who follows the student closely. | Must |
+| UC-12 | Department staff | As a staff member, I want to see who is responsible for each action point, also as a list per staff member, so that each of us knows what we agreed to do. | Must |
 
 ---
 
@@ -140,7 +143,7 @@ Segments are defined in [CONCEPT.md](./CONCEPT.md#target-audience).
 | FR-003 | The system shall let the user archive a student. An archived student is excluded from new reviews and from the overview, and their history is kept. The app never archives a student on its own, because students may graduate early or late. | Must | UC-06 | [students](features/students.md) |
 | FR-004 | The system shall let the user list archived students and restore one. | Should | UC-06 | [students](features/students.md) |
 | FR-005 | The system shall calculate which semester a student is in on a given date from their start date. A new semester starts on 1 August and on 1 January, so a student who started in August is in semester 2 from 1 January. The programme has no fixed length, so the count keeps going until the student is archived. In a review, the semester is calculated for the review's date. | Must | UC-06 | [students](features/students.md) |
-| FR-006 | The system shall export all data about one student, active or archived, to one file that can be read without the app: name, start date, and the date, Trivsel and Parathed colours and texts, and action points of every entry. The file is a PDF in Danish. | Must | UC-08 | [gdpr](features/gdpr.md), [trivsel-and-parathed](features/trivsel-and-parathed.md) |
+| FR-006 | The system shall export all data about one student, active or archived, to one file that can be read without the app: name, start date, the staff with Fokus on them (FR-052), and the date, Trivsel and Parathed colours and texts, and action points with their responsible staff (FR-053) of every entry. The file is a PDF in Danish. | Must | UC-08 | [gdpr](features/gdpr.md), [trivsel-and-parathed](features/trivsel-and-parathed.md), [staff](features/staff.md) |
 | FR-007 | The system shall permanently delete one student, active or archived, with all of their entries and action points, after the user confirms by typing the student's name. | Must | UC-09 | [gdpr](features/gdpr.md) |
 | FR-008 | After a deletion (FR-007), no backup made by the app (FR-042) shall contain the deleted student's data. | Must | UC-09 | [gdpr](features/gdpr.md) |
 
@@ -162,7 +165,7 @@ Segments are defined in [CONCEPT.md](./CONCEPT.md#target-audience).
 
 | ID | Requirement | Priority | Use case | Feature spec |
 | --- | --- | --- | --- | --- |
-| FR-020 | The system shall show, for one student, the date, Trivsel and Parathed colours and texts, and action points of every review they have an entry in, in date order. | Must | UC-04 | [overview-and-history](features/overview-and-history.md), [trivsel-and-parathed](features/trivsel-and-parathed.md) |
+| FR-020 | The system shall show, for one student, the staff with Fokus on them (FR-052), and the date, Trivsel and Parathed colours and texts, and action points with their responsible staff (FR-053) of every review they have an entry in, in date order. | Must | UC-04 | [overview-and-history](features/overview-and-history.md), [trivsel-and-parathed](features/trivsel-and-parathed.md), [staff](features/staff.md) |
 | FR-021 | The system shall show an overview of all active students, grouped by their semester today, with each student's Trivsel or Parathed colours (FR-026) from the last 6 reviews, about two semesters. | Must | UC-03 | [overview-and-history](features/overview-and-history.md), [trivsel-and-parathed](features/trivsel-and-parathed.md) |
 | FR-022 | The overview shall mark a student whose most recent colour on the scale shown (FR-026) is worse than their colour on that scale before it, comparing the student's two most recent entries that have a colour on that scale. | Must | UC-03 | [overview-and-history](features/overview-and-history.md), [trivsel-and-parathed](features/trivsel-and-parathed.md) |
 | ~~FR-023~~ | ~~The overview shall mark a student whose latest colour is better than their colour over a longer period.~~ Retired 2026-12-09: staff read improvement from the colour history (FR-020, FR-021) without a flag. | — | UC-03 | — |
@@ -174,7 +177,7 @@ Segments are defined in [CONCEPT.md](./CONCEPT.md#target-audience).
 
 | ID | Requirement | Priority | Use case | Feature spec |
 | --- | --- | --- | --- | --- |
-| FR-030 | The system shall list all action points from a review, grouped by student, defaulting to the latest review. | Must | UC-05 | [action-points](features/action-points.md) |
+| FR-030 | The system shall list all action points from a review, grouped by student or by staff member (FR-054), defaulting to the latest review. | Must | UC-05 | [action-points](features/action-points.md), [staff](features/staff.md) |
 | FR-031 | The user shall be able to choose an earlier review in the action point overview. | Could | UC-05 | — |
 
 ### 6.5 Data file
@@ -184,6 +187,16 @@ Segments are defined in [CONCEPT.md](./CONCEPT.md#target-audience).
 | FR-040 | The system shall store all data in one database file on the local file system. | Must | UC-01 | [project-foundation](features/project-foundation.md) |
 | FR-041 | The user shall be able to choose which database file the app opens, and the app shall remember the choice. This lets the file move to another location later without code changes. | Must | UC-01 | [project-foundation](features/project-foundation.md) |
 | FR-042 | The system shall make a backup copy of the database file before it changes the file for the first time in a session. It keeps the 10 latest copies next to the database file. | Should | UC-01 | [gdpr](features/gdpr.md) |
+
+### 6.6 Staff
+
+| ID | Requirement | Priority | Use case | Feature spec |
+| --- | --- | --- | --- | --- |
+| FR-050 | The system shall let the user add, rename and delete staff members, each with a name, initials of 2 to 4 letters that no other staff member has, and an optional photo. | Must | UC-10 | [staff](features/staff.md) |
+| FR-051 | Deleting a staff member shall remove them from every student and action point, after a warning that names the current students they have Fokus on and the action points in the latest review they are responsible for. | Must | UC-10 | [staff](features/staff.md) |
+| FR-052 | The system shall let the user give a student zero or more staff with Fokus, a special focus on that student, from the student list and from the review screen. | Must | UC-11 | [staff](features/staff.md) |
+| FR-053 | The system shall let the user make zero or more staff responsible for each action point while recording it. | Must | UC-12 | [staff](features/staff.md) |
+| FR-054 | The action point overview shall show each action point's responsible staff, and let the user list the action points by staff member instead of by student. | Must | UC-12 | [staff](features/staff.md) |
 
 ---
 
