@@ -74,15 +74,6 @@ export function ReviewView({
     saver,
     onSaved: setReview,
   });
-  const [earlier] = useState(
-    () =>
-      new Map(
-        latest.entries.map((each) => [
-          each.studentId,
-          { previous: each.previous, strip: each.strip },
-        ]),
-      ),
-  );
   const groups = groupBySemester(review.students, NOT_STARTED_ON_REVIEW_DATE);
   const ordered = groups.flatMap((group) => group.students);
   const [currentId, setCurrentId] = useState(
@@ -170,7 +161,11 @@ export function ReviewView({
           student={current}
           heldOn={review.heldOn}
           draft={draft}
-          earlier={earlier.get(current.id)}
+          // The page is read once for this review, so what the core sent
+          // from earlier reviews stays as it was.
+          earlier={latest.entries.find(
+            ({ studentId }) => studentId === current.id,
+          )}
           limits={limits}
           cursorIn={
             opening?.studentId === current.id ? opening.cursor : 'wellbeing'
