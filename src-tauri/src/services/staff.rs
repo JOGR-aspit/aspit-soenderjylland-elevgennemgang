@@ -271,18 +271,22 @@ pub fn delete(state: &AppState, id: i64, now: NaiveDateTime) -> Result<Vec<Staff
 }
 
 /// Makes `staff_ids` the student's Fokus, in place of what they had
-/// (features/staff.md). Each staff member counts once. What was ticked
-/// lives in the interface, so the answer carries nothing back.
+/// (features/staff.md). Each staff member counts once. One who no longer
+/// exists is left out, as from an entry's action points: a failed save is
+/// sent again with what was ticked, which can name a staff member deleted
+/// since, and refusing it would keep the save failing for good. What was
+/// ticked lives in the interface, so the answer carries nothing back.
 pub fn set_focus(
     state: &AppState,
     student_id: i64,
     staff_ids: &[i64],
     now: NaiveDateTime,
 ) -> Result<(), AppError> {
-    let chosen = staff::each_once(staff_ids);
+    let mut chosen = staff::each_once(staff_ids);
     backup::change_file(state, now, |database| {
         database.student(student_id)?;
-        check_staff_exist(database, &chosen)?;
+        let known = database.staff_ids()?;
+        chosen.retain(|id| known.contains(id));
         database.set_focus(student_id, &chosen)
     })
 }
@@ -295,16 +299,6 @@ pub fn focus_by_student(database: &Database) -> Result<HashMap<i64, Vec<i64>>, A
         focus.entry(student_id).or_default().push(staff_id);
     }
     Ok(focus)
-}
-
-/// `StaffNotFound` unless every one of `staff_ids` is a staff member.
-fn check_staff_exist(database: &Database, staff_ids: &[i64]) -> Result<(), AppError> {
-    let known: Vec<i64> = database.staff()?.iter().map(|record| record.id).collect();
-    if staff_ids.iter().all(|id| known.contains(id)) {
-        Ok(())
-    } else {
-        Err(AppError::StaffNotFound)
-    }
 }
 
 /// The name and initials to store, or why they cannot be: the name is
@@ -693,7 +687,7 @@ mod tests {
     }
 
     #[test]
-    fn fokus_for_a_student_or_staff_member_that_does_not_exist_is_refused() {
+    fn fokus_for_a_student_that_does_not_exist_is_refused() {
         let app = app_with_students_and_staff();
         set_focus(&app.state, 1, &[1], NOW).unwrap();
 
@@ -701,11 +695,20 @@ mod tests {
             set_focus(&app.state, 7, &[1], NOW),
             Err(AppError::StudentNotFound)
         );
-        assert_eq!(
-            set_focus(&app.state, 1, &[1, 9], NOW),
-            Err(AppError::StaffNotFound)
-        );
         assert_eq!(focus_in_list(&app)[0], (1, vec![1]), "unchanged");
+    }
+
+    /// A failed Fokus save is sent again with what was ticked, which can
+    /// name a staff member deleted since; refusing it would keep the save
+    /// failing.
+    #[test]
+    fn a_staff_member_who_no_longer_exists_is_left_out_of_fokus() {
+        let app = app_with_students_and_staff();
+        delete(&app.state, 2, NOW).unwrap();
+
+        set_focus(&app.state, 1, &[1, 2, 9], NOW).unwrap();
+
+        assert_eq!(focus_in_list(&app)[0], (1, vec![1]));
     }
 
     #[test]
