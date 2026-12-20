@@ -63,7 +63,7 @@ function reviewBlocks({ heldOn, semester, entry }: HistoryReview): PdfBlock[] {
     }),
     block('label', 'Handlinger'),
     ...(entry.actionPoints.length > 0
-      ? entry.actionPoints.map((point) => block('point', point))
+      ? entry.actionPoints.map((point) => block('point', point.text))
       : [block('text', 'Ingen handlinger')]),
   ];
 }

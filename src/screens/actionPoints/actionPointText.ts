@@ -1,5 +1,6 @@
 // Danish text for the action point list (features/action-points.md).
 
+import type { ActionPoint } from '../../api';
 import { longDate } from '../../text/dates';
 
 export const TITLE = 'Handlinger';
@@ -11,7 +12,7 @@ export function titleText(heldOn: string): string {
 
 /** For example "12 handlinger for 8 elever". */
 export function countText(
-  students: readonly { actionPoints: readonly string[] }[],
+  students: readonly { actionPoints: readonly ActionPoint[] }[],
 ): string {
   const points = students.reduce(
     (sum, student) => sum + student.actionPoints.length,

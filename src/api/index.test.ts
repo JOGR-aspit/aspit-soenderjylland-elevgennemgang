@@ -133,9 +133,12 @@ describe('commands', () => {
     const entry = {
       wellbeing: { colour: 'yellow', text: 'Trives.' },
       readiness: { colour: null, text: 'Søger praktik.' },
-      actionPoints: ['Ring til mor'],
+      actionPoints: [{ text: 'Ring til mor' }],
     } as const;
-    await saveEntry(2, 5, { ...entry, actionPoints: [...entry.actionPoints] });
+    await saveEntry(2, 5, {
+      ...entry,
+      actionPoints: entry.actionPoints.map((point) => ({ ...point })),
+    });
     expect(invoke).toHaveBeenLastCalledWith('save_entry', {
       reviewId: 2,
       studentId: 5,

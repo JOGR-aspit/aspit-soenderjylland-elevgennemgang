@@ -617,8 +617,8 @@ describe('recording a student', () => {
 
     await waitFor(() => {
       expect(savedFor(1).at(-1)?.actionPoints).toEqual([
-        'Ring til mor',
-        'Følg op',
+        { text: 'Ring til mor' },
+        { text: 'Følg op' },
       ]);
     });
   });

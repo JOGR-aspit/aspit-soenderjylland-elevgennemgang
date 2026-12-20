@@ -30,6 +30,7 @@ import type {
 } from './types';
 
 export type {
+  ActionPoint,
   ActionPointList,
   BackupFailure,
   BackupProblem,

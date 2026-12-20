@@ -159,6 +159,26 @@ impl Rating {
     }
 }
 
+/// One action point of an entry, something the staff agreed to do.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActionPoint {
+    pub text: String,
+}
+
+impl ActionPoint {
+    pub fn new(text: impl Into<String>) -> Self {
+        Self { text: text.into() }
+    }
+
+    /// The action point without surrounding spaces, or nothing if no text
+    /// is left.
+    fn clean(self) -> Option<Self> {
+        let text = self.text.trim();
+        (!text.is_empty()).then(|| Self::new(text))
+    }
+}
+
 /// One student's entry in one review, as typed or as stored: a rating on
 /// each scale and the action points.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -167,7 +187,7 @@ pub struct Entry {
     pub wellbeing: Rating,
     pub readiness: Rating,
     /// In the order typed.
-    pub action_points: Vec<String>,
+    pub action_points: Vec<ActionPoint>,
 }
 
 /// Why an entry cannot be kept. The interface stops typing at the limits,
@@ -185,16 +205,14 @@ impl Entry {
     /// student without colours, texts or action points has no entry
     /// (FR-016).
     pub fn clean(self) -> Result<Option<Self>, EntryProblem> {
-        let action_points: Vec<String> = self
+        let action_points: Vec<ActionPoint> = self
             .action_points
-            .iter()
-            .map(|point| point.trim())
-            .filter(|point| !point.is_empty())
-            .map(str::to_owned)
+            .into_iter()
+            .filter_map(ActionPoint::clean)
             .collect();
         if action_points
             .iter()
-            .any(|point| point.chars().count() > MAX_ACTION_POINT_CHARS)
+            .any(|point| point.text.chars().count() > MAX_ACTION_POINT_CHARS)
         {
             return Err(EntryProblem::ActionPointTooLong);
         }
@@ -241,8 +259,12 @@ mod tests {
         Entry {
             wellbeing: rating(colour, text),
             readiness: Rating::default(),
-            action_points: action_points.iter().map(|&point| point.into()).collect(),
+            action_points: points(action_points),
         }
+    }
+
+    fn points(texts: &[&str]) -> Vec<ActionPoint> {
+        texts.iter().map(|&text| ActionPoint::new(text)).collect()
     }
 
     fn rating(colour: Option<Colour>, text: &str) -> Rating {
@@ -315,9 +337,7 @@ mod tests {
         let typed = Entry {
             wellbeing: rating(Some(Colour::Yellow), "  Trives.\nSover dårligt. "),
             readiness: rating(Some(Colour::Green), " Klar til praktik.\n"),
-            action_points: [" Ring til mor ", "", "   ", "Tal med Søren"]
-                .map(String::from)
-                .to_vec(),
+            action_points: points(&[" Ring til mor ", "", "   ", "Tal med Søren"]),
         };
 
         assert_eq!(
@@ -325,7 +345,7 @@ mod tests {
             Ok(Some(Entry {
                 wellbeing: rating(Some(Colour::Yellow), "  Trives.\nSover dårligt. "),
                 readiness: rating(Some(Colour::Green), " Klar til praktik.\n"),
-                action_points: vec!["Ring til mor".into(), "Tal med Søren".into()],
+                action_points: points(&["Ring til mor", "Tal med Søren"]),
             }))
         );
     }
@@ -467,12 +487,12 @@ mod tests {
         let typed = Entry {
             wellbeing: rating(Some(Colour::Yellow), "Trives."),
             readiness: rating(None, "Søger praktik."),
-            action_points: vec!["Følg op".into()],
+            action_points: vec![ActionPoint::new("Følg op")],
         };
         let json = serde_json::json!({
             "wellbeing": { "colour": "yellow", "text": "Trives." },
             "readiness": { "colour": null, "text": "Søger praktik." },
-            "actionPoints": ["Følg op"],
+            "actionPoints": [{ "text": "Følg op" }],
         });
 
         assert_eq!(serde_json::to_value(&typed).unwrap(), json);

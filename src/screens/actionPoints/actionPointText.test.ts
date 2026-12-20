@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { countText, titleText } from './actionPointText';
 
 const withPoints = (...counts: number[]) =>
-  counts.map((count) => ({ actionPoints: Array<string>(count).fill('x') }));
+  counts.map((count) => ({
+    actionPoints: Array.from({ length: count }, () => ({ text: 'x' })),
+  }));
 
 describe('the action point list text', () => {
   it('names the review by its date', () => {

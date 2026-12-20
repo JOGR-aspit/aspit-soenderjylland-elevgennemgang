@@ -141,10 +141,15 @@ export interface Rating {
   text: string;
 }
 
+/** One action point of an entry, something the staff agreed to do. */
+export interface ActionPoint {
+  text: string;
+}
+
 /** One student's entry in one review, as typed or as stored. */
 export interface Entry extends ByScale<Rating> {
   /** In the order typed. The core leaves out empty ones. */
-  actionPoints: string[];
+  actionPoints: ActionPoint[];
 }
 
 /** A student's entry from an earlier review, with that review's date. */
@@ -336,7 +341,7 @@ export interface StudentActionPoints {
   semester: number | null;
   colours: Colours;
   /** In the order they were typed. */
-  actionPoints: string[];
+  actionPoints: ActionPoint[];
 }
 
 /** The action points from the latest review, also one in progress. */

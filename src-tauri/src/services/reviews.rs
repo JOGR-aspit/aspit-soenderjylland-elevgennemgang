@@ -897,7 +897,7 @@ mod tests {
                                 "heldOn": "2026-08-12",
                                 "wellbeing": { "colour": "red", "text": "August." },
                                 "readiness": { "colour": "green", "text": "Klar." },
-                                "actionPoints": ["Følg op"],
+                                "actionPoints": [{ "text": "Følg op" }],
                             },
                             "strip": [{
                                 "heldOn": "2026-08-12",
@@ -935,7 +935,7 @@ mod tests {
         let typed: Entry = serde_json::from_value(serde_json::json!({
             "wellbeing": { "colour": "yellow", "text": "Trives." },
             "readiness": { "colour": null, "text": "" },
-            "actionPoints": ["Følg op", ""],
+            "actionPoints": [{ "text": "Følg op" }, { "text": "" }],
         }))
         .unwrap();
         assert_eq!(
