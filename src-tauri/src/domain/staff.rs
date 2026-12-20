@@ -10,6 +10,13 @@ pub const MIN_INITIALS: usize = 2;
 /// The most letters initials can have.
 pub const MAX_INITIALS: usize = 4;
 
+/// The largest picture file a photo can be made from, in megabytes.
+pub const MAX_PICTURE_MEGABYTES: u64 = 20;
+
+/// The longest side of a stored photo, in pixels: it is only ever shown
+/// small, as an avatar.
+pub const PHOTO_SIDE: u32 = 128;
+
 /// Why initials cannot be saved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

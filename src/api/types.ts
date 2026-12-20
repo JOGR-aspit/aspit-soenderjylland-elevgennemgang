@@ -128,6 +128,8 @@ export interface StaffMember {
   name: string;
   /** 2 to 4 letters, in capitals. */
   initials: string;
+  /** The photo as a base64 JPEG, for a `data:` URL; null without one. */
+  photo: string | null;
 }
 
 /** A new staff member, or the changes to one, as typed in the form. */
@@ -152,6 +154,14 @@ export type SaveStaffResult =
   /** Another staff member has the initials, ignoring case. Unlike a
    * student's name, they cannot be saved anyway. */
   | { outcome: 'sameInitials'; other: StaffMember };
+
+/** The result of choosing a picture for a staff member. Only `saved`
+ * changed the file. */
+export type SetPhotoResult =
+  | { outcome: 'saved'; staff: StaffMember[] }
+  /** Not a JPEG or PNG the core can read, or too large; the staff member
+   * keeps the photo they had. */
+  | { outcome: 'unusable'; maxMegabytes: number };
 
 /** A student's colour on a scale in a review: Grøn, Gul or Rød. */
 export type Colour = 'green' | 'yellow' | 'red';

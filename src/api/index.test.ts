@@ -23,12 +23,15 @@ import {
   pickExistingDatabasePath,
   pickNewDatabasePath,
   pickPdfPath,
+  pickPicturePath,
   listStaff,
   listStudents,
   restoreStudent,
+  removeStaffPhoto,
   reviewPage,
   saveEntry,
   savePdf,
+  setStaffPhoto,
   setTheme,
   startReview,
   studentHistory,
@@ -117,7 +120,9 @@ describe('commands', () => {
   });
 
   it('calls the staff commands with their arguments', async () => {
-    const staff = [{ id: 1, name: 'Karen Søgaard', initials: 'KASØ' }];
+    const staff = [
+      { id: 1, name: 'Karen Søgaard', initials: 'KASØ', photo: null },
+    ];
     const typed = { name: 'Karen Søgaard', initials: 'kasø' };
     vi.mocked(invoke).mockResolvedValue(staff);
 
@@ -136,6 +141,15 @@ describe('commands', () => {
       id: 1,
       staff: typed,
     });
+
+    await setStaffPhoto(1, 'C:\\billeder\\karen.jpg');
+    expect(invoke).toHaveBeenLastCalledWith('set_staff_photo', {
+      id: 1,
+      path: 'C:\\billeder\\karen.jpg',
+    });
+
+    await removeStaffPhoto(1);
+    expect(invoke).toHaveBeenLastCalledWith('remove_staff_photo', { id: 1 });
 
     vi.mocked(invoke).mockRejectedValue({ kind: 'staffNotFound' });
     const error: unknown = await updateStaff(7, typed).catch((e: unknown) => e);
@@ -313,6 +327,20 @@ describe('file dialogs', () => {
       title: 'Gem som PDF',
       defaultPath: 'Mads.pdf',
       filters: [{ name: 'Udskrift', extensions: ['pdf'] }],
+    });
+  });
+
+  it('shows only JPG and PNG files when choosing a picture', async () => {
+    vi.mocked(open).mockResolvedValue('C:\\billeder\\karen.jpg');
+
+    await expect(
+      pickPicturePath({ title: 'Vælg et billede', fileType: 'Billeder' }),
+    ).resolves.toBe('C:\\billeder\\karen.jpg');
+    expect(open).toHaveBeenCalledWith({
+      title: 'Vælg et billede',
+      multiple: false,
+      directory: false,
+      filters: [{ name: 'Billeder', extensions: ['jpg', 'jpeg', 'png'] }],
     });
   });
 });

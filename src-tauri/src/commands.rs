@@ -15,7 +15,7 @@ use crate::services::history::{self, History};
 use crate::services::overview::{self, Overview};
 use crate::services::reviews::{self, DateOutcome, Review, ReviewPage, StartOutcome};
 use crate::services::settings;
-use crate::services::staff::{self, StaffInput, StaffMember, StaffSaveOutcome};
+use crate::services::staff::{self, PhotoOutcome, StaffInput, StaffMember, StaffSaveOutcome};
 use crate::services::students::{self, SaveOutcome, StudentInput, StudentList};
 use crate::state::AppState;
 use crate::storage::config::Theme;
@@ -99,6 +99,23 @@ pub fn update_staff(
     staff: StaffInput,
 ) -> Result<StaffSaveOutcome, AppError> {
     staff::update(&state, id, &staff, now())
+}
+
+#[tauri::command(async)]
+pub fn set_staff_photo(
+    state: State<'_, AppState>,
+    id: i64,
+    path: PathBuf,
+) -> Result<PhotoOutcome, AppError> {
+    staff::set_photo(&state, id, &path, now())
+}
+
+#[tauri::command(async)]
+pub fn remove_staff_photo(
+    state: State<'_, AppState>,
+    id: i64,
+) -> Result<Vec<StaffMember>, AppError> {
+    staff::remove_photo(&state, id, now())
 }
 
 #[tauri::command(async)]

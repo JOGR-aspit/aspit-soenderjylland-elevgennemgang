@@ -4,6 +4,7 @@ import {
   initialsProblemText,
   nameProblemText,
   sameInitialsText,
+  unusablePictureText,
 } from './staffText';
 
 describe('the staff form text', () => {
@@ -25,7 +26,18 @@ describe('the staff form text', () => {
 
   it('names the staff member who has the initials', () => {
     expect(
-      sameInitialsText({ id: 1, name: 'Karen Søgaard', initials: 'KASØ' }),
+      sameInitialsText({
+        id: 1,
+        name: 'Karen Søgaard',
+        initials: 'KASØ',
+        photo: null,
+      }),
     ).toBe('Karen Søgaard har allerede initialerne KASØ.');
+  });
+
+  it('says which pictures can be used', () => {
+    expect(unusablePictureText(20)).toBe(
+      'Billedet kan ikke bruges. Vælg et JPG- eller PNG-billede på højst 20 MB.',
+    );
   });
 });

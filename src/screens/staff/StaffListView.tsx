@@ -1,7 +1,12 @@
 import { Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import type { StaffMember } from '../../api';
+import {
+  pickPicturePath,
+  removeStaffPhoto,
+  setStaffPhoto,
+  type StaffMember,
+} from '../../api';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import type { Save } from '../../components/useSaver';
@@ -9,6 +14,7 @@ import { sortByName } from '../byName';
 import { StaffDialog } from './StaffDialog';
 import styles from './StaffListView.module.css';
 import { StaffRow, type StaffRowAction } from './StaffRow';
+import { unusablePictureText } from './staffText';
 
 interface StaffListViewProps {
   /** Unsorted, as the core sends it. */
@@ -30,6 +36,11 @@ export function StaffListView({ staff, onChange, save }: StaffListViewProps) {
     null,
   );
   const [message, setMessage] = useState('');
+  /** The staff member whose chosen picture cannot be used, and why. */
+  const [unusable, setUnusable] = useState<{
+    staffId: number;
+    problem: string;
+  } | null>(null);
   const viewRef = useRef<HTMLDivElement>(null);
   const focusTarget = useRef<FocusTarget | null>(null);
 
@@ -46,6 +57,39 @@ export function StaffListView({ staff, onChange, save }: StaffListViewProps) {
         ?.focus();
     }
   }, [staff]);
+
+  async function choosePhoto(member: StaffMember) {
+    setMessage('');
+    setUnusable(null);
+    const path = await pickPicturePath({
+      title: `Vælg et billede af ${member.name}`,
+      fileType: 'Billeder',
+    });
+    if (path === null) return;
+    await save(async () => {
+      const result = await setStaffPhoto(member.id, path);
+      if (result.outcome === 'unusable') {
+        setUnusable({
+          staffId: member.id,
+          problem: unusablePictureText(result.maxMegabytes),
+        });
+        return;
+      }
+      focusTarget.current = { staffId: member.id, action: 'photo' };
+      onChange(result.staff);
+    });
+  }
+
+  function removePhoto(member: StaffMember) {
+    setMessage('');
+    setUnusable(null);
+    void save(async () => {
+      const changed = await removeStaffPhoto(member.id);
+      // The button that was pressed is gone with the photo.
+      focusTarget.current = { staffId: member.id, action: 'photo' };
+      onChange(changed);
+    });
+  }
 
   return (
     <div ref={viewRef} className={styles.view}>
@@ -76,10 +120,18 @@ export function StaffListView({ staff, onChange, save }: StaffListViewProps) {
             <StaffRow
               key={member.id}
               member={member}
+              problem={
+                unusable?.staffId === member.id ? unusable.problem : null
+              }
               onEdit={(edited) => {
                 setMessage('');
+                setUnusable(null);
                 setDialog({ member: edited });
               }}
+              onChoosePhoto={(chosen) => {
+                void choosePhoto(chosen);
+              }}
+              onRemovePhoto={removePhoto}
             />
           ))}
         </ul>

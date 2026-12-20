@@ -35,3 +35,8 @@ export function initialsProblemText(
 export function sameInitialsText(other: StaffMember): string {
   return `${other.name} har allerede initialerne ${other.initials}.`;
 }
+
+/** The picture chosen for a staff member cannot be made into a photo. */
+export function unusablePictureText(maxMegabytes: number): string {
+  return `Billedet kan ikke bruges. Vælg et JPG- eller PNG-billede på højst ${String(maxMegabytes)} MB.`;
+}

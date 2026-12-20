@@ -14,6 +14,8 @@ const COMMANDS: &[&str] = &[
     "list_staff",
     "add_staff",
     "update_staff",
+    "set_staff_photo",
+    "remove_staff_photo",
     "review_page",
     "start_review",
     "change_review_date",

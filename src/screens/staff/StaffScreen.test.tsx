@@ -28,6 +28,9 @@ vi.mock('../../api', async (importOriginal) => {
     listStaff: vi.fn(),
     addStaff: vi.fn(),
     updateStaff: vi.fn(),
+    pickPicturePath: vi.fn(),
+    setStaffPhoto: vi.fn(),
+    removeStaffPhoto: vi.fn(),
   };
 });
 
@@ -66,9 +69,17 @@ const REVIEW: ReviewPage = {
   },
 };
 
-function member(id: number, name: string, initials: string): StaffMember {
-  return { id, name, initials };
+function member(
+  id: number,
+  name: string,
+  initials: string,
+  photo: string | null = null,
+): StaffMember {
+  return { id, name, initials, photo };
 }
+
+/** The start of a base64 JPEG, as the core sends a photo. */
+const PHOTO = '/9j/4AAQSkZJRgABAQ';
 
 const karen = member(1, 'Karen Søgaard', 'KASØ');
 const bo = member(2, 'Bo Berg', 'BB');
@@ -140,7 +151,13 @@ const initialsField = (dialog: HTMLElement) =>
 beforeEach(() => {
   vi.mocked(api.addStaff).mockReset();
   vi.mocked(api.updateStaff).mockReset();
+  vi.mocked(api.pickPicturePath).mockReset();
+  vi.mocked(api.setStaffPhoto).mockReset();
+  vi.mocked(api.removeStaffPhoto).mockReset();
 });
+
+/** The avatar's picture in a row, if it shows a photo. */
+const photoIn = (row: HTMLElement) => row.querySelector('img');
 
 describe('the staff list', () => {
   it('opens from Indstillinger in place of the screen, which the navigation still marks', async () => {
@@ -405,5 +422,98 @@ describe('adding and changing staff', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Medarbejdere' }),
     ).toBeVisible();
+  });
+});
+
+describe('photos', () => {
+  it('chooses a picture, which then shows round in the row', async () => {
+    const user = await showStaff([karen, bo]);
+    vi.mocked(api.pickPicturePath).mockResolvedValueOnce('C:\\billeder\\k.jpg');
+    vi.mocked(api.setStaffPhoto).mockResolvedValueOnce({
+      outcome: 'saved',
+      staff: [member(1, 'Karen Søgaard', 'KASØ', PHOTO), bo],
+    });
+    expect(photoIn(rowOf('Karen Søgaard'))).toBeNull();
+
+    await user.click(
+      within(rowOf('Karen Søgaard')).getByRole('button', {
+        name: 'Vælg billede',
+      }),
+    );
+
+    expect(api.pickPicturePath).toHaveBeenCalledWith({
+      title: 'Vælg et billede af Karen Søgaard',
+      fileType: 'Billeder',
+    });
+    expect(api.setStaffPhoto).toHaveBeenCalledWith(1, 'C:\\billeder\\k.jpg');
+    const row = rowOf('Karen Søgaard');
+    await waitFor(() => {
+      expect(photoIn(row)).toHaveAttribute(
+        'src',
+        `data:image/jpeg;base64,${PHOTO}`,
+      );
+    });
+    expect(
+      within(row).getByRole('button', { name: 'Skift billede' }),
+    ).toHaveFocus();
+    expect(
+      within(row).getByRole('button', { name: 'Fjern billede' }),
+    ).toBeVisible();
+    expect(
+      within(rowOf('Bo Berg')).queryByRole('button', { name: 'Fjern billede' }),
+    ).toBeNull();
+  });
+
+  it('changes nothing when the user cancels the file dialog', async () => {
+    const user = await showStaff([karen]);
+    vi.mocked(api.pickPicturePath).mockResolvedValueOnce(null);
+
+    await user.click(screen.getByRole('button', { name: 'Vælg billede' }));
+
+    expect(api.setStaffPhoto).not.toHaveBeenCalled();
+  });
+
+  it('says so in the row when the picture cannot be used, and keeps the photo', async () => {
+    const user = await showStaff([member(1, 'Karen Søgaard', 'KASØ', PHOTO)]);
+    vi.mocked(api.pickPicturePath).mockResolvedValueOnce('C:\\noter.txt');
+    vi.mocked(api.setStaffPhoto).mockResolvedValueOnce({
+      outcome: 'unusable',
+      maxMegabytes: 20,
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Skift billede' }));
+
+    expect(
+      await within(rowOf('Karen Søgaard')).findByText(
+        'Billedet kan ikke bruges. Vælg et JPG- eller PNG-billede på højst 20 MB.',
+      ),
+    ).toBeVisible();
+    expect(photoIn(rowOf('Karen Søgaard'))).not.toBeNull();
+  });
+
+  it('removes the photo, and the placeholder shows', async () => {
+    const user = await showStaff([member(1, 'Karen Søgaard', 'KASØ', PHOTO)]);
+    vi.mocked(api.removeStaffPhoto).mockResolvedValueOnce([karen]);
+
+    await user.click(screen.getByRole('button', { name: 'Fjern billede' }));
+
+    expect(api.removeStaffPhoto).toHaveBeenCalledWith(1);
+    await waitFor(() => {
+      expect(photoIn(rowOf('Karen Søgaard'))).toBeNull();
+    });
+    expect(screen.getByRole('button', { name: 'Vælg billede' })).toHaveFocus();
+  });
+
+  it('shows the save banner when the photo cannot be stored', async () => {
+    const user = await showStaff([karen]);
+    vi.mocked(api.pickPicturePath).mockResolvedValueOnce('C:\\k.jpg');
+    vi.mocked(api.setStaffPhoto).mockRejectedValueOnce(
+      new api.ApiError('cannotWrite'),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Vælg billede' }));
+
+    expect(await screen.findByText('Ikke gemt')).toBeVisible();
+    expect(photoIn(rowOf('Karen Søgaard'))).toBeNull();
   });
 });

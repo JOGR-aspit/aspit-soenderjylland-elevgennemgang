@@ -15,7 +15,13 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+# Staff photos (features/staff.md) reach the interface as base64 in a
+# data: URL.
+base64 = "0.22.1"
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "serde"] }
+# Staff photos: only the two formats the user may pick, so no other
+# decoder is compiled in.
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
 # The PDF export (features/gdpr.md): krilla embeds and subsets the font, and
 # rustybuzz, which krilla shapes text with, measures lines for wrapping.
 krilla = { version = "0.8.2", default-features = false, features = ["simple-text"] }

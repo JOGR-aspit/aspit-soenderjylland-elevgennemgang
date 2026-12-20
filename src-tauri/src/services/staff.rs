@@ -1,15 +1,23 @@
-//! The staff list (features/staff.md): adding staff and changing their
-//! names and initials. Each write answers with the whole list.
+//! The staff list (features/staff.md): adding staff, changing their names
+//! and initials, and giving them a photo. Each write answers with the
+//! whole list.
 
+use std::path::Path;
+
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use chrono::NaiveDateTime;
 use serde::{Deserialize, Serialize};
 
-use crate::domain::staff::{self, InitialsProblem, MAX_INITIALS, MIN_INITIALS};
+use crate::domain::staff::{
+    self, InitialsProblem, MAX_INITIALS, MAX_PICTURE_MEGABYTES, MIN_INITIALS,
+};
 use crate::domain::students::{MAX_NAME_CHARS, NameProblem};
 use crate::error::AppError;
 use crate::services::backup;
 use crate::state::AppState;
 use crate::storage::database::Database;
+use crate::storage::photos::{self, UnusablePicture};
 use crate::storage::staff::StaffRecord;
 
 /// A staff member as the interface shows them.
@@ -20,6 +28,8 @@ pub struct StaffMember {
     pub name: String,
     /// In capitals.
     pub initials: String,
+    /// The photo as a base64 JPEG for a `data:` URL, or `None`.
+    pub photo: Option<String>,
 }
 
 /// A new staff member, or the changes to one, as typed in the form.
@@ -56,6 +66,26 @@ pub enum StaffSaveOutcome {
     /// Another staff member has the initials, ignoring case. Unlike a
     /// student's name, they cannot be saved anyway.
     SameInitials { other: StaffMember },
+}
+
+/// The result of choosing a picture for a staff member. Only `Saved`
+/// changed the file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(
+    tag = "outcome",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum PhotoOutcome {
+    Saved {
+        staff: Vec<StaffMember>,
+    },
+    /// The picture is not a JPEG or PNG the core can read, or it is too
+    /// large; the staff member keeps the photo they had.
+    Unusable {
+        /// The largest picture file allowed, for the message.
+        max_megabytes: u64,
+    },
 }
 
 /// Every staff member, in the order they were added.
@@ -97,6 +127,40 @@ pub fn update(
         Ok(StaffSaveOutcome::Saved {
             staff: list_in(database)?,
         })
+    })
+}
+
+/// Makes a photo from the picture file at `path` and gives it to the staff
+/// member, in place of any they had. The picture is read and shrunk before
+/// the file is touched, so a large picture does not hold up other changes.
+pub fn set_photo(
+    state: &AppState,
+    id: i64,
+    path: &Path,
+    now: NaiveDateTime,
+) -> Result<PhotoOutcome, AppError> {
+    let Ok(photo) = photos::read_photo(path).map_err(|UnusablePicture| ()) else {
+        return Ok(PhotoOutcome::Unusable {
+            max_megabytes: MAX_PICTURE_MEGABYTES,
+        });
+    };
+    backup::change_file(state, now, |database| {
+        database.set_staff_photo(id, Some(&photo))?;
+        Ok(PhotoOutcome::Saved {
+            staff: list_in(database)?,
+        })
+    })
+}
+
+/// Takes a staff member's photo away; their chip shows the placeholder.
+pub fn remove_photo(
+    state: &AppState,
+    id: i64,
+    now: NaiveDateTime,
+) -> Result<Vec<StaffMember>, AppError> {
+    backup::change_file(state, now, |database| {
+        database.set_staff_photo(id, None)?;
+        list_in(database)
     })
 }
 
@@ -152,6 +216,7 @@ impl From<StaffRecord> for StaffMember {
             id: record.id,
             name: record.name,
             initials: record.initials,
+            photo: record.photo.map(|jpeg| BASE64.encode(jpeg)),
         }
     }
 }
@@ -160,6 +225,7 @@ impl From<StaffRecord> for StaffMember {
 mod tests {
     use super::*;
     use crate::services::test_support::{App, FailingWrites, NOW, app_with_new_file};
+    use crate::storage::photos::test_pictures::{BLUE, RED, picture, png};
     use crate::test_log;
 
     fn input(name: &str, initials: &str) -> StaffInput {
@@ -174,6 +240,7 @@ mod tests {
             id,
             name: name.into(),
             initials: initials.into(),
+            photo: None,
         }
     }
 
@@ -314,6 +381,94 @@ mod tests {
         );
     }
 
+    /// The photo sent for staff member `id`, as JPEG bytes.
+    fn photo_of(staff: &[StaffMember], id: i64) -> Option<Vec<u8>> {
+        let member = staff.iter().find(|member| member.id == id).unwrap();
+        member
+            .photo
+            .as_ref()
+            .map(|photo| BASE64.decode(photo).unwrap())
+    }
+
+    fn saved_photo(outcome: PhotoOutcome) -> Vec<StaffMember> {
+        match outcome {
+            PhotoOutcome::Saved { staff } => staff,
+            PhotoOutcome::Unusable { .. } => panic!("expected the photo to be saved"),
+        }
+    }
+
+    #[test]
+    fn a_picture_becomes_the_staff_members_photo_and_can_be_taken_away() {
+        let app = app_with_new_file();
+        app.add_staff_member("Karen Søgaard", "KASØ");
+        app.add_staff_member("Bo Berg", "BB");
+        let red = png(app.dir.path(), "rød.png", &picture(300, 200, |_, _| RED));
+        let blue = png(app.dir.path(), "blå.png", &picture(64, 64, |_, _| BLUE));
+
+        let staff = saved_photo(set_photo(&app.state, 1, &red, NOW).unwrap());
+        let first = photo_of(&staff, 1).expect("a photo");
+        assert_eq!(&first[..3], [0xFF, 0xD8, 0xFF], "a JPEG");
+        assert_eq!(photo_of(&staff, 2), None);
+        assert_eq!(app.staff(), staff, "the list is read with the photo");
+
+        let staff = saved_photo(set_photo(&app.state, 1, &blue, NOW).unwrap());
+        assert_ne!(photo_of(&staff, 1), Some(first), "the new photo");
+
+        let staff = remove_photo(&app.state, 1, NOW).unwrap();
+        assert_eq!(photo_of(&staff, 1), None);
+    }
+
+    #[test]
+    fn an_unusable_picture_changes_nothing() {
+        let app = app_with_new_file();
+        app.add_staff_member("Karen Søgaard", "KASØ");
+        let red = png(app.dir.path(), "rød.png", &picture(64, 64, |_, _| RED));
+        saved_photo(set_photo(&app.state, 1, &red, NOW).unwrap());
+        let before = app.staff();
+        let text = app.dir.path().join("noter.png");
+        std::fs::write(&text, "ikke et billede").unwrap();
+
+        assert_eq!(
+            set_photo(&app.state, 1, &text, NOW).unwrap(),
+            PhotoOutcome::Unusable { max_megabytes: 20 }
+        );
+        assert_eq!(app.staff(), before, "the photo they had is kept");
+    }
+
+    #[test]
+    fn a_failed_photo_store_is_reported_and_keeps_the_photo() {
+        let app = app_with_new_file();
+        app.add_staff_member("Karen Søgaard", "KASØ");
+        let red = png(app.dir.path(), "rød.png", &picture(64, 64, |_, _| RED));
+        saved_photo(set_photo(&app.state, 1, &red, NOW).unwrap());
+        let before = app.staff();
+        let blue = png(app.dir.path(), "blå.png", &picture(64, 64, |_, _| BLUE));
+
+        let failing = FailingWrites::start(app.dir.path(), &["staff"]);
+        let stored = set_photo(&app.state, 1, &blue, NOW);
+        let removed = remove_photo(&app.state, 1, NOW);
+        drop(failing);
+
+        assert_eq!(stored, Err(AppError::CannotWrite));
+        assert_eq!(removed, Err(AppError::CannotWrite));
+        assert_eq!(app.staff(), before);
+    }
+
+    #[test]
+    fn a_photo_for_a_staff_member_that_does_not_exist_is_reported() {
+        let app = app_with_new_file();
+        let red = png(app.dir.path(), "rød.png", &picture(64, 64, |_, _| RED));
+
+        assert_eq!(
+            set_photo(&app.state, 7, &red, NOW),
+            Err(AppError::StaffNotFound)
+        );
+        assert_eq!(
+            remove_photo(&app.state, 7, NOW),
+            Err(AppError::StaffNotFound)
+        );
+    }
+
     #[test]
     fn without_an_open_file_nothing_is_listed_or_saved() {
         let dir = tempfile::tempdir().unwrap();
@@ -354,7 +509,7 @@ mod tests {
             json(app.add_staff_member("Karen Søgaard", "KASØ")),
             serde_json::json!({
                 "outcome": "saved",
-                "staff": [{ "id": 1, "name": "Karen Søgaard", "initials": "KASØ" }],
+                "staff": [{ "id": 1, "name": "Karen Søgaard", "initials": "KASØ", "photo": null }],
             })
         );
         assert_eq!(
@@ -374,7 +529,24 @@ mod tests {
             json(app.add_staff_member("Kasper", "kasø")),
             serde_json::json!({
                 "outcome": "sameInitials",
-                "other": { "id": 1, "name": "Karen Søgaard", "initials": "KASØ" },
+                "other": { "id": 1, "name": "Karen Søgaard", "initials": "KASØ", "photo": null },
+            })
+        );
+
+        assert_eq!(
+            json(PhotoOutcome::Unusable { max_megabytes: 20 }),
+            serde_json::json!({ "outcome": "unusable", "maxMegabytes": 20 })
+        );
+        assert_eq!(
+            json(PhotoOutcome::Saved {
+                staff: vec![StaffMember {
+                    photo: Some("/9j/".into()),
+                    ..member(1, "Karen Søgaard", "KASØ")
+                }],
+            }),
+            serde_json::json!({
+                "outcome": "saved",
+                "staff": [{ "id": 1, "name": "Karen Søgaard", "initials": "KASØ", "photo": "/9j/" }],
             })
         );
 
@@ -400,10 +572,29 @@ mod tests {
             NOW,
         )
         .unwrap();
+        // Picture files are often named after the person.
+        let named = png(
+            app.dir.path(),
+            "Zebulon Ærøskøbing.png",
+            &picture(64, 64, |_, _| RED),
+        );
+        let unusable = app.dir.path().join("Zebulon Ærøskøbing.jpg");
+        std::fs::write(&unusable, "ikke et billede").unwrap();
+        set_photo(&app.state, 1, &named, NOW).unwrap();
+        set_photo(&app.state, 1, &unusable, NOW).unwrap();
+        set_photo(
+            &app.state,
+            1,
+            &app.dir.path().join("Zebulon mangler.png"),
+            NOW,
+        )
+        .unwrap();
+        remove_photo(&app.state, 1, NOW).unwrap();
         {
             let _failing = FailingWrites::start(app.dir.path(), &["staff"]);
             add(&app.state, &input("Zebulon Ærøskøbing", "ZÆRØ"), NOW).unwrap_err();
             update(&app.state, 1, &input("Zebulon Ærøskøbing", "ZÆRØ"), NOW).unwrap_err();
+            set_photo(&app.state, 1, &named, NOW).unwrap_err();
         }
 
         let lines = test_log::lines_from_this_test();
