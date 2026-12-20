@@ -17,6 +17,9 @@ import styles from './StaffListView.module.css';
 import { StaffRow, type StaffRowAction } from './StaffRow';
 import { unusablePictureText } from './staffText';
 
+const NO_PICKER =
+  'Vinduet til at vælge et billede kunne ikke åbnes. Billedet er ikke ændret. Prøv igen.';
+
 interface StaffListViewProps {
   /** Unsorted, as the core sends it. */
   staff: readonly StaffMember[];
@@ -42,7 +45,7 @@ export function StaffListView({
     null,
   );
   const [message, setMessage] = useState('');
-  /** The staff member whose chosen picture cannot be used, and why. */
+  /** The staff member whose picture cannot be chosen or used, and why. */
   const [unusable, setUnusable] = useState<{
     staffId: number;
     problem: string;
@@ -56,10 +59,16 @@ export function StaffListView({
   async function choosePhoto(member: StaffMember) {
     setMessage('');
     setUnusable(null);
-    const path = await pickPicturePath({
-      title: `Vælg et billede af ${member.name}`,
-      fileType: 'Billeder',
-    });
+    let path: string | null;
+    try {
+      path = await pickPicturePath({
+        title: `Vælg et billede af ${member.name}`,
+        fileType: 'Billeder',
+      });
+    } catch {
+      setUnusable({ staffId: member.id, problem: NO_PICKER });
+      return;
+    }
     if (path === null) return;
     await save(async () => {
       const result = await setStaffPhoto(member.id, path);
