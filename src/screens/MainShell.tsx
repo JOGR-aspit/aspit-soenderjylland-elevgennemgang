@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 
-import { closeWindow, type DatabaseInfo, type Scale, type Theme } from '../api';
+import { closeWindow, type DatabaseInfo, type Theme } from '../api';
 import { AppHeader } from '../components/AppHeader';
 import { BackupBanner } from '../components/BackupBanner';
 import { SaveBanner } from '../components/SaveBanner';
@@ -9,13 +9,13 @@ import { ActionPointsScreen } from './actionPoints/ActionPointsScreen';
 import { HistoryScreen } from './history/HistoryScreen';
 import styles from './MainShell.module.css';
 import { OverviewScreen } from './overview/OverviewScreen';
-import { forgetStudent, type ReviewMemory } from './review/reviewPlace';
 import { ReviewScreen } from './review/ReviewScreen';
 import { StaffScreen } from './staff/StaffScreen';
 import { StudentsScreen } from './students/StudentsScreen';
 import { UnsavedDialog, type Leaving } from './UnsavedDialog';
 import { useBackupProblem } from './useBackupProblem';
 import { useCloseWhenSaved } from './useCloseWhenSaved';
+import { useScreenMemory } from './useScreenMemory';
 import { useShellPlace, type SubScreen } from './useShellPlace';
 
 interface MainShellProps {
@@ -38,21 +38,8 @@ export function MainShell({
   const saver = useSaver();
   const { saving, retry, flush } = saver;
   const place = useShellPlace(flush);
-  const [reviewMemory, setReviewMemory] = useState<ReviewMemory | null>(null);
-  /** The overview's scale: kept while the window is open, never stored, so
-   * every meeting starts on Trivsel (features/trivsel-and-parathed.md). */
-  const [overviewScale, setOverviewScale] = useState<Scale>('wellbeing');
+  const memory = useScreenMemory();
   const [leaving, setLeaving] = useState<Leaving | null>(null);
-  const settingsRef = useRef<HTMLButtonElement>(null);
-  const returnToStudent =
-    place.returnTo?.to === 'student' ? place.returnTo.studentId : null;
-  const backToSettings = place.returnTo?.to === 'settings';
-
-  // Back from the staff list, focus goes to the button it was opened from,
-  // which stays in the header while the screens change.
-  useEffect(() => {
-    if (backToSettings) settingsRef.current?.focus();
-  }, [backToSettings]);
 
   const backup = useBackupProblem(database.backupProblem);
 
@@ -64,11 +51,6 @@ export function MainShell({
   async function openAnotherFile() {
     if (await flush()) onUseAnotherFile();
     else setLeaving('otherFile');
-  }
-
-  /** Nothing typed about a deleted student stays in the window. */
-  function forgetDrafts(studentId: number) {
-    setReviewMemory((memory) => memory && forgetStudent(memory, studentId));
   }
 
   function chooseAnotherFile() {
@@ -86,7 +68,7 @@ export function MainShell({
             saveOnce={saver.saveOnce}
             onBack={place.closeSubScreen}
             onDeleted={() => {
-              forgetDrafts(subScreen.studentId);
+              memory.forgetDeletedStudent(subScreen.studentId);
               place.showStudentDeleted();
             }}
             onUseAnotherFile={chooseAnotherFile}
@@ -112,10 +94,10 @@ export function MainShell({
         return (
           <ReviewScreen
             saver={saver}
-            memory={reviewMemory}
+            memory={memory.review}
             openAt={place.reviewAt}
-            takesFocus={!backToSettings}
-            onLeave={setReviewMemory}
+            takesFocus={!place.backToSettings}
+            onLeave={memory.setReview}
             onShowHistory={place.showHistory}
             onUseAnotherFile={chooseAnotherFile}
             filePath={database.path}
@@ -125,9 +107,9 @@ export function MainShell({
         return (
           <OverviewScreen
             flush={flush}
-            scale={overviewScale}
-            onScaleChange={setOverviewScale}
-            returnTo={returnToStudent}
+            scale={memory.overviewScale}
+            onScaleChange={memory.setOverviewScale}
+            returnTo={place.returnToStudent}
             onShowHistory={place.showHistory}
             onShowStudents={() => {
               place.showScreen('students');
@@ -150,7 +132,7 @@ export function MainShell({
           <StudentsScreen
             save={saver.save}
             studentDeleted={place.studentDeleted}
-            returnTo={returnToStudent}
+            returnTo={place.returnToStudent}
             onShowHistory={place.showHistory}
             onUseAnotherFile={chooseAnotherFile}
             filePath={database.path}
@@ -172,7 +154,7 @@ export function MainShell({
           onThemeChange={onThemeChange}
           onUseAnotherFile={chooseAnotherFile}
           onShowStaff={place.showStaff}
-          settingsRef={settingsRef}
+          settingsRef={place.settingsRef}
         />
         {retry && <SaveBanner path={database.path} onRetry={retry} />}
         {backup.problem && (
