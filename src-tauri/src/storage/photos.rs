@@ -280,7 +280,9 @@ mod tests {
         let fits = picture(10, 10, |_, _| RED);
         let large = png(dir.path(), "stor.png", &fits);
         // Padding after the picture's end, so only the size can refuse it.
-        let file = fs::OpenOptions::new().append(true).open(&large).unwrap();
+        // Opened for writing: Windows refuses to resize a file opened only
+        // to append to it.
+        let file = fs::OpenOptions::new().write(true).open(&large).unwrap();
         file.set_len(20 * 1024 * 1024 + 1).unwrap();
 
         assert_eq!(read_photo(&large), Err(UnusablePicture));
