@@ -503,6 +503,22 @@ describe('photos', () => {
     ).toBeNull();
   });
 
+  it('says so in the row when the file dialog cannot open', async () => {
+    const user = await showStaff([karen]);
+    vi.mocked(api.pickPicturePath).mockRejectedValueOnce(
+      new api.ApiError('unexpected'),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Vælg billede' }));
+
+    expect(
+      await within(rowOf('Karen Søgaard')).findByText(
+        'Vinduet til at vælge et billede kunne ikke åbnes. Billedet er ikke ændret. Prøv igen.',
+      ),
+    ).toBeVisible();
+    expect(api.setStaffPhoto).not.toHaveBeenCalled();
+  });
+
   it('changes nothing when the user cancels the file dialog', async () => {
     const user = await showStaff([karen]);
     vi.mocked(api.pickPicturePath).mockResolvedValueOnce(null);
