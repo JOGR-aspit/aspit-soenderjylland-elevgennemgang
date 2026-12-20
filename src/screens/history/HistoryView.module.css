@@ -34,15 +34,6 @@
   color: var(--on-surface-variant);
 }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--stack-sm) var(--stack-md);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 /* A readable measure for the summaries on a wide projector. */
 .entries {
   display: grid;

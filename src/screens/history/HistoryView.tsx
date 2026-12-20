@@ -3,7 +3,7 @@ import { useId, useRef, useState } from 'react';
 import type { History, StaffMember, Student } from '../../api';
 import { ColourStrip } from '../../components/ColourStrip';
 import { EntryDate, EntryText } from '../../components/PastEntry';
-import { StaffChip } from '../../components/StaffChip';
+import { StaffChipList } from '../../components/StaffChipList';
 import { coloursOf, SCALES } from '../../components/scales';
 import { useFocusOnChange } from '../../components/useFocusOnChange';
 import { semesterTitle } from '../../text/semesters';
@@ -111,13 +111,7 @@ function FocusChips({ focus }: { focus: readonly StaffMember[] }) {
       <span id={labelId} className={styles.focusLabel}>
         Fokus
       </span>
-      <ul aria-labelledby={labelId} className={styles.chips}>
-        {focus.map((member) => (
-          <li key={member.id}>
-            <StaffChip member={member} />
-          </li>
-        ))}
-      </ul>
+      <StaffChipList staff={focus} labelledBy={labelId} />
     </div>
   );
 }
