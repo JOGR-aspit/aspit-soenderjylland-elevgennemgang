@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as api from '../../api';
-import type { StartTerm, Student, StudentList } from '../../api';
+import type { StaffMember, StartTerm, Student, StudentList } from '../../api';
 import { MainShell } from '../MainShell';
 
 vi.mock('../../api', async (importOriginal) => {
@@ -25,6 +25,8 @@ vi.mock('../../api', async (importOriginal) => {
     updateStudent: vi.fn(),
     archiveStudent: vi.fn(),
     restoreStudent: vi.fn(),
+    listStaff: vi.fn(() => Promise.resolve([])),
+    setFocus: vi.fn(() => Promise.resolve()),
   };
 });
 
@@ -38,11 +40,12 @@ function student(
   start: StartTerm,
   semester: number | null,
   archivedOn?: string,
+  focus: number[] = [],
 ): Student {
   const id = nextId++;
   return archivedOn === undefined
-    ? { id, name, start, semester, current: true, archivedOn: null }
-    : { id, name, start, semester, current: false, archivedOn };
+    ? { id, name, start, semester, current: true, archivedOn: null, focus }
+    : { id, name, start, semester, current: false, archivedOn, focus };
 }
 
 function studentList(current: Student[], former: Student[] = []): StudentList {
@@ -541,5 +544,133 @@ describe('when saving fails', () => {
     expect(api.archiveStudent).toHaveBeenCalledTimes(2);
     expect(await screen.findByText('Gemt')).toBeInTheDocument();
     expect(screen.getByText('Ingen nuværende elever')).toBeVisible();
+  });
+});
+
+const staffMember = (id: number, name: string, initials: string) => ({
+  id,
+  name,
+  initials,
+  photo: null,
+});
+const karen: StaffMember = staffMember(1, 'Karen Søgaard', 'KASØ');
+const bo: StaffMember = staffMember(2, 'Bo Ravn', 'BORA');
+const lene: StaffMember = staffMember(3, 'Lene Dahl', 'LEDA');
+const ole: StaffMember = staffMember(4, 'Ole Bak', 'OLBA');
+
+describe('Fokus', () => {
+  beforeEach(() => {
+    vi.mocked(api.setFocus).mockClear();
+  });
+
+  it("shows each student's Fokus, current and former, sorted by name", async () => {
+    vi.mocked(api.listStaff).mockResolvedValue([karen, bo, lene]);
+    const user = await showStudents(
+      studentList(
+        [student('Mads Hansen', august(2025), 3, undefined, [1, 2])],
+        [student('Laura Due', january(2023), 8, '2026-11-02', [3])],
+      ),
+    );
+    await user.click(screen.getByLabelText('Vis tidligere elever'));
+
+    expect(
+      within(rowOf('Mads Hansen')).getByRole('button', {
+        name: 'Fokus: Bo Ravn og Karen Søgaard',
+      }),
+    ).toHaveTextContent(/FokusBORA.*KASØ/);
+    expect(
+      within(rowOf('Laura Due')).getByRole('button', {
+        name: 'Fokus: Lene Dahl',
+      }),
+    ).toBeVisible();
+  });
+
+  it('opens the picker, saves each tick at once, and goes back to the button', async () => {
+    vi.mocked(api.listStaff).mockResolvedValue([karen, bo]);
+    const user = await showStudents(
+      studentList([student('Mads Hansen', august(2025), 3, undefined, [1])]),
+    );
+    const button = within(rowOf('Mads Hansen')).getByRole('button', {
+      name: /^Fokus/,
+    });
+
+    await user.click(button);
+    const picker = screen.getByRole('dialog', { name: 'Fokus på Mads Hansen' });
+    const boBox = within(picker).getByRole('checkbox', { name: 'Bo Ravn' });
+    expect(boBox).toHaveFocus();
+    expect(
+      within(picker).getByRole('checkbox', { name: 'Karen Søgaard' }),
+    ).toBeChecked();
+
+    await user.keyboard(' ');
+    expect(api.setFocus).toHaveBeenLastCalledWith(1, [1, 2]);
+    expect(boBox).toBeChecked();
+    await user.click(
+      within(picker).getByRole('checkbox', { name: 'Karen Søgaard' }),
+    );
+    expect(api.setFocus).toHaveBeenLastCalledWith(1, [2]);
+
+    await user.click(within(picker).getByRole('button', { name: 'Luk' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const after = within(rowOf('Mads Hansen')).getByRole('button', {
+      name: 'Fokus: Bo Ravn',
+    });
+    expect(after).toHaveFocus();
+  });
+
+  it('says that no one is chosen, and how to add staff when there are none', async () => {
+    vi.mocked(api.listStaff).mockResolvedValue([]);
+    const user = await showStudents(
+      studentList([student('Mads Hansen', august(2025), 3)]),
+    );
+    const button = within(rowOf('Mads Hansen')).getByRole('button', {
+      name: 'Fokus: ingen valgt',
+    });
+    expect(button).toHaveTextContent('Ingen fokus');
+
+    await user.click(button);
+
+    expect(
+      within(screen.getByRole('dialog')).getByText(
+        /Der er ingen medarbejdere endnu\. Du tilføjer dem under Indstillinger, Medarbejdere\./,
+      ),
+    ).toBeVisible();
+  });
+
+  it('shows the first three chips and the number of the rest, and names everyone', async () => {
+    vi.mocked(api.listStaff).mockResolvedValue([karen, bo, lene, ole]);
+    await showStudents(
+      studentList([
+        student('Mads Hansen', august(2025), 3, undefined, [1, 2, 3, 4]),
+      ]),
+    );
+
+    const button = within(rowOf('Mads Hansen')).getByRole('button', {
+      name: 'Fokus: Bo Ravn, Karen Søgaard, Lene Dahl og Ole Bak',
+    });
+    expect(button).toHaveTextContent('+1');
+    expect(button).not.toHaveTextContent('OLBA');
+  });
+
+  it('keeps the tick and shows the save banner when Fokus cannot be saved', async () => {
+    vi.mocked(api.listStaff).mockResolvedValue([karen]);
+    vi.mocked(api.setFocus).mockRejectedValueOnce(
+      new api.ApiError('cannotWrite'),
+    );
+    const user = await showStudents(
+      studentList([student('Mads Hansen', august(2025), 3)]),
+    );
+    await user.click(
+      within(rowOf('Mads Hansen')).getByRole('button', { name: /^Fokus/ }),
+    );
+
+    await user.keyboard(' ');
+
+    expect(await screen.findByText('Ikke gemt')).toBeVisible();
+    expect(
+      within(screen.getByRole('dialog')).getByRole('checkbox', {
+        name: 'Karen Søgaard',
+      }),
+    ).toBeChecked();
   });
 });

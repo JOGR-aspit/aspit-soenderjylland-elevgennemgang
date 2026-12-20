@@ -119,6 +119,15 @@ pub fn remove_staff_photo(
 }
 
 #[tauri::command(async)]
+pub fn set_focus(
+    state: State<'_, AppState>,
+    student_id: i64,
+    staff_ids: Vec<i64>,
+) -> Result<(), AppError> {
+    staff::set_focus(&state, student_id, &staff_ids, now())
+}
+
+#[tauri::command(async)]
 pub fn review_page(state: State<'_, AppState>) -> Result<ReviewPage, AppError> {
     reviews::page(&state, today())
 }

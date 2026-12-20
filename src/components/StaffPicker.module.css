@@ -1,0 +1,75 @@
+/* Scrolls inside the dialog when there are many staff, so "Luk" stays in
+   view. */
+.groups {
+  display: grid;
+  gap: var(--stack-md);
+  max-height: min(32rem, calc(100vh - 16rem));
+  overflow-y: auto;
+}
+
+.group {
+  display: grid;
+  gap: var(--stack-xs);
+}
+
+.groupTitle {
+  font: var(--label-md);
+  color: var(--on-surface-variant);
+}
+
+.staff {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The native checkbox at 24 px, its label to the right (DESIGN.md Text
+   Inputs, Checkbox). */
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--stack-md);
+  min-height: var(--row-height);
+  padding: 0 var(--stack-sm);
+  border-radius: var(--rounded-sm);
+  font: var(--label-lg);
+  color: var(--on-surface);
+  cursor: pointer;
+}
+
+.option:hover {
+  background: var(--surface-container);
+}
+
+.checkbox {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+/* The chips line up whatever the initials, so the names do too. */
+.chip {
+  flex: none;
+  min-width: 6rem;
+}
+
+.name {
+  overflow-wrap: anywhere;
+}
+
+.initials {
+  color: var(--on-surface-variant);
+}
+
+.none {
+  font: var(--body-md);
+  color: var(--on-surface-variant);
+}
+
+.buttons {
+  display: flex;
+  gap: var(--stack-md);
+}

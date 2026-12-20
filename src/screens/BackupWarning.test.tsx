@@ -10,6 +10,7 @@ vi.mock('../api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api')>();
   return {
     ...actual,
+    listStaff: vi.fn(() => Promise.resolve([])),
     reviewPage: vi.fn(() =>
       Promise.resolve({
         today: '2026-12-09',

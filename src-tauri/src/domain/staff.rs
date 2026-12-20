@@ -56,6 +56,15 @@ pub fn same_initials(a: &str, b: &str) -> bool {
     a.to_uppercase() == b.to_uppercase()
 }
 
+/// The staff chosen for something, such as Fokus on a student: each staff
+/// member once, in the order of their IDs.
+pub fn each_once(staff_ids: &[i64]) -> Vec<i64> {
+    let mut chosen = staff_ids.to_vec();
+    chosen.sort_unstable();
+    chosen.dedup();
+    chosen
+}
+
 const fn is_danish_capital(letter: char) -> bool {
     matches!(letter, 'A'..='Z' | 'Æ' | 'Ø' | 'Å')
 }
@@ -100,6 +109,12 @@ mod tests {
     fn initials_are_the_same_whatever_the_case() {
         assert!(same_initials("KASØ", "kasø"));
         assert!(!same_initials("KASØ", "KASO"));
+    }
+
+    #[test]
+    fn chosen_staff_are_each_counted_once() {
+        assert_eq!(each_once(&[3, 1, 3, 2, 1]), [1, 2, 3]);
+        assert!(each_once(&[]).is_empty());
     }
 
     #[test]

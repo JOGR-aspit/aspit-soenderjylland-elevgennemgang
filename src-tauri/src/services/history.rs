@@ -7,6 +7,7 @@ use serde::Serialize;
 use crate::domain::reviews::Entry;
 use crate::domain::semester::semester_on;
 use crate::error::AppError;
+use crate::services::staff;
 use crate::services::students::Student;
 use crate::state::AppState;
 
@@ -36,7 +37,10 @@ pub struct History {
 
 pub fn history(state: &AppState, student_id: i64, today: NaiveDate) -> Result<History, AppError> {
     state.with_database(|database| {
-        let student = Student::on(database.student(student_id)?, today);
+        let focus = staff::focus_by_student(database)?
+            .remove(&student_id)
+            .unwrap_or_default();
+        let student = Student::on(database.student(student_id)?, focus, today);
         let reviews = database
             .student_reviews(student_id)?
             .into_iter()
@@ -190,6 +194,7 @@ mod tests {
                     "semester": 3,
                     "archivedOn": null,
                     "current": true,
+                    "focus": [],
                 },
                 "reviews": [
                     { "reviewId": 1, "heldOn": "2026-08-12", "semester": 3, "entry": null },

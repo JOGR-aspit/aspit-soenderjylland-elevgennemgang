@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react';
 import { useCallback, useId, useRef, useState } from 'react';
 
-import { reviewPage } from '../../api';
+import { listStaff, reviewPage } from '../../api';
 import { Button } from '../../components/Button';
 import { EmptyNote, EmptyState } from '../../components/EmptyState';
 import { ReadProblem } from '../../components/ReadProblem';
@@ -47,17 +47,24 @@ export function ReviewScreen({
 }: ReviewScreenProps) {
   const { flush } = saver;
   // Read after `flush`, so changes made just before the screen opened are
-  // in it.
-  const read = useCallback(() => flush().then(reviewPage), [flush]);
+  // in it. The staff are read with the page for the chips of each
+  // student's Fokus.
+  const read = useCallback(
+    () =>
+      flush()
+        .then(() => Promise.all([reviewPage(), listStaff()]))
+        .then(([page, staff]) => ({ page, staff })),
+    [flush],
+  );
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const page = useLoaded(read, headingRef);
+  const loaded = useLoaded(read, headingRef);
   /** The start dialog, and whether something typed was still unsaved when
    * it opened. */
   const [starting, setStarting] = useState<{ unsaved: boolean } | null>(null);
   const noStudentsId = useId();
 
-  if (page.state === 'loading') return null;
-  if (page.state === 'failed') {
+  if (loaded.state === 'loading') return null;
+  if (loaded.state === 'failed') {
     return (
       <div className={styles.screen}>
         <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
@@ -66,15 +73,16 @@ export function ReviewScreen({
         <ReadProblem
           path={filePath}
           message={CANNOT_READ}
-          failures={page.failures}
-          onRetry={page.reload}
+          failures={loaded.failures}
+          onRetry={loaded.reload}
           onUseAnotherFile={onUseAnotherFile}
         />
       </div>
     );
   }
 
-  const { latest, today, limits, canStart, earliestStartDate } = page.data;
+  const { page, staff } = loaded.data;
+  const { latest, today, limits, canStart, earliestStartDate } = page;
   // What was typed in the current review is saved before a new review can
   // make it read-only.
   const openStart = () => {
@@ -89,6 +97,7 @@ export function ReviewScreen({
           key={latest.review.id}
           headingRef={headingRef}
           latest={latest}
+          staff={staff}
           today={today}
           limits={limits}
           saver={saver}
@@ -131,7 +140,9 @@ export function ReviewScreen({
           replacesLatest={latest !== null}
           unsaved={starting.unsaved}
           save={saver.save}
-          onStarted={page.set}
+          onStarted={(started) => {
+            loaded.set({ page: started, staff });
+          }}
           onClose={() => {
             setStarting(null);
           }}

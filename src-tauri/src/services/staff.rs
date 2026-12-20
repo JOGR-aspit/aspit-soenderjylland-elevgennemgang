@@ -2,6 +2,7 @@
 //! and initials, and giving them a photo. Each write answers with the
 //! whole list.
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use base64::Engine;
@@ -164,6 +165,43 @@ pub fn remove_photo(
     })
 }
 
+/// Makes `staff_ids` the student's Fokus, in place of what they had
+/// (features/staff.md). Each staff member counts once. What was ticked
+/// lives in the interface, so the answer carries nothing back.
+pub fn set_focus(
+    state: &AppState,
+    student_id: i64,
+    staff_ids: &[i64],
+    now: NaiveDateTime,
+) -> Result<(), AppError> {
+    let chosen = staff::each_once(staff_ids);
+    backup::change_file(state, now, |database| {
+        database.student(student_id)?;
+        check_staff_exist(database, &chosen)?;
+        database.set_focus(student_id, &chosen)
+    })
+}
+
+/// Each student's Fokus, by student ID; a student without Fokus is left
+/// out.
+pub fn focus_by_student(database: &Database) -> Result<HashMap<i64, Vec<i64>>, AppError> {
+    let mut focus: HashMap<i64, Vec<i64>> = HashMap::new();
+    for (student_id, staff_id) in database.focus()? {
+        focus.entry(student_id).or_default().push(staff_id);
+    }
+    Ok(focus)
+}
+
+/// `StaffNotFound` unless every one of `staff_ids` is a staff member.
+fn check_staff_exist(database: &Database, staff_ids: &[i64]) -> Result<(), AppError> {
+    let known: Vec<i64> = database.staff()?.iter().map(|record| record.id).collect();
+    if staff_ids.iter().all(|id| known.contains(id)) {
+        Ok(())
+    } else {
+        Err(AppError::StaffNotFound)
+    }
+}
+
 /// The name and initials to store, or why they cannot be: the name is
 /// checked first, then the initials, then whether a staff member other
 /// than `except` has them.
@@ -224,7 +262,9 @@ impl From<StaffRecord> for StaffMember {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::services::test_support::{App, FailingWrites, NOW, app_with_new_file};
+    use crate::domain::semester::test_terms::august;
+    use crate::services::test_support::{App, FailingWrites, NOW, TODAY, app_with_new_file};
+    use crate::services::{history, reviews, students};
     use crate::storage::photos::test_pictures::{BLUE, RED, picture, png};
     use crate::test_log;
 
@@ -467,6 +507,112 @@ mod tests {
             remove_photo(&app.state, 7, NOW),
             Err(AppError::StaffNotFound)
         );
+    }
+
+    /// The Fokus of each student in the student list, by student ID.
+    fn focus_in_list(app: &App) -> Vec<(i64, Vec<i64>)> {
+        let list = students::list(&app.state, TODAY).unwrap();
+        list.current
+            .into_iter()
+            .chain(list.former)
+            .map(|student| (student.id, student.focus))
+            .collect()
+    }
+
+    /// Two students and three staff members.
+    fn app_with_students_and_staff() -> App {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.add_student("Åse Bøgh", august(2025));
+        app.add_staff_member("Karen Søgaard", "KASØ");
+        app.add_staff_member("Bo Berg", "BB");
+        app.add_staff_member("Lene Dahl", "LD");
+        app
+    }
+
+    #[test]
+    fn a_students_fokus_is_what_was_last_chosen() {
+        let app = app_with_students_and_staff();
+
+        set_focus(&app.state, 1, &[3, 1, 3], NOW).unwrap();
+        assert_eq!(
+            focus_in_list(&app),
+            [(1, vec![1, 3]), (2, vec![])],
+            "each staff member once"
+        );
+
+        set_focus(&app.state, 1, &[2], NOW).unwrap();
+        set_focus(&app.state, 2, &[2], NOW).unwrap();
+        assert_eq!(focus_in_list(&app), [(1, vec![2]), (2, vec![2])]);
+
+        set_focus(&app.state, 1, &[], NOW).unwrap();
+        assert_eq!(focus_in_list(&app), [(1, vec![]), (2, vec![2])]);
+    }
+
+    #[test]
+    fn a_former_student_keeps_their_fokus_and_it_can_still_change() {
+        let app = app_with_students_and_staff();
+        set_focus(&app.state, 1, &[1], NOW).unwrap();
+
+        students::archive(&app.state, 1, NOW).unwrap();
+        assert_eq!(focus_in_list(&app)[1], (1, vec![1]), "listed as former");
+
+        set_focus(&app.state, 1, &[1, 2], NOW).unwrap();
+        assert_eq!(focus_in_list(&app)[1], (1, vec![1, 2]));
+    }
+
+    #[test]
+    fn fokus_shows_in_a_history_and_on_the_review_screen() {
+        let app = app_with_students_and_staff();
+        app.start(TODAY);
+
+        set_focus(&app.state, 2, &[2, 1], NOW).unwrap();
+
+        assert_eq!(
+            history::history(&app.state, 2, TODAY)
+                .unwrap()
+                .student
+                .focus,
+            [1, 2]
+        );
+        let page = reviews::page(&app.state, TODAY).unwrap();
+        let focus: Vec<_> = page
+            .latest
+            .unwrap()
+            .entries
+            .into_iter()
+            .map(|entries| (entries.student_id, entries.focus))
+            .collect();
+        assert_eq!(focus, [(1, vec![]), (2, vec![1, 2])]);
+    }
+
+    #[test]
+    fn fokus_for_a_student_or_staff_member_that_does_not_exist_is_refused() {
+        let app = app_with_students_and_staff();
+        set_focus(&app.state, 1, &[1], NOW).unwrap();
+
+        assert_eq!(
+            set_focus(&app.state, 7, &[1], NOW),
+            Err(AppError::StudentNotFound)
+        );
+        assert_eq!(
+            set_focus(&app.state, 1, &[1, 9], NOW),
+            Err(AppError::StaffNotFound)
+        );
+        assert_eq!(focus_in_list(&app)[0], (1, vec![1]), "unchanged");
+    }
+
+    #[test]
+    fn a_failed_fokus_save_is_reported_and_changes_nothing() {
+        let app = app_with_students_and_staff();
+        set_focus(&app.state, 1, &[1], NOW).unwrap();
+
+        let failing = FailingWrites::start(app.dir.path(), &["focus"]);
+        let result = set_focus(&app.state, 1, &[2, 3], NOW);
+        drop(failing);
+
+        assert_eq!(result, Err(AppError::CannotWrite));
+        assert_eq!(focus_in_list(&app)[0], (1, vec![1]));
     }
 
     #[test]

@@ -1,0 +1,20 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--stack-xs);
+  white-space: nowrap;
+}
+
+.initials {
+  font: var(--label-md);
+}
+
+/* Announced, not shown: the initials stand for the name on screen. */
+.name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

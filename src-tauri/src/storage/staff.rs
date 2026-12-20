@@ -60,6 +60,36 @@ impl Database {
         found(changed)
     }
 
+    /// Every Fokus pair, as (student, staff member), by student and staff
+    /// member.
+    pub fn focus(&self) -> Result<Vec<(i64, i64)>, AppError> {
+        let mut statement = self
+            .conn
+            .prepare("SELECT student_id, staff_id FROM focus ORDER BY student_id, staff_id")
+            .map_err(on_read)?;
+        let rows = statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .map_err(on_read)?;
+        rows.map(|row| row.map_err(on_read)).collect()
+    }
+
+    /// Replaces a student's Fokus with `staff_ids`, in one transaction.
+    pub fn set_focus(&mut self, student_id: i64, staff_ids: &[i64]) -> Result<(), AppError> {
+        let transaction = self.conn.transaction().map_err(on_write)?;
+        transaction
+            .execute("DELETE FROM focus WHERE student_id = ?1", [student_id])
+            .map_err(on_write)?;
+        for staff_id in staff_ids {
+            transaction
+                .execute(
+                    "INSERT INTO focus (student_id, staff_id) VALUES (?1, ?2)",
+                    [student_id, *staff_id],
+                )
+                .map_err(on_write)?;
+        }
+        transaction.commit().map_err(on_write)
+    }
+
     /// Gives a staff member the photo, or takes theirs away with `None`.
     pub fn set_staff_photo(&mut self, id: i64, photo: Option<&[u8]>) -> Result<(), AppError> {
         let changed = self

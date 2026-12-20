@@ -31,6 +31,7 @@ import {
   reviewPage,
   saveEntry,
   savePdf,
+  setFocus,
   setStaffPhoto,
   setTheme,
   startReview,
@@ -150,6 +151,12 @@ describe('commands', () => {
 
     await removeStaffPhoto(1);
     expect(invoke).toHaveBeenLastCalledWith('remove_staff_photo', { id: 1 });
+
+    await setFocus(4, [1, 2]);
+    expect(invoke).toHaveBeenLastCalledWith('set_focus', {
+      studentId: 4,
+      staffIds: [1, 2],
+    });
 
     vi.mocked(invoke).mockRejectedValue({ kind: 'staffNotFound' });
     const error: unknown = await updateStaff(7, typed).catch((e: unknown) => e);

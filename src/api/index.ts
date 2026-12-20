@@ -194,6 +194,12 @@ export function removeStaffPhoto(id: number): Promise<StaffMember[]> {
   return call('remove_staff_photo', { id });
 }
 
+/** Makes `staffIds` the student's Fokus. Gives nothing back: what was
+ * ticked lives in the interface. */
+export function setFocus(studentId: number, staffIds: number[]): Promise<void> {
+  return call('set_focus', { studentId, staffIds });
+}
+
 /** The latest review with every entry, or what starting the first one
  * needs. */
 export function reviewPage(): Promise<ReviewPage> {

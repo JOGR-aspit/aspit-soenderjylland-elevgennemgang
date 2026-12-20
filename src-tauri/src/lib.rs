@@ -60,6 +60,7 @@ pub fn run() {
             commands::update_staff,
             commands::set_staff_photo,
             commands::remove_staff_photo,
+            commands::set_focus,
             commands::review_page,
             commands::start_review,
             commands::change_review_date,

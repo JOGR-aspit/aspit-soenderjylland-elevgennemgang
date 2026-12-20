@@ -65,6 +65,7 @@ const REVIEW: ReviewPage = {
       entry: null,
       previous: null,
       strip: [],
+      focus: [],
     })),
   },
 };

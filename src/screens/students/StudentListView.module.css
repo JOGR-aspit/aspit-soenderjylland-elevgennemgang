@@ -47,6 +47,7 @@
 }
 
 .rows {
+  container: student-rows / inline-size;
   margin: 0;
   padding: 0;
   list-style: none;
