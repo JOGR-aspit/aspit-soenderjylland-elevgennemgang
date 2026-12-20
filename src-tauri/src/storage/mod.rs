@@ -8,6 +8,7 @@ pub mod migrations;
 pub mod pdf;
 pub mod reviews;
 mod sqlite_errors;
+pub mod staff;
 pub mod students;
 
 #[cfg(test)]

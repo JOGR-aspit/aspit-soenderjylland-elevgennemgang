@@ -13,6 +13,7 @@ pub const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0001_students.sql"),
     include_str!("migrations/0002_reviews.sql"),
     include_str!("migrations/0003_ratings.sql"),
+    include_str!("migrations/0004_staff.sql"),
 ];
 
 /// The schema version a file has after all `migrations` have run.

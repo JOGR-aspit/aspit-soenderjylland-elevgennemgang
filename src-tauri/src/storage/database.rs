@@ -393,6 +393,61 @@ mod tests {
     }
 
     #[test]
+    fn a_file_from_before_staff_keeps_its_reviews_and_gets_the_staff_tables() {
+        let (_dir, path) = temp_path("elevgennemgang.sqlite");
+        let database =
+            Database::open_with_migrations(&path, OpenMode::Create, &MIGRATIONS[..3], |_| {})
+                .unwrap();
+        let review =
+            "INSERT INTO students (name, start_month) VALUES ('Mads Hansen', '2025-08-01');
+             INSERT INTO reviews (held_on) VALUES ('2026-12-09');
+             INSERT INTO review_participants (review_id, student_id) VALUES (1, 1);
+             INSERT INTO entries (review_id, student_id, wellbeing_colour, wellbeing_text,
+                     readiness_colour, readiness_text)
+                 VALUES (1, 1, 'yellow', 'Sover dårligt.', 'green', 'Klar til praktik.');
+             INSERT INTO action_points (entry_id, position, text) VALUES (1, 0, 'Ring til mor');";
+        database.connection().execute_batch(review).unwrap();
+        let before = rows_of(database.connection());
+        drop(database);
+
+        let database = Database::open(&path, OpenMode::Existing, |_| {}).unwrap();
+
+        let conn = database.connection();
+        assert_eq!(schema_version(conn), latest_version(MIGRATIONS));
+        for table in ["staff", "focus", "responsible_staff"] {
+            assert!(table_exists(conn, table), "{table} exists");
+        }
+        assert_eq!(rows_of(conn), before, "every review unchanged");
+    }
+
+    /// The rows of the tables a review is kept in, as text.
+    fn rows_of(conn: &Connection) -> Vec<String> {
+        [
+            "SELECT id, name, start_month FROM students",
+            "SELECT * FROM reviews",
+            "SELECT * FROM review_participants",
+            "SELECT * FROM entries",
+            "SELECT * FROM action_points",
+        ]
+        .iter()
+        .flat_map(|sql| {
+            let mut statement = conn.prepare(sql).unwrap();
+            let columns = statement.column_count();
+            statement
+                .query_map([], |row| {
+                    (0..columns)
+                        .map(|column| row.get::<_, rusqlite::types::Value>(column))
+                        .collect::<rusqlite::Result<Vec<_>>>()
+                        .map(|values| format!("{values:?}"))
+                })
+                .unwrap()
+                .collect::<rusqlite::Result<Vec<_>>>()
+                .unwrap()
+        })
+        .collect()
+    }
+
+    #[test]
     fn a_file_from_milestone_2_gets_the_review_tables_and_keeps_its_students() {
         let (_dir, path) = temp_path("elevgennemgang.sqlite");
         let database =
