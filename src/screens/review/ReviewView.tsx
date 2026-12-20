@@ -1,16 +1,11 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useState, type RefObject } from 'react';
 
-import {
-  saveEntry,
-  type EntryLimits,
-  type LatestReview,
-  type Review,
-} from '../../api';
+import type { EntryLimits, LatestReview, Review } from '../../api';
 import type { Saver } from '../../components/useSaver';
 import { NOT_STARTED_ON_REVIEW_DATE } from '../../text/semesters';
 import { groupBySemester } from '../semesterGroups';
 import { CurrentStudent } from './CurrentStudent';
-import { draftFor, entryFrom, type Draft } from './drafts';
+import { draftFor } from './drafts';
 import type { CursorStart } from './EntryEditor';
 import { ReviewDateDialog } from './ReviewDateDialog';
 import {
@@ -18,6 +13,7 @@ import {
   type ReviewMemory,
   type StudentInReview,
 } from './reviewPlace';
+import { useDrafts, useKeepOnLeave } from './useDrafts';
 import { ReviewStudentList } from './ReviewStudentList';
 import { NO_STUDENTS_IN_REVIEW } from './reviewText';
 import { ReviewToolbar } from './ReviewToolbar';
@@ -67,20 +63,12 @@ export function ReviewView({
   onStartNew,
 }: ReviewViewProps) {
   const [review, setReview] = useState<Review>(latest.review);
-  const [remembered] = useState(() =>
-    memory?.reviewId === latest.review.id ? memory : null,
-  );
-  // What was typed comes before the core's copy, which lacks any change
-  // that could not be saved.
-  const [drafts, setDrafts] = useState(
-    () =>
-      new Map(
-        latest.entries.map((each) => [
-          each.studentId,
-          remembered?.drafts.get(each.studentId) ?? draftFor(each.entry),
-        ]),
-      ),
-  );
+  const { remembered, drafts, change } = useDrafts({
+    latest,
+    memory,
+    saver,
+    onSaved: setReview,
+  });
   const [earlier] = useState(
     () =>
       new Map(
@@ -114,18 +102,12 @@ export function ReviewView({
   const current = ordered[index];
   const draft = current ? (drafts.get(current.id) ?? draftFor(null)) : null;
 
-  const kept = useRef<ReviewMemory | null>(null);
-  useEffect(() => {
-    kept.current =
-      currentId === undefined
-        ? null
-        : { reviewId: review.id, studentId: currentId, index, drafts };
-  }, [review.id, currentId, index, drafts]);
-  useEffect(
-    () => () => {
-      if (kept.current) onLeave(kept.current);
-    },
-    [onLeave],
+  useKeepOnLeave(
+    currentId === undefined
+      ? null
+      : { reviewId: review.id, studentId: currentId, index },
+    drafts,
+    onLeave,
   );
 
   function open(studentId: number | undefined) {
@@ -134,16 +116,6 @@ export function ReviewView({
     void saver.flush();
     setOpening(null);
     setCurrentId(studentId);
-  }
-
-  function change(studentId: number, next: Draft, now: boolean) {
-    setDrafts((all) => new Map(all).set(studentId, next));
-    const write = async () => {
-      setReview(await saveEntry(review.id, studentId, entryFrom(next)));
-    };
-    const key = `entry ${String(review.id)} ${String(studentId)}`;
-    if (now) void saver.save(write, key);
-    else saver.saveSoon(write, key);
   }
 
   useReviewShortcuts({
