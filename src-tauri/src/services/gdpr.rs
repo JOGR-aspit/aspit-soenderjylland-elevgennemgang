@@ -46,7 +46,7 @@ mod tests {
         App, FailingWrites, NOW, TODAY, app_with_new_file, config_dir, date, entry, files_in,
         rating,
     };
-    use crate::services::{database_file, history, reviews, students};
+    use crate::services::{database_file, history, reviews, staff, students};
     use crate::storage::backups::{BackupFailure, BackupProblem};
     use crate::storage::database::OpenMode;
     use crate::test_log;
@@ -137,6 +137,47 @@ mod tests {
                 .reviews
                 .len(),
             2
+        );
+    }
+
+    #[test]
+    fn deleting_a_student_takes_their_fokus_and_responsible_staff_and_leaves_the_staff() {
+        let app = app_with_new_file();
+        app.with_mads_and_ase();
+        let karen = staff::StaffInput {
+            name: "Karen Søgaard".into(),
+            initials: "KASØ".into(),
+        };
+        staff::add(&app.state, &karen, NOW).unwrap();
+        staff::set_focus(&app.state, 1, &[1], NOW).unwrap();
+        staff::set_focus(&app.state, 2, &[1], NOW).unwrap();
+        let mut typed = entry(Some(Red), SUMMARY, &[ACTION_POINT]);
+        typed.action_points[0].staff = vec![1];
+        app.save(2, 1, typed);
+        let mut kept = entry(None, "Ny i klassen.", &["Følg op"]);
+        kept.action_points[0].staff = vec![1];
+        app.save(2, 2, kept);
+        let pairs = |table: &str| -> i64 {
+            rusqlite::Connection::open(app.database_file())
+                .unwrap()
+                .query_row(&format!("SELECT count(*) FROM {table}"), [], |row| {
+                    row.get(0)
+                })
+                .unwrap()
+        };
+        assert_eq!((pairs("focus"), pairs("responsible_staff")), (2, 2));
+
+        app.delete(1).unwrap();
+
+        assert_eq!(
+            (pairs("focus"), pairs("responsible_staff")),
+            (1, 1),
+            "only Åse's are left"
+        );
+        assert_eq!(staff::list(&app.state).unwrap().len(), 1, "Karen stays");
+        assert_eq!(
+            staff::deletion_warning(&app.state, 1).unwrap().focus[0].name,
+            "Åse Jensen"
         );
     }
 

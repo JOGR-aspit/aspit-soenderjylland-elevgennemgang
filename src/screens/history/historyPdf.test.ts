@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { History, PdfBlock, Student } from '../../api';
-import { entry, rating } from '../../test/fixtures';
+import { entry, point, rating } from '../../test/fixtures';
 import { pdfDocument, pdfFileName } from './historyPdf';
 
 const mads: Student = {
@@ -46,6 +46,7 @@ describe("the PDF of a student's history", () => {
           entry: entry(null, ''),
         },
       ]),
+      [],
     );
 
     expect(document.title).toBe('Mads Bøgh');
@@ -81,13 +82,13 @@ describe("the PDF of a student's history", () => {
       current: false,
     };
 
-    expect(pdfDocument(history(former, [])).blocks[1]).toEqual(
+    expect(pdfDocument(history(former, []), []).blocks[1]).toEqual(
       block('text', 'Startede august 2025 · Tidligere elev siden 02-11-2026'),
     );
   });
 
   it('says so when the student has not taken part in a review', () => {
-    expect(pdfDocument(history(mads, [])).blocks.at(-1)).toEqual(
+    expect(pdfDocument(history(mads, []), []).blocks.at(-1)).toEqual(
       block('text', 'Eleven har ikke deltaget i nogen gennemgang'),
     );
   });
@@ -97,6 +98,7 @@ describe("the PDF of a student's history", () => {
       history(mads, [
         { reviewId: 1, heldOn: '2025-06-01', semester: null, entry: null },
       ]),
+      [],
     );
 
     expect(document.blocks).toContainEqual(
@@ -115,6 +117,53 @@ describe("the PDF's suggested file name", () => {
   it('leaves out what Windows does not allow in a file name', () => {
     expect(pdfFileName('Mads / Bo: "Ø"?*<>|\\', '2026-12-10')).toBe(
       'Elevgennemgang - Mads Bo Ø - 2026-12-10.pdf',
+    );
+  });
+});
+
+describe('staff in the PDF', () => {
+  const staff = [
+    { id: 1, name: 'Karen Søgaard', initials: 'KASØ', photo: null },
+    { id: 2, name: 'Bo Ravn', initials: 'BORA', photo: null },
+  ];
+
+  it("names the student's Fokus and each action point's responsible staff by full name", () => {
+    const document = pdfDocument(
+      history({ ...mads, focus: [1, 2] }, [
+        {
+          reviewId: 1,
+          heldOn: '2026-12-09',
+          semester: 3,
+          entry: {
+            ...entry('green', ''),
+            actionPoints: [
+              point('Ring til mor', [1, 2]),
+              point('Følg op', [1]),
+              point('Ros arbejdet'),
+            ],
+          },
+        },
+      ]),
+      staff,
+    );
+
+    expect(document.blocks.slice(0, 3)).toEqual([
+      block('title', 'Mads Bøgh'),
+      block('text', 'Startede august 2025'),
+      block('text', 'Fokus: Bo Ravn og Karen Søgaard'),
+    ]);
+    expect(document.blocks.filter(({ style }) => style === 'point')).toEqual([
+      block('point', 'Ring til mor (ansvarlige: Bo Ravn og Karen Søgaard)'),
+      block('point', 'Følg op (ansvarlig: Karen Søgaard)'),
+      block('point', 'Ros arbejdet'),
+    ]);
+  });
+
+  it('says nothing about Fokus for a student without', () => {
+    const document = pdfDocument(history(mads, []), staff);
+
+    expect(document.blocks.map(({ text }) => text)).not.toContain(
+      expect.stringContaining('Fokus'),
     );
   });
 });

@@ -75,7 +75,7 @@ None.
 
 ### Export
 
-- **IF** the user exports a student, **THEN** the PDF contains: the student's name, start term, archive date if archived, and for every review the student took part in, newest first: the date, the semester then, each scale's colour written as a word with the scale ("Trivsel: Gul", "Parathed: Ingen farve") followed by its text ([trivsel-and-parathed](trivsel-and-parathed.md)), and the action points. Reviews where the student had no entry say "Ingen vurdering i denne gennemgang". The PDF also gives the export date and "AspIT Sønderjylland" as the source.
+- **IF** the user exports a student, **THEN** the PDF contains: the student's name, start term, archive date if archived, the staff with Fokus on them by full name ("Fokus: Bo Ravn og Karen Søgaard", left out when no one has; [staff](staff.md)), and for every review the student took part in, newest first: the date, the semester then, each scale's colour written as a word with the scale ("Trivsel: Gul", "Parathed: Ingen farve") followed by its text ([trivsel-and-parathed](trivsel-and-parathed.md)), and the action points, each with its responsible staff by full name ("Ring til mor (ansvarlige: Bo Ravn og Karen Søgaard)"). Reviews where the student had no entry say "Ingen vurdering i denne gennemgang". The PDF also gives the export date and "AspIT Sønderjylland" as the source.
 - **IF** the student has never taken part in a review, **THEN** the PDF contains their details and the sentence "Eleven har ikke deltaget i nogen gennemgang".
 - The PDF is generated in the Rust core with Figtree embedded, so it shows æ, ø and å correctly without network access ([ARCHITECTURE.md](../ARCHITECTURE.md#4-decisions-and-trade-offs)).
 - Export reads data only. It changes nothing in the database file and does not trigger a backup.
@@ -89,6 +89,7 @@ None.
 - **IF** the database transaction fails, **THEN** it rolls back, the student is unchanged, and the user can try again. Backups are already gone at that point, which is acceptable: the session counts as having no backup again, so the next change makes a new one.
 - **IF** the deletion succeeds, **THEN** the session's normal first-change backup is not made from before the deletion. The new backup made after the deletion counts as the session's backup.
 - **IF** the student took part in a review in progress, **THEN** they disappear from that review, and its progress count changes.
+- **IF** staff had Fokus on the student or were responsible for their action points, **THEN** those pairs go with the student in the same transaction; the staff members themselves stay ([staff](staff.md)).
 
 ## 5. Negative Paths & Edge Cases (The "What-Ifs")
 

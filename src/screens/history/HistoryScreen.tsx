@@ -77,6 +77,7 @@ export function HistoryScreen({
         {loaded.state === 'loaded' && (
           <HistoryActions
             history={loaded.data.history}
+            staff={loaded.data.staff}
             flush={flush}
             saveOnce={saveOnce}
             onDeleted={onDeleted}

@@ -1,7 +1,12 @@
 import { Check, FileDown, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
-import { pickPdfPath, savePdf, type History } from '../../api';
+import {
+  pickPdfPath,
+  savePdf,
+  type History,
+  type StaffMember,
+} from '../../api';
 import { Button } from '../../components/Button';
 import { FilePath } from '../../components/FilePath';
 import { Notice } from '../../components/Notice';
@@ -20,6 +25,8 @@ type PdfOutcome =
 
 interface HistoryActionsProps {
   history: History;
+  /** Every staff member, whom the PDF names by full name. */
+  staff: readonly StaffMember[];
   flush: Saver['flush'];
   saveOnce: Saver['saveOnce'];
   /** The student is deleted; the history can no longer be shown. */
@@ -30,6 +37,7 @@ interface HistoryActionsProps {
  * over as a PDF or delete it for good (features/gdpr.md). */
 export function HistoryActions({
   history,
+  staff,
   flush,
   saveOnce,
   onDeleted,
@@ -54,7 +62,7 @@ export function HistoryActions({
       setPdf(null);
       setPdf({
         saved: true,
-        path: await savePdf(chosen, pdfDocument(history)),
+        path: await savePdf(chosen, pdfDocument(history, staff)),
       });
     } catch {
       setPdf({ saved: false, path: chosen });
