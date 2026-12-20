@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { sortByName } from './byName';
+import { sortByName, sortByNameOf } from './byName';
 
 const named = (...names: string[]) => names.map((name) => ({ name }));
 
@@ -25,5 +25,18 @@ describe('sorting by name', () => {
     const second = { name: 'Karen Søgaard', id: 2 };
 
     expect(sortByName([first, second])).toEqual([first, second]);
+  });
+
+  it('sorts things by the name of the person each is about', () => {
+    const points = [
+      { studentName: 'Åse Bøgh', text: 'a' },
+      { studentName: 'Bo Berg', text: 'b' },
+    ];
+
+    expect(
+      sortByNameOf(points, ({ studentName }) => studentName).map(
+        ({ text }) => text,
+      ),
+    ).toEqual(['b', 'a']);
   });
 });

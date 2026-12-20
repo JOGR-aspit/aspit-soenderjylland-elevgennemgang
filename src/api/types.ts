@@ -157,6 +157,35 @@ export type SaveStaffResult =
    * student's name, they cannot be saved anyway. */
   | { outcome: 'sameInitials'; other: StaffMember };
 
+/** A student a staff member is tied to, as the deletion warning names
+ * them. */
+export interface TiedStudent {
+  id: number;
+  name: string;
+}
+
+/** An action point a staff member is responsible for. */
+export interface TiedActionPoint {
+  studentId: number;
+  studentName: string;
+  text: string;
+}
+
+/** What deleting a staff member takes away, worked out by the core
+ * (FR-051). Unsorted; the interface sorts names for display. */
+export interface StaffDeletionWarning {
+  /** The current students they have Fokus on. */
+  focus: TiedStudent[];
+  /** YYYY-MM-DD: the latest review's date; null before the first. */
+  latestHeldOn: string | null;
+  /** Of current students, in the latest review. */
+  latestActionPoints: TiedActionPoint[];
+  /** In earlier reviews or of former students. */
+  otherActionPoints: number;
+  /** False for a plain question: no Fokus and no action points. */
+  tiesAnyone: boolean;
+}
+
 /** The result of choosing a picture for a staff member. Only `saved`
  * changed the file. */
 export type SetPhotoResult =

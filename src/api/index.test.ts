@@ -13,6 +13,7 @@ import {
   changeReviewDate,
   closeWindow,
   createDatabase,
+  deleteStaff,
   deleteStudent,
   initialTheme,
   onBackupProblem,
@@ -33,6 +34,7 @@ import {
   savePdf,
   setFocus,
   setStaffPhoto,
+  staffDeletionWarning,
   setTheme,
   startReview,
   studentHistory,
@@ -151,6 +153,14 @@ describe('commands', () => {
 
     await removeStaffPhoto(1);
     expect(invoke).toHaveBeenLastCalledWith('remove_staff_photo', { id: 1 });
+
+    await staffDeletionWarning(1);
+    expect(invoke).toHaveBeenLastCalledWith('staff_deletion_warning', {
+      id: 1,
+    });
+
+    await deleteStaff(1);
+    expect(invoke).toHaveBeenLastCalledWith('delete_staff', { id: 1 });
 
     await setFocus(4, [1, 2]);
     expect(invoke).toHaveBeenLastCalledWith('set_focus', {

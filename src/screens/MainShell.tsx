@@ -79,6 +79,8 @@ export function MainShell({
         return (
           <StaffScreen
             save={saver.save}
+            saveOnce={saver.saveOnce}
+            onStaffDeleted={memory.forgetDeletedStaff}
             onBack={place.closeSubScreen}
             onUseAnotherFile={chooseAnotherFile}
             filePath={database.path}

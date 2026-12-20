@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Colour, ReviewStudent } from '../../api';
-import { colours, entry } from '../../test/fixtures';
+import { colours, entry, point } from '../../test/fixtures';
 import { draftFor } from './drafts';
-import { forgetStudent, studentToOpen } from './reviewPlace';
+import { forgetStaff, forgetStudent, studentToOpen } from './reviewPlace';
 
 /** A student with a Trivsel colour and, if given, a Parathed one. */
 function student(
@@ -118,5 +118,37 @@ describe('forgetting a deleted student', () => {
     expect([...after.drafts.keys()]).toEqual([4]);
     expect(after.studentId).toBe(3);
     expect(memory.drafts.has(3)).toBe(true);
+  });
+});
+
+describe('forgetting a deleted staff member', () => {
+  it('drops them from every action point typed, and keeps the rest', () => {
+    const typed = {
+      ...entry('green', 'Trives.'),
+      actionPoints: [point('Ring til mor', [1, 2]), point('Følg op', [1])],
+    };
+    const memory = {
+      reviewId: 7,
+      studentId: 3,
+      index: 0,
+      drafts: new Map([
+        [3, draftFor(typed)],
+        [4, draftFor(null)],
+      ]),
+    };
+
+    const forgotten = forgetStaff(memory, 1);
+
+    expect(
+      forgotten.drafts
+        .get(3)
+        ?.actionPoints.map(({ text, staff }) => ({ text, staff })),
+    ).toEqual([
+      { text: 'Ring til mor', staff: [2] },
+      { text: 'Følg op', staff: [] },
+      { text: '', staff: [] },
+    ]);
+    expect(forgotten.drafts.get(3)?.wellbeing.text).toBe('Trives.');
+    expect(forgotten.studentId).toBe(3);
   });
 });

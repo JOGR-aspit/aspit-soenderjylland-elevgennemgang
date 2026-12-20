@@ -2,7 +2,11 @@ import { useState } from 'react';
 
 import type { Scale } from '../api';
 import type { ActionPointsBy } from './actionPoints/ActionPointsScreen';
-import { forgetStudent, type ReviewMemory } from './review/reviewPlace';
+import {
+  forgetStaff,
+  forgetStudent,
+  type ReviewMemory,
+} from './review/reviewPlace';
 
 /** What screens keep while the window is open, never in the file or the
  * configuration: where the review screen was and what was typed there,
@@ -20,6 +24,11 @@ export function useScreenMemory() {
     setReview((memory) => memory && forgetStudent(memory, studentId));
   }
 
+  /** A deleted staff member leaves every action point typed. */
+  function forgetDeletedStaff(staffId: number) {
+    setReview((memory) => memory && forgetStaff(memory, staffId));
+  }
+
   return {
     review,
     setReview,
@@ -28,5 +37,6 @@ export function useScreenMemory() {
     actionPointsBy,
     setActionPointsBy,
     forgetDeletedStudent,
+    forgetDeletedStaff,
   };
 }

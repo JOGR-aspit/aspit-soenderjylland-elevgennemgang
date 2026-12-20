@@ -12,7 +12,8 @@ import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { Notice } from '../../components/Notice';
 import { TextField } from '../../components/TextField';
-import type { Save } from '../../components/useSaver';
+import type { Save, Saver } from '../../components/useSaver';
+import { DeleteStaff } from './DeleteStaffDialog';
 import styles from './StaffDialog.module.css';
 import {
   initialsProblemText,
@@ -29,7 +30,10 @@ interface StaffDialogProps {
   /** The staff member to change, or null to add new staff. */
   member: StaffMember | null;
   save: Save;
+  saveOnce: Saver['saveOnce'];
   onSaved: (staff: StaffMember[]) => void;
+  /** The staff member was deleted; gives the list without them. */
+  onDeleted: (staffId: number, staff: StaffMember[]) => void;
   onClose: () => void;
 }
 
@@ -39,7 +43,9 @@ interface StaffDialogProps {
 export function StaffDialog({
   member,
   save,
+  saveOnce,
   onSaved,
+  onDeleted,
   onClose,
 }: StaffDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -148,6 +154,17 @@ export function StaffDialog({
           >
             Luk
           </Button>
+          {member && (
+            <DeleteStaff
+              member={member}
+              saveOnce={saveOnce}
+              className={styles.delete}
+              onDeleted={(staff) => {
+                dialogRef.current?.close();
+                onDeleted(member.id, staff);
+              }}
+            />
+          )}
           {!member && (
             <p role="status" className={styles.added}>
               {added && (

@@ -20,6 +20,7 @@ import type {
   SaveStaffResult,
   SaveStudentResult,
   SetPhotoResult,
+  StaffDeletionWarning,
   StaffInput,
   StaffMember,
   StartReviewResult,
@@ -67,6 +68,7 @@ export type {
   SaveStudentResult,
   Scale,
   SetPhotoResult,
+  StaffDeletionWarning,
   StaffInput,
   StaffMember,
   StartReviewResult,
@@ -192,6 +194,19 @@ export function setStaffPhoto(
 /** Takes a staff member's photo away. Gives the new list. */
 export function removeStaffPhoto(id: number): Promise<StaffMember[]> {
   return call('remove_staff_photo', { id });
+}
+
+/** What deleting the staff member would take away. */
+export function staffDeletionWarning(
+  id: number,
+): Promise<StaffDeletionWarning> {
+  return call('staff_deletion_warning', { id });
+}
+
+/** Deletes a staff member with their Fokus and responsibilities; the
+ * students and action points stay. Gives the new list. */
+export function deleteStaff(id: number): Promise<StaffMember[]> {
+  return call('delete_staff', { id });
 }
 
 /** Makes `staffIds` the student's Fokus. Gives nothing back: what was

@@ -15,7 +15,9 @@ use crate::services::history::{self, History};
 use crate::services::overview::{self, Overview};
 use crate::services::reviews::{self, DateOutcome, Review, ReviewPage, StartOutcome};
 use crate::services::settings;
-use crate::services::staff::{self, PhotoOutcome, StaffInput, StaffMember, StaffSaveOutcome};
+use crate::services::staff::{
+    self, PhotoOutcome, StaffDeletionWarning, StaffInput, StaffMember, StaffSaveOutcome,
+};
 use crate::services::students::{self, SaveOutcome, StudentInput, StudentList};
 use crate::state::AppState;
 use crate::storage::config::Theme;
@@ -116,6 +118,19 @@ pub fn remove_staff_photo(
     id: i64,
 ) -> Result<Vec<StaffMember>, AppError> {
     staff::remove_photo(&state, id, now())
+}
+
+#[tauri::command(async)]
+pub fn staff_deletion_warning(
+    state: State<'_, AppState>,
+    id: i64,
+) -> Result<StaffDeletionWarning, AppError> {
+    staff::deletion_warning(&state, id)
+}
+
+#[tauri::command(async)]
+pub fn delete_staff(state: State<'_, AppState>, id: i64) -> Result<Vec<StaffMember>, AppError> {
+    staff::delete(&state, id, now())
 }
 
 #[tauri::command(async)]

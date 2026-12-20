@@ -60,6 +60,8 @@ pub fn run() {
             commands::update_staff,
             commands::set_staff_photo,
             commands::remove_staff_photo,
+            commands::staff_deletion_warning,
+            commands::delete_staff,
             commands::set_focus,
             commands::review_page,
             commands::start_review,

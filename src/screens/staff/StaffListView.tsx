@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 
 import {
   pickPicturePath,
@@ -10,7 +10,7 @@ import {
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { useFocusAfterChange } from '../../components/useFocusAfterChange';
-import type { Save } from '../../components/useSaver';
+import type { Save, Saver } from '../../components/useSaver';
 import { sortByName } from '../byName';
 import { StaffDialog } from './StaffDialog';
 import styles from './StaffListView.module.css';
@@ -22,11 +22,22 @@ interface StaffListViewProps {
   staff: readonly StaffMember[];
   onChange: (staff: StaffMember[]) => void;
   save: Save;
+  saveOnce: Saver['saveOnce'];
+  /** Takes focus when a staff member's row is gone. */
+  headingRef: RefObject<HTMLHeadingElement | null>;
+  onDeleted: (staffId: number) => void;
 }
 
 /** The staff list's toolbar and rows (DESIGN.md Staff List), and the
  * dialog that adds and changes staff. */
-export function StaffListView({ staff, onChange, save }: StaffListViewProps) {
+export function StaffListView({
+  staff,
+  onChange,
+  save,
+  saveOnce,
+  headingRef,
+  onDeleted,
+}: StaffListViewProps) {
   const [dialog, setDialog] = useState<{ member: StaffMember | null } | null>(
     null,
   );
@@ -37,7 +48,7 @@ export function StaffListView({ staff, onChange, save }: StaffListViewProps) {
     problem: string;
   } | null>(null);
   const viewRef = useRef<HTMLDivElement>(null);
-  const focusAfterChange = useFocusAfterChange(staff, viewRef);
+  const focusAfterChange = useFocusAfterChange(staff, viewRef, headingRef);
   const focusOn = (staffId: number, action: StaffRowAction) => {
     focusAfterChange({ row: 'staff', id: staffId, action });
   };
@@ -125,6 +136,13 @@ export function StaffListView({ staff, onChange, save }: StaffListViewProps) {
         <StaffDialog
           member={dialog.member}
           save={save}
+          saveOnce={saveOnce}
+          onDeleted={(deleted, changed) => {
+            focusAfterChange('heading');
+            setMessage('Medarbejderen er slettet.');
+            onChange(changed);
+            onDeleted(deleted);
+          }}
           onSaved={(changed) => {
             if (dialog.member) {
               focusOn(dialog.member.id, 'edit');

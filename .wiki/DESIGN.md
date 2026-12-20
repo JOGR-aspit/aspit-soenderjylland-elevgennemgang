@@ -393,7 +393,7 @@ The left column of the review screen.
 ### Buttons
 
 - **Variants:** primary (`primary` fill, `on-primary` label), secondary (`outline` border, `on-surface` label), quiet (no fill and no border, `primary` label with its icon, `stack-md` side padding; hover fills `surface-container-high` and darkens the label to `primary-strong`), danger (a secondary button with its label and icon in `error`; hover fills `surface-container`), destructive (`error` fill, `on-error` label; hover fills `error-strong`).
-- **Danger and destructive** are for permanent deletion only. Danger opens the question, so the action reads as dangerous before the dialog opens; destructive answers it, only inside the dialog that asks ("Slet eleven helt" and "Slet eleven for altid").
+- **Danger and destructive** are for permanent deletion only. Danger opens the question, so the action reads as dangerous before the dialog opens; destructive answers it, only inside the dialog that asks ("Slet eleven helt" and "Slet eleven for altid"; "Slet medarbejderen" for both).
 - **Quiet** is for actions repeated on every row of a list, such as "Redigér", so the list reads as names first. Its icon and green verb mark it as an action; never use it for a screen's main action.
 - **Container:** `rounded-sm`, minimum height 48 px, `label-lg`.
 - **States:** hover darkens or lightens the fill by one tonal step; disabled uses 40 % opacity; focus uses the standard focus ring. No scale or movement.
@@ -419,6 +419,13 @@ The confirmation for permanent deletion (PRD FR-007, [gdpr](features/gdpr.md)).
 
 - **Anatomy:** title "Slet Mads Hansen helt?" with the student's name; the name and start term in `body-md` `on-surface-variant` ("Mads Hansen · Startede august 2025"), so two students with the same name can be told apart; then the explanation in `body-md`, one sentence group per line: "Alle vurderinger og handlinger for Mads Hansen bliver slettet. Det kan ikke fortrydes.", "Programmets sikkerhedskopier bliver også slettet og erstattet af en ny kopi uden Mads Hansen.", "PDF'er, kopier af filen og det gamle regneark skal I selv slette." and "Hvis Mads Hansen er nævnt i andre elevers vurderinger, bliver det ikke slettet. Tjek dem selv."; the text field "Skriv elevens navn for at bekræfte"; any notice; then "Annuller" (secondary) and "Slet eleven for altid" (destructive). "Annuller" comes first here, unlike other dialogs, so the safe choice is the first one reached.
 - **Behaviour:** "Slet eleven for altid" is disabled until the typed name, without leading and trailing spaces, matches the name exactly. Escape and "Annuller" close the dialog and delete nothing. Focus starts in the text field and is trapped in the dialog. Like the start dialog, it refuses while something typed cannot be saved: "Noget af det, du har skrevet, er ikke gemt endnu. Vælg Annuller og derefter Prøv igen øverst, før du sletter eleven." A backup that cannot be deleted gives the problem notice "En sikkerhedskopi kunne ikke slettes, så eleven er ikke slettet. Luk det program, der bruger filen, og prøv igen." with the copy's path in `body-sm` `on-surface-variant`; any other failure "Elevgennemgang kan ikke slette eleven i filen. Eleven er ikke slettet. Vælg Slet eleven for altid for at prøve igen." Afterwards Elever opens with focus on its heading and the status text "Eleven er slettet.", without the name.
+
+### Delete Staff Question
+
+The question before a staff member is deleted ([staff](features/staff.md), FR-051). "Slet medarbejderen" (danger, bin icon) in the edit dialog, apart from "Gem" and "Luk" at the end of the row, opens it over that dialog.
+
+- **Anatomy:** the title with the name and initials, "Slet Karen Søgaard (KASØ)?", so two staff with one name are told apart; then, in `body-md`, "Karen Søgaard har fokus på:" with the current students as a list, "Karen Søgaard er ansvarlig for disse handlinger fra gennemgangen 9. december 2026:" with each action point after its student's name, "Navnet fjernes også fra 12 andre handlinger." for those in earlier reviews or of former students, and "Det kan ikke fortrydes."; a staff member tied to no one gets "Karen Søgaard har ikke fokus på nogen elever og er ikke ansvarlig for nogen handlinger." instead. Long lists scroll inside the question. Then "Annuller" first and "Slet medarbejderen" (destructive), as in the delete student dialog. No name is typed to confirm: nothing about a student is lost, and the action points stay.
+- **Behaviour:** Escape and "Annuller" close only the question. A failed deletion keeps it open with the problem notice "Elevgennemgang kan ikke slette medarbejderen i filen. Medarbejderen er ikke slettet. Vælg Slet medarbejderen for at prøve igen." After the deletion both dialogs close, focus goes to the staff list's heading, and its status text says "Medarbejderen er slettet."
 
 ### Backup Warning
 
@@ -592,7 +599,7 @@ Colour, opacity and border transitions of 150 ms. Nothing else moves. With `pref
 - [ ] A full review can be run with the keyboard only (Alt+1/2/3, Alt+↑/↓, Alt+F, Enter, Tab)
 - [ ] Nothing moves or reorders while the typist is typing
 - [ ] Every save shows in the save status; a failed save shows an error that stays until resolved
-- [ ] Destructive actions require the typed-name confirmation
+- [ ] Deleting a student requires the typed-name confirmation; every destructive action asks first and says what is lost
 - [ ] Hover changes colour only, never size or position
 
 ### Accessibility
