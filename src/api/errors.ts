@@ -27,7 +27,7 @@ const ERROR_KINDS: readonly ErrorKind[] = [
   'noFileOpen',
   'studentNotFound',
   'staffNotFound',
-  'reviewClosed',
+  'entryClosed',
   'invalidEntry',
   'backupNotDeleted',
 ];

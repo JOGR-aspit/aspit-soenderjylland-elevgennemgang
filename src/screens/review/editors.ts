@@ -1,0 +1,83 @@
+import type { DatedEntry, ReviewPage, StudentEntries, Strip } from '../../api';
+import { coloursOf } from '../../components/scales';
+import { draftFor, type Draft } from './drafts';
+import type { ReviewMemory } from './reviewPlace';
+
+/** The vurdering in a student's editor (features/individual-reviews.md):
+ * its date, which vurdering it is, and what was typed. The screen keeps it
+ * while the window is open, also when nothing is typed yet. */
+export interface Editor {
+  /** YYYY-MM-DD, the date its saves name. */
+  heldOn: string;
+  /** "new" for a vurdering started on the screen, "latest" for the
+   * student's latest vurdering as the page has it. It decides what stands
+   * beside the editor and how the strip ends. */
+  holds: 'new' | 'latest';
+  draft: Draft;
+}
+
+/** A new vurdering, empty and dated `today`, the date the screen was read
+ * on. */
+export function newEditor(today: string): Editor {
+  return { heldOn: today, holds: 'new', draft: draftFor(null) };
+}
+
+/** The editors open when the screen opens: those it kept while the user was
+ * away, and the latest vurdering of each student who has one dated today,
+ * because a student has one vurdering a day. A kept new vurdering that the
+ * page now has as the student's latest is their latest. */
+export function openEditors(
+  page: ReviewPage,
+  memory: ReviewMemory | null,
+): Map<number, Editor> {
+  const editors = new Map<number, Editor>();
+  for (const student of page.list.students) {
+    const entries = page.entries.find(
+      ({ studentId }) => studentId === student.id,
+    );
+    const latest = entries?.latest ?? null;
+    const kept = memory?.editors.get(student.id);
+    if (kept) {
+      const stored = kept.holds === 'new' && latest?.heldOn === kept.heldOn;
+      editors.set(student.id, stored ? { ...kept, holds: 'latest' } : kept);
+    } else if (!student.canStart && latest) {
+      editors.set(student.id, {
+        heldOn: latest.heldOn,
+        holds: 'latest',
+        draft: draftFor(latest),
+      });
+    }
+  }
+  return editors;
+}
+
+/** The read-only vurdering beside the editor, or in its place without it:
+ * the student's latest without the editor ("Seneste vurdering"), and
+ * otherwise the one before the vurdering in the editor ("Forrige
+ * vurdering"). */
+export function pastEntryFor(
+  entries: StudentEntries | undefined,
+  editor: Editor | null,
+): { beside: 'latest' | 'previous'; entry: DatedEntry | null } {
+  if (!editor) return { beside: 'latest', entry: entries?.latest ?? null };
+  return {
+    beside: 'previous',
+    entry:
+      (editor.holds === 'new' ? entries?.latest : entries?.previous) ?? null,
+  };
+}
+
+/** The student's strip on the review screen: their most recent vurderinger
+ * as the core chose them, and with the editor open, its vurdering last,
+ * following the colours as they are chosen. */
+export function stripFor(
+  entries: StudentEntries | undefined,
+  editor: Editor | null,
+): Strip {
+  if (!entries) return [];
+  if (!editor) return entries.strip;
+  const swatch = { heldOn: editor.heldOn, colours: coloursOf(editor.draft) };
+  return editor.holds === 'new'
+    ? [...entries.stripBeforeNew, swatch]
+    : [...entries.strip.slice(0, -1), swatch];
+}

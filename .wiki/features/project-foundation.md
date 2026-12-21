@@ -113,10 +113,10 @@ Two places, as [ARCHITECTURE.md](../ARCHITECTURE.md) decides:
 
 Intended wording follows [DESIGN.md](../DESIGN.md#words-and-tone). The path follows each message in smaller text.
 
-- **Remembered file missing (for example on a removed USB stick or a renamed folder):** "Elevgennemgang kan ikke finde filen med jeres elever og gennemgange. Den kan være flyttet, omdøbt eller ligge på et USB-stik, der ikke er sat i." Actions: "Prøv igen" and "Find filen".
+- **Remembered file missing (for example on a removed USB stick or a renamed folder):** "Elevgennemgang kan ikke finde filen med jeres elever og vurderinger. Den kan være flyttet, omdøbt eller ligge på et USB-stik, der ikke er sat i." Actions: "Prøv igen" and "Find filen".
 - **File is not an Elevgennemgang database:** "Den valgte fil er ikke fra Elevgennemgang. Filen er ikke ændret." Action: "Vælg en anden fil".
 - **File made by a newer app version:** "Filen er lavet med en nyere udgave af Elevgennemgang. Installer den nyeste udgave for at åbne den. Filen er ikke ændret."
-- **Migration fails:** "Filen kunne ikke gøres klar til denne udgave af Elevgennemgang. Jeres elever og gennemgange er ikke ændret." Action: "Prøv igen". The file stays at the last successful schema version.
+- **Migration fails:** "Filen kunne ikke gøres klar til denne udgave af Elevgennemgang. Jeres elever og vurderinger er ikke ændret." Action: "Prøv igen". The file stays at the last successful schema version.
 - **File is read-only or the folder cannot be written:** "Elevgennemgang kan ikke gemme i filen. Måske er filen skrivebeskyttet, eller mappen er låst. Intet er ændret." Action: "Brug en anden fil".
 - **App configuration file is missing or unreadable:** the app starts as on first start and does not show an error.
 
@@ -145,7 +145,7 @@ Follows [DESIGN.md](../DESIGN.md): the light and dark token sets, the Figtree fo
 
 ### Layout
 
-- **Start screen:** centered on the canvas: the AspIT mark, the app name, a short explanation, "Elevgennemgang gemmer alle elever og gennemgange i én fil. Første gang opretter du filen. Bagefter åbner programmet den selv.", and the two actions stacked.
+- **Start screen:** centered on the canvas: the AspIT mark, the app name, a short explanation, "Elevgennemgang gemmer alle elever og vurderinger i én fil. Første gang opretter du filen. Bagefter åbner programmet den selv.", and the two actions stacked.
 - **Main shell:** the header from [DESIGN.md](../DESIGN.md#layout--spacing), with the navigation area empty until later milestones add items. The content area holds the current empty state.
 - **Settings menu:** at the right of the header. It shows "Fil:" with the current file name, and the action "Brug en anden fil".
 - **Window:** opens maximized, title "Elevgennemgang", minimum size 1280 × 720.

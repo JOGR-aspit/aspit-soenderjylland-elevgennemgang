@@ -1,6 +1,8 @@
-//! The rules for reviews (features/review.md): who takes part, which dates a
-//! review can have, and what is kept of an entry. A student is rated on two
-//! scales in each review (features/trivsel-and-parathed.md).
+//! The rules for the review screen and its entries, each a student's
+//! vurdering with its date (features/review.md,
+//! features/individual-reviews.md): who is on the screen, which entry a save
+//! goes to, how far today has come, and what is kept of an entry. A student
+//! is rated on two scales in each entry (features/trivsel-and-parathed.md).
 
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
@@ -14,7 +16,7 @@ pub const MAX_TEXT_CHARS: usize = 2000;
 /// The longest action point, in characters after trimming.
 pub const MAX_ACTION_POINT_CHARS: usize = 300;
 
-/// The colour a student gets on a scale in a review (Grøn, Gul, Rød).
+/// The colour a student gets on a scale in an entry (Grøn, Gul, Rød).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Colour {
@@ -56,37 +58,84 @@ impl<T> ByScale<T> {
     }
 }
 
-/// A student's colour on each scale in one review; `None` without one.
+/// A student's colour on each scale in one entry; `None` without one.
 pub type Colours = ByScale<Option<Colour>>;
 
-/// A student takes part in a review if they are current and have started by
-/// the review date (FR-011).
-pub fn takes_part(start: StartTerm, archived_on: Option<NaiveDate>, date: NaiveDate) -> bool {
-    students::is_current(archived_on) && semester_on(start, date).is_some()
+/// The semester today of a student on the review screen: one who is current
+/// and has started by `today` (FR-011). `None` for anyone else, who is not
+/// on it.
+pub fn listed_semester(
+    start: StartTerm,
+    archived_on: Option<NaiveDate>,
+    today: NaiveDate,
+) -> Option<u32> {
+    students::is_current(archived_on)
+        .then(|| semester_on(start, today))
+        .flatten()
 }
 
-/// How far a review has come.
+/// Which entry a save of a student's entry dated `held_on` goes to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SaveTo {
+    /// Their latest entry, which has that date.
+    Latest,
+    /// A new entry, which becomes their latest.
+    New,
+    /// None: an entry older than their latest is read-only (FR-019), and
+    /// an entry is never dated after today.
+    Refused,
+}
+
+/// Where a save of a student's entry dated `held_on` goes, given the date
+/// of their latest entry: a student has at most one entry a day, only their
+/// latest can change, and a new one must come after it.
+pub fn save_to(latest_on: Option<NaiveDate>, held_on: NaiveDate, today: NaiveDate) -> SaveTo {
+    match latest_on {
+        _ if held_on > today => SaveTo::Refused,
+        Some(latest) if latest == held_on => SaveTo::Latest,
+        Some(latest) if latest > held_on => SaveTo::Refused,
+        _ => SaveTo::New,
+    }
+}
+
+/// Whether "Start ny vurdering" is offered to a student whose latest entry
+/// is dated `latest_on`: they have no entry dated today.
+pub fn can_start(latest_on: Option<NaiveDate>, today: NaiveDate) -> bool {
+    save_to(latest_on, today, today) == SaveTo::New
+}
+
+/// How many of the students on the review screen have a Trivsel colour
+/// today.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Progress {
-    /// Students with a Trivsel colour.
+    /// Students with a Trivsel colour in an entry dated today.
     pub coloured: usize,
     pub total: usize,
-    /// Every student has a Trivsel colour, which is how a review shows as
-    /// done: there is no separate finish step. Parathed may be left out for
-    /// any student, so it does not count.
+    /// Every student has a Trivsel colour today, which is how a meeting
+    /// shows as done: there is no separate finish step. Parathed may be left
+    /// out for any student, so it does not count.
     pub complete: bool,
 }
 
-/// Whether a student with `colours` counts as done in a review: they have a
+/// Whether a student with `colours` today counts as done: they have a
 /// Trivsel colour. Parathed may be left out for any student, so it does not
 /// count.
 pub const fn is_rated(colours: Colours) -> bool {
     colours.wellbeing.is_some()
 }
 
-/// The progress of a review whose students have `colours`. A review without
-/// students is not complete, because nobody has been given a colour.
+/// Whether a student is marked "Mangler trivsel": they have an entry, whose
+/// `colours` are given, without a Trivsel colour. An entry always has
+/// content, because an empty one is not kept. Parathed may be left out, so
+/// nothing marks a missing Parathed colour.
+pub const fn lacks_wellbeing(colours: Option<Colours>) -> bool {
+    matches!(colours, Some(colours) if !is_rated(colours))
+}
+
+/// The progress today of the students on the review screen, whose entries
+/// dated today have `colours`. Without students it is not complete, because
+/// nobody has been given a colour.
 pub fn progress(colours: impl IntoIterator<Item = Colours>) -> Progress {
     let (coloured, total) = colours
         .into_iter()
@@ -97,35 +146,6 @@ pub fn progress(colours: impl IntoIterator<Item = Colours>) -> Progress {
         coloured,
         total,
         complete: total > 0 && coloured == total,
-    }
-}
-
-/// Why a review cannot be held on a date.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum DateProblem {
-    /// A review is started on the day it is held, so a later date is a
-    /// mistake that would lock the reviews before it.
-    AfterToday,
-    /// Before the review before it, which would change the reviews' order.
-    BeforeEarlier,
-    /// No student had started by the date, so the review would be empty.
-    NoStudents,
-}
-
-/// Whether a review can be held on `date`: not after `today`, and not before
-/// `earliest`, the date of the review before it. Two reviews can share a date.
-pub fn date_problem(
-    date: NaiveDate,
-    today: NaiveDate,
-    earliest: Option<NaiveDate>,
-) -> Option<DateProblem> {
-    if date > today {
-        Some(DateProblem::AfterToday)
-    } else if earliest.is_some_and(|earliest| date < earliest) {
-        Some(DateProblem::BeforeEarlier)
-    } else {
-        None
     }
 }
 
@@ -190,8 +210,8 @@ impl ActionPoint {
     }
 }
 
-/// One student's entry in one review, as typed or as stored: a rating on
-/// each scale and the action points.
+/// One student's entry, a vurdering, as typed or as stored: a rating on each
+/// scale and the action points.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Entry {
@@ -247,13 +267,6 @@ impl Entry {
             readiness: self.readiness.colour,
         }
     }
-
-    /// The entry has content but no Trivsel colour: the list marks it
-    /// "Mangler trivsel", and the overview treats its Trivsel as no colour.
-    /// Parathed may be left out, so nothing marks a missing Parathed colour.
-    pub const fn lacks_wellbeing(&self) -> bool {
-        self.wellbeing.colour.is_none()
-    }
 }
 
 #[cfg(test)]
@@ -301,46 +314,80 @@ mod tests {
     }
 
     #[test]
-    fn current_students_who_have_started_take_part() {
-        let review = date(2026, 12, 9);
+    fn current_students_who_have_started_are_on_the_review_screen() {
+        let today = date(2026, 12, 9);
 
-        assert!(takes_part(august(2025), None, review));
-        assert!(takes_part(august(2026), None, review));
-        assert!(!takes_part(january(2027), None, review), "starts later");
-        assert!(
-            !takes_part(august(2025), Some(date(2026, 11, 1)), review),
+        assert_eq!(listed_semester(august(2025), None, today), Some(3));
+        assert_eq!(listed_semester(august(2026), None, today), Some(1));
+        assert_eq!(
+            listed_semester(january(2027), None, today),
+            None,
+            "starts later"
+        );
+        assert_eq!(
+            listed_semester(august(2025), Some(date(2026, 11, 1)), today),
+            None,
             "a former student"
         );
     }
 
     #[test]
-    fn a_student_takes_part_from_the_first_day_of_their_term() {
-        assert!(takes_part(august(2026), None, date(2026, 8, 1)));
-        assert!(!takes_part(august(2026), None, date(2026, 7, 31)));
+    fn a_student_is_on_the_review_screen_from_the_first_day_of_their_term() {
+        assert_eq!(
+            listed_semester(august(2026), None, date(2026, 8, 1)),
+            Some(1)
+        );
+        assert_eq!(listed_semester(august(2026), None, date(2026, 7, 31)), None);
     }
 
     #[test]
-    fn a_review_date_is_not_after_today() {
+    fn a_save_on_the_date_of_the_latest_entry_changes_it() {
         let today = date(2026, 12, 9);
 
-        assert_eq!(date_problem(today, today, None), None);
+        assert_eq!(save_to(Some(today), today, today), SaveTo::Latest);
         assert_eq!(
-            date_problem(date(2026, 12, 10), today, None),
-            Some(DateProblem::AfterToday)
+            save_to(Some(date(2026, 8, 12)), date(2026, 8, 12), today),
+            SaveTo::Latest,
+            "also an older latest entry"
         );
     }
 
     #[test]
-    fn a_review_date_is_not_before_the_review_before_it() {
+    fn a_save_after_the_latest_entry_makes_a_new_one() {
         let today = date(2026, 12, 9);
-        let earlier = Some(date(2026, 8, 12));
 
-        assert_eq!(date_problem(date(2026, 8, 12), today, earlier), None);
-        assert_eq!(date_problem(date(2026, 10, 1), today, earlier), None);
+        assert_eq!(save_to(None, today, today), SaveTo::New);
+        assert_eq!(save_to(Some(date(2026, 8, 12)), today, today), SaveTo::New);
         assert_eq!(
-            date_problem(date(2026, 8, 11), today, earlier),
-            Some(DateProblem::BeforeEarlier)
+            save_to(
+                Some(date(2026, 12, 8)),
+                date(2026, 12, 9),
+                date(2026, 12, 10)
+            ),
+            SaveTo::New,
+            "the date the screen was read on, after midnight"
         );
+    }
+
+    #[test]
+    fn an_entry_older_than_the_latest_or_after_today_is_refused() {
+        let today = date(2026, 12, 9);
+
+        assert_eq!(
+            save_to(Some(today), date(2026, 8, 12), today),
+            SaveTo::Refused,
+            "older than the latest"
+        );
+        assert_eq!(save_to(None, date(2026, 12, 10), today), SaveTo::Refused);
+    }
+
+    #[test]
+    fn a_student_with_an_entry_dated_today_cannot_start_another() {
+        let today = date(2026, 12, 9);
+
+        assert!(can_start(None, today));
+        assert!(can_start(Some(date(2026, 12, 8)), today));
+        assert!(!can_start(Some(today), today), "one a day");
     }
 
     #[test]
@@ -441,16 +488,17 @@ mod tests {
         let kept = entry(None, "", &["Ring til mor"]).clean().unwrap().unwrap();
         let only_readiness = readiness(Some(Colour::Green), "").clean().unwrap().unwrap();
 
-        assert!(kept.lacks_wellbeing());
-        assert!(only_readiness.lacks_wellbeing());
-        assert!(!entry(Some(Colour::Red), "", &[]).lacks_wellbeing());
+        assert!(lacks_wellbeing(Some(kept.colours())));
+        assert!(lacks_wellbeing(Some(only_readiness.colours())));
+        assert!(!lacks_wellbeing(Some(coloured(Some(Colour::Red), None))));
+        assert!(!lacks_wellbeing(None), "no entry at all");
     }
 
     #[test]
     fn a_missing_parathed_colour_is_not_marked() {
         let without_readiness = entry(Some(Colour::Yellow), "", &[]);
 
-        assert!(!without_readiness.lacks_wellbeing());
+        assert!(!lacks_wellbeing(Some(without_readiness.colours())));
         assert_eq!(
             without_readiness.colours(),
             coloured(Some(Colour::Yellow), None)
@@ -481,7 +529,7 @@ mod tests {
     }
 
     #[test]
-    fn a_review_is_complete_when_every_student_has_a_trivsel_colour() {
+    fn today_is_complete_when_every_student_has_a_trivsel_colour() {
         let green = Some(Colour::Green);
         assert_eq!(
             progress([
@@ -506,7 +554,7 @@ mod tests {
     }
 
     #[test]
-    fn a_review_without_students_is_not_complete() {
+    fn a_screen_without_students_is_not_complete() {
         assert_eq!(
             progress([]),
             Progress {

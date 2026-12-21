@@ -33,7 +33,7 @@ interface FileScreenProps {
 }
 
 const START_TEXT =
-  'Elevgennemgang gemmer alle elever og gennemgange i én fil. Første gang opretter du filen. Bagefter åbner programmet den selv.';
+  'Elevgennemgang gemmer alle elever og vurderinger i én fil. Første gang opretter du filen. Bagefter åbner programmet den selv.';
 const CREATE_LABEL = 'Opret en ny fil';
 const OPEN_LABEL = 'Åbn en fil, I allerede har';
 /** The file dialogs' name for the app's files. */

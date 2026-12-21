@@ -26,75 +26,69 @@ pub struct Swatch {
 /// comes before the swatches of a student with few entries.
 pub type Strip = Vec<Option<Swatch>>;
 
-/// One entry in a student's colour history.
-struct Placed {
-    review_id: i64,
-    swatch: Swatch,
-}
-
 /// Every student's entries, oldest first, with their colours.
 pub struct ColourHistory {
-    by_student: HashMap<i64, Vec<Placed>>,
+    by_student: HashMap<i64, Vec<Swatch>>,
 }
 
 impl ColourHistory {
     pub fn read(database: &Database) -> Result<Self, AppError> {
-        let mut by_student: HashMap<i64, Vec<Placed>> = HashMap::new();
+        let mut by_student: HashMap<i64, Vec<Swatch>> = HashMap::new();
         for record in database.entry_colours()? {
             by_student
                 .entry(record.student_id)
                 .or_default()
-                .push(Placed {
-                    review_id: record.review_id,
-                    swatch: Swatch {
-                        held_on: record.held_on,
-                        colours: record.colours,
-                    },
+                .push(Swatch {
+                    held_on: record.held_on,
+                    colours: record.colours,
                 });
         }
         Ok(Self { by_student })
     }
 
-    /// The student's strip on the overview: their most recent entries.
+    /// The student's strip on the overview, and on the review screen while
+    /// it shows their latest entry or has it in the editor: their most
+    /// recent entries.
     pub fn strip(&self, student_id: i64) -> Strip {
-        history::recent_places(&self.swatches(student_id, None))
+        history::recent_places(self.swatches(student_id))
     }
 
-    /// The student's strip on the review screen, before their entry in the
-    /// review `review_id`, whose swatch the interface adds.
-    pub fn strip_before_review(&self, student_id: i64, review_id: i64) -> Strip {
-        history::recent_places_before_editor(&self.swatches(student_id, Some(review_id)))
+    /// The student's strip on the review screen before a new entry in the
+    /// editor, whose swatch the interface adds.
+    pub fn strip_before_new(&self, student_id: i64) -> Strip {
+        history::recent_places_before_editor(self.swatches(student_id))
     }
 
     /// The date of the student's latest entry; `None` without one.
     pub fn latest_on(&self, student_id: i64) -> Option<NaiveDate> {
-        self.placed(student_id)
+        self.swatches(student_id)
             .last()
-            .map(|placed| placed.swatch.held_on)
+            .map(|swatch| swatch.held_on)
+    }
+
+    /// The colours of the student's entry dated `date`; `None` without one.
+    /// Of two on that date, the newer.
+    pub fn colours_on(&self, student_id: i64, date: NaiveDate) -> Option<Colours> {
+        self.swatches(student_id)
+            .iter()
+            .rev()
+            .find(|swatch| swatch.held_on == date)
+            .map(|swatch| swatch.colours)
     }
 
     /// Whether the student has dropped on each scale, over all their entries
     /// (FR-022).
     pub fn colour_drops(&self, student_id: i64) -> ByScale<Option<ColourDrop>> {
         let colours: Vec<Colours> = self
-            .placed(student_id)
+            .swatches(student_id)
             .iter()
-            .map(|placed| placed.swatch.colours)
+            .map(|swatch| swatch.colours)
             .collect();
         history::colour_drops(&colours)
     }
 
-    /// The student's swatches, oldest first, without their entry in the
-    /// review `left_out`.
-    fn swatches(&self, student_id: i64, left_out: Option<i64>) -> Vec<Swatch> {
-        self.placed(student_id)
-            .iter()
-            .filter(|placed| Some(placed.review_id) != left_out)
-            .map(|placed| placed.swatch)
-            .collect()
-    }
-
-    fn placed(&self, student_id: i64) -> &[Placed] {
+    /// The student's swatches, oldest first.
+    fn swatches(&self, student_id: i64) -> &[Swatch] {
         self.by_student.get(&student_id).map_or(&[], Vec::as_slice)
     }
 }

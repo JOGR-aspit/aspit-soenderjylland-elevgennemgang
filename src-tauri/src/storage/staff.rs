@@ -343,9 +343,8 @@ mod tests {
             .execute_batch(
                 "INSERT INTO students (name, start_month) VALUES ('Mads Hansen', '2025-08-01');
                  INSERT INTO students (name, start_month) VALUES ('Åse Bøgh', '2025-08-01');
-                 INSERT INTO reviews (held_on) VALUES ('2026-12-09');
-                 INSERT INTO review_participants (review_id, student_id) VALUES (1, 1), (1, 2);
-                 INSERT INTO entries (review_id, student_id, wellbeing_text) VALUES (1, 1, '');
+                 INSERT INTO entries (student_id, held_on, wellbeing_text)
+                     VALUES (1, '2026-12-09', '');
                  INSERT INTO action_points (entry_id, position, text)
                      VALUES (1, 0, 'Ring til mor'), (1, 1, 'Følg op');
                  INSERT INTO staff (name, initials) VALUES ('Karen Søgaard', 'KASØ');

@@ -30,7 +30,7 @@ interface ActionPointsScreenProps {
   onByChange: (by: ActionPointsBy) => void;
   /** Opens the review screen at a student, to correct their action
    * points. */
-  onOpenStudent: (reviewId: number, studentId: number) => void;
+  onOpenStudent: (studentId: number) => void;
   onUseAnotherFile: () => void;
   /** The open file, which a problem reading it names. */
   filePath: string;
@@ -104,9 +104,7 @@ export function ActionPointsScreen({
             by={by}
             list={list}
             staff={loaded.data.staff}
-            onOpenStudent={(studentId) => {
-              onOpenStudent(list.reviewId, studentId);
-            }}
+            onOpenStudent={onOpenStudent}
           />
         ) : (
           <EmptyState

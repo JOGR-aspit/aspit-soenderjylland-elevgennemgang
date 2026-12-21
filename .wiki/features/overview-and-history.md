@@ -40,7 +40,7 @@ None beyond navigation: choosing a student, choosing a swatch in a history, and 
 - **History header:** the student's name and start term. A current student also gets their semester today ("Starter senere" if not started); an archived student gets the archive date instead, because their semester today would keep counting after they left and mean nothing. After it, "Fokus" and the chips of the staff with Fokus on the student now, sorted by name, or nothing when no one has ([staff](staff.md)). Fokus has no history, so the earlier vurderinger show today's Fokus too.
 - **History strip:** one swatch for every vurdering of the student, oldest left, newest right: its colour, or the empty swatch without one.
 - **History entries:** every vurdering of the student, newest first: its date, each scale's swatch, colour and text, and the action points.
-- **Review screen strip:** in the left column, above the previous entry, 6 places: the student's own 5 most recent vurderinger before the review in progress, with blank places first for a student with fewer, and then the review in progress. Its swatch changes as soon as the user picks a colour.
+- **Review screen strip:** in the left column, above the stored vurdering, 6 places for the student's own most recent vurderinger, with blank places first for a student with fewer. With the editor open, the last place is the vurdering in the editor, and its swatch changes as soon as the user picks a colour; for a new vurdering, the 5 most recent stored ones come before it.
 
 ### Persistent Data
 
@@ -64,7 +64,7 @@ None. This feature only reads data that [students](students.md) and [review](rev
 3. **Action:** The user selects a swatch in the strip.
 4. **System Response:** The view scrolls to that vurdering and moves focus to it.
 5. **Action:** The user chooses "Tilbage" or presses Escape.
-6. **Success State:** The user is back where they came from. On the review screen, the same student is open with focus in the Trivsel text.
+6. **Success State:** The user is back where they came from. On the review screen, the same student is open with focus where they start: in the Trivsel text with the editor open, otherwise on "Start ny vurdering".
 
 ## 4. Logical Constraints (The "Rules of the Road")
 
@@ -79,7 +79,7 @@ The rule is a pure function in the Rust domain module ([ARCHITECTURE.md](../ARCH
 - **IF** a student's most recent entry with a colour on the scale shown is worse than their entry with a colour on that scale before it, **THEN** the overview marks the student "Faldet". Green to yellow, green to red and yellow to red all count.
 - **IF** the student has fewer than two entries with a colour, **THEN** there is no marker.
 - **IF** the student's latest vurdering has no colour, **THEN** the rule still compares their two most recent coloured vurderinger. An unaddressed drop stays visible until a later colour replaces it. The two vurderinger compared can therefore lie before the 6 visible places; the student's history shows them.
-- **IF** a review is in progress, **THEN** a colour recorded in it counts as the most recent entry, so a drop shows in the overview as soon as it is recorded.
+- **IF** a colour is saved on Gennemgang, **THEN** it counts in the overview straight away, so a drop shows as soon as it is recorded.
 
 ### Which students the overview shows (FR-021)
 
@@ -89,7 +89,7 @@ The rule is a pure function in the Rust domain module ([ARCHITECTURE.md](../ARCH
 
 ### Navigation (FR-024)
 
-- **IF** the user opens a history from the review screen, **THEN** going back returns to the same student and review, and nothing in the review changes.
+- **IF** the user opens a history from the review screen, **THEN** going back returns to the same student, with the editor open if it was and what was typed.
 - **IF** the user opens a history while a save is pending on the review screen, **THEN** the pending change is saved first, as [review](review.md) requires for any change of screen.
 
 ## 5. Negative Paths & Edge Cases (The "What-Ifs")
@@ -141,7 +141,7 @@ Danish. The drop marker reads "Faldet", as [DESIGN.md](../DESIGN.md#drop-marker)
 - [ ] Unit tests in Rust cover the drop rule: green to yellow, yellow to red, green to red, no change, an improvement, fewer than two coloured entries, and a skipped latest review (FR-022)
 - [ ] A drop recorded in the review in progress shows in the overview straight away (FR-022)
 - [ ] A history opens from an overview row, from the review screen with "Se historik" or Alt+H, and from the "Elever" list, including for an archived student (FR-024)
-- [ ] Going back from a history opened on the review screen returns to the same student with focus in the Trivsel text
+- [ ] Going back from a history opened on the review screen returns to the same student with focus where they start
 - [ ] Selecting a swatch in a history scrolls to and focuses that vurdering
-- [ ] The review screen strips update as soon as a colour is chosen for the current student
+- [ ] The review screen strips update as soon as a colour is chosen in the editor
 - [ ] With 50 students and 30 reviews, the overview and a history each open in under 200 ms on the meeting laptop (NFR-01)

@@ -10,7 +10,6 @@ import {
   addStudent,
   ApiError,
   archiveStudent,
-  changeReviewDate,
   closeWindow,
   createDatabase,
   deleteStaff,
@@ -36,7 +35,6 @@ import {
   setStaffPhoto,
   staffDeletionWarning,
   setTheme,
-  startReview,
   studentHistory,
   updateStaff,
   updateStudent,
@@ -174,38 +172,33 @@ describe('commands', () => {
   });
 
   it('calls the review commands with their arguments', async () => {
-    vi.mocked(invoke).mockResolvedValue({ outcome: 'changed' });
+    vi.mocked(invoke).mockResolvedValue({ students: [] });
 
     await reviewPage();
     expect(invoke).toHaveBeenLastCalledWith('review_page', {});
-
-    await startReview('2026-12-09');
-    expect(invoke).toHaveBeenLastCalledWith('start_review', {
-      date: '2026-12-09',
-    });
-
-    await changeReviewDate(2, '2026-12-01');
-    expect(invoke).toHaveBeenLastCalledWith('change_review_date', {
-      reviewId: 2,
-      date: '2026-12-01',
-    });
 
     const entry = {
       wellbeing: { colour: 'yellow', text: 'Trives.' },
       readiness: { colour: null, text: 'Søger praktik.' },
       actionPoints: [{ text: 'Ring til mor', staff: [2] }],
     } as const;
-    await saveEntry(2, 5, {
-      ...entry,
-      actionPoints: entry.actionPoints.map((point) => ({
-        ...point,
-        staff: [...point.staff],
-      })),
-    });
+    await saveEntry(
+      5,
+      '2026-12-01',
+      {
+        ...entry,
+        actionPoints: entry.actionPoints.map((point) => ({
+          ...point,
+          staff: [...point.staff],
+        })),
+      },
+      '2026-12-09',
+    );
     expect(invoke).toHaveBeenLastCalledWith('save_entry', {
-      reviewId: 2,
       studentId: 5,
+      heldOn: '2026-12-01',
       entry,
+      today: '2026-12-09',
     });
 
     await overview();
@@ -221,7 +214,7 @@ describe('commands', () => {
   });
 
   it('knows the review error kinds', async () => {
-    for (const kind of ['reviewClosed', 'invalidEntry'] as const) {
+    for (const kind of ['entryClosed', 'invalidEntry'] as const) {
       vi.mocked(invoke).mockRejectedValue({ kind });
       const error: unknown = await reviewPage().catch((e: unknown) => e);
       expect((error as ApiError).kind).toBe(kind);

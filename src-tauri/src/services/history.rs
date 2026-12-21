@@ -87,13 +87,10 @@ mod tests {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
         let first = entry(Some(Green), "Trives.", &["Ring til mor"]);
-        app.start(date(2026, 8, 12));
-        app.save(1, 1, first.clone());
-        app.start(date(2026, 8, 12));
         app.add_student("Åse Bøgh", august(2026));
-        app.start(TODAY);
-        app.save(3, 1, entry(None, "Sover dårligt.", &[]));
-        app.save(3, 2, entry(Some(Red), "", &[]));
+        app.save(1, date(2026, 8, 12), first.clone());
+        app.save(1, TODAY, entry(None, "Sover dårligt.", &[]));
+        app.save(2, TODAY, entry(Some(Red), "", &[]));
 
         let history = app.history(1);
 
@@ -104,21 +101,24 @@ mod tests {
             [
                 (date(2026, 8, 12), first),
                 (TODAY, entry(None, "Sover dårligt.", &[])),
-            ],
-            "the review without an entry of theirs is not listed"
+            ]
         );
         assert_eq!(dated(&app.history(2)), [(TODAY, entry(Some(Red), "", &[]))]);
         assert_eq!(app.history(1).today, TODAY);
     }
 
     #[test]
-    fn of_two_entries_on_one_date_the_one_from_the_later_review_comes_last() {
+    fn of_two_entries_on_one_date_the_one_stored_later_comes_last() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
-        app.start(TODAY);
-        app.save(1, 1, entry(Some(Green), "Første.", &[]));
-        app.start(TODAY);
-        app.save(2, 1, entry(Some(Red), "Anden.", &[]));
+        // Only a file from before individual reviews can hold two.
+        rusqlite::Connection::open(app.database_file())
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO entries (student_id, held_on, wellbeing_text)
+                     VALUES (1, '2026-12-09', 'Første.'), (1, '2026-12-09', 'Anden.');",
+            )
+            .unwrap();
 
         let texts: Vec<_> = app
             .history(1)
@@ -139,10 +139,9 @@ mod tests {
             initials: "KASØ".into(),
         };
         crate::services::staff::add(&app.state, &karen, NOW).unwrap();
-        app.start(TODAY);
         let mut typed = entry(None, "", &["Ring til mor", "Følg op"]);
         typed.action_points[1].staff = vec![1];
-        app.save(1, 1, typed.clone());
+        app.save(1, TODAY, typed.clone());
 
         assert_eq!(app.history(1).entries[0].entry, typed);
     }
@@ -151,9 +150,8 @@ mod tests {
     fn each_entry_has_the_semester_the_student_was_in_then() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
-        for (id, day) in [(1, date(2025, 12, 1)), (2, date(2026, 3, 10)), (3, TODAY)] {
-            app.start(day);
-            app.save(id, 1, entry(Some(Green), "", &[]));
+        for day in [date(2025, 12, 1), date(2026, 3, 10), TODAY] {
+            app.save(1, day, entry(Some(Green), "", &[]));
         }
 
         let semesters: Vec<_> = app
@@ -170,8 +168,7 @@ mod tests {
     fn a_former_student_has_a_history_too() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
-        app.start(date(2026, 8, 12));
-        app.save(1, 1, entry(Some(Green), "", &[]));
+        app.save(1, date(2026, 8, 12), entry(Some(Green), "", &[]));
         students::archive(&app.state, 1, NOW).unwrap();
 
         let history = app.history(1);
@@ -185,7 +182,6 @@ mod tests {
     fn a_student_without_entries_has_an_empty_history() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
-        app.start(TODAY);
 
         assert!(app.history(1).entries.is_empty());
     }
@@ -212,9 +208,7 @@ mod tests {
     fn the_interface_gets_the_shape_its_types_describe() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
-        app.start(date(2026, 8, 12));
-        app.start(TODAY);
-        app.save(2, 1, entry(Some(Green), "Trives.", &["Ring til mor"]));
+        app.save(1, TODAY, entry(Some(Green), "Trives.", &["Ring til mor"]));
 
         assert_eq!(
             serde_json::to_value(app.history(1)).unwrap(),

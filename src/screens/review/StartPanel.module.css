@@ -1,0 +1,21 @@
+.start {
+  display: grid;
+  justify-items: start;
+  gap: var(--stack-md);
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--stack-sm);
+}
+
+.shortcut {
+  font: var(--body-sm);
+  color: var(--on-surface-variant);
+}
+
+.hint {
+  font: var(--body-md);
+  color: var(--on-surface-variant);
+}

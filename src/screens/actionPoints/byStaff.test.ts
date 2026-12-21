@@ -35,7 +35,6 @@ function student(
 }
 
 const list = (...students: StudentActionPoints[]): ActionPointList => ({
-  reviewId: 1,
   students,
 });
 

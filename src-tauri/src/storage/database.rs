@@ -337,7 +337,7 @@ mod tests {
             latest_version(MIGRATIONS)
         );
         assert!(table_exists(database.connection(), "students"));
-        assert!(table_exists(database.connection(), "reviews"));
+        assert!(table_exists(database.connection(), "entries"));
     }
 
     #[test]
@@ -410,14 +410,141 @@ mod tests {
         let before = rows_of(database.connection());
         drop(database);
 
-        let database = Database::open(&path, OpenMode::Existing, |_| {}).unwrap();
+        // Up to the staff migration only: the next one removes the reviews.
+        let database =
+            Database::open_with_migrations(&path, OpenMode::Existing, &MIGRATIONS[..4], |_| {})
+                .unwrap();
 
         let conn = database.connection();
-        assert_eq!(schema_version(conn), latest_version(MIGRATIONS));
+        assert_eq!(schema_version(conn), 4);
         for table in ["staff", "focus", "responsible_staff"] {
             assert!(table_exists(conn, table), "{table} exists");
         }
         assert_eq!(rows_of(conn), before, "every review unchanged");
+    }
+
+    /// Three students and two staff; reviews in August and twice on 9
+    /// December, the second started later. Mads has an entry in each, with
+    /// action points and responsible staff in August; Åse has one on 9
+    /// December; Bo took part in the first December review without one.
+    const BEFORE_INDIVIDUAL_REVIEWS: &str = "
+        INSERT INTO students (name, start_month) VALUES
+            ('Mads Hansen', '2025-08-01'), ('Åse Bøgh', '2025-08-01'), ('Bo Berg', '2026-08-01');
+        INSERT INTO staff (name, initials) VALUES ('Karen Søgaard', 'KASØ'), ('Bo Ravn', 'BORA');
+        INSERT INTO reviews (held_on) VALUES ('2026-08-12'), ('2026-12-09'), ('2026-12-09');
+        INSERT INTO review_participants (review_id, student_id) VALUES
+            (1, 1), (1, 2), (2, 1), (2, 2), (2, 3), (3, 1);
+        INSERT INTO entries (review_id, student_id, wellbeing_colour, wellbeing_text,
+                readiness_colour, readiness_text) VALUES
+            (1, 1, 'yellow', 'Sover dårligt.', 'green', 'Klar til praktik.'),
+            (2, 1, 'red', 'Første.', NULL, ''),
+            (2, 2, NULL, 'Trives.', 'red', 'Ikke klar.'),
+            (3, 1, 'green', 'Anden.', NULL, '');
+        INSERT INTO action_points (entry_id, position, text) VALUES
+            (1, 0, 'Ring til mor'), (1, 1, 'Følg op'), (3, 0, 'Tal med UU');
+        INSERT INTO responsible_staff (entry_id, position, staff_id) VALUES
+            (1, 0, 1), (1, 0, 2), (1, 1, 2), (3, 0, 1);";
+
+    /// The rows of `sql`, as text.
+    fn rows(conn: &Connection, sql: &str) -> Vec<String> {
+        let mut statement = conn.prepare(sql).unwrap();
+        let columns = statement.column_count();
+        statement
+            .query_map([], |row| {
+                (0..columns)
+                    .map(|column| row.get::<_, rusqlite::types::Value>(column))
+                    .collect::<rusqlite::Result<Vec<_>>>()
+                    .map(|values| format!("{values:?}"))
+            })
+            .unwrap()
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .unwrap()
+    }
+
+    const ACTION_POINTS: &str = "SELECT * FROM action_points ORDER BY entry_id, position";
+    const RESPONSIBLE: &str =
+        "SELECT * FROM responsible_staff ORDER BY entry_id, position, staff_id";
+
+    #[test]
+    fn a_file_from_before_individual_reviews_keeps_every_entry_with_its_reviews_date() {
+        let (_dir, path) = temp_path("elevgennemgang.sqlite");
+        let database =
+            Database::open_with_migrations(&path, OpenMode::Create, &MIGRATIONS[..4], |_| {})
+                .unwrap();
+        database
+            .connection()
+            .execute_batch(BEFORE_INDIVIDUAL_REVIEWS)
+            .unwrap();
+        let action_points = rows(database.connection(), ACTION_POINTS);
+        let responsible = rows(database.connection(), RESPONSIBLE);
+        drop(database);
+
+        let database = Database::open(&path, OpenMode::Existing, |_| {}).unwrap();
+
+        let conn = database.connection();
+        assert_eq!(schema_version(conn), latest_version(MIGRATIONS));
+        assert!(!table_exists(conn, "reviews"));
+        assert!(!table_exists(conn, "review_participants"));
+        assert_eq!(
+            rows(
+                conn,
+                "SELECT id, student_id, held_on, wellbeing_colour, wellbeing_text,
+                        readiness_colour, readiness_text
+                 FROM entries ORDER BY id"
+            ),
+            [
+                r#"[Integer(1), Integer(1), Text("2026-08-12"), Text("yellow"), Text("Sover dårligt."), Text("green"), Text("Klar til praktik.")]"#,
+                r#"[Integer(2), Integer(1), Text("2026-12-09"), Text("red"), Text("Første."), Null, Text("")]"#,
+                r#"[Integer(3), Integer(2), Text("2026-12-09"), Null, Text("Trives."), Text("red"), Text("Ikke klar.")]"#,
+                r#"[Integer(4), Integer(1), Text("2026-12-09"), Text("green"), Text("Anden."), Null, Text("")]"#,
+            ],
+            "every entry with its ID, ratings and its review's date; nothing of Bo's"
+        );
+        assert_eq!(rows(conn, ACTION_POINTS), action_points);
+        assert_eq!(rows(conn, RESPONSIBLE), responsible);
+        assert!(rows(conn, "PRAGMA foreign_key_check").is_empty());
+    }
+
+    #[test]
+    fn after_individual_reviews_the_foreign_keys_still_cascade() {
+        let (_dir, path) = temp_path("elevgennemgang.sqlite");
+        let database =
+            Database::open_with_migrations(&path, OpenMode::Create, &MIGRATIONS[..4], |_| {})
+                .unwrap();
+        database
+            .connection()
+            .execute_batch(BEFORE_INDIVIDUAL_REVIEWS)
+            .unwrap();
+        drop(database);
+        let database = Database::open(&path, OpenMode::Existing, |_| {}).unwrap();
+        let conn = database.connection();
+        let count = |table: &str| -> i64 {
+            conn.query_row(&format!("SELECT count(*) FROM {table}"), [], |row| {
+                row.get(0)
+            })
+            .unwrap()
+        };
+
+        conn.execute("DELETE FROM staff WHERE id = 2", []).unwrap();
+        assert_eq!(count("responsible_staff"), 2, "Bo Ravn's pairs go");
+        conn.execute("DELETE FROM entries WHERE id = 3", [])
+            .unwrap();
+        assert_eq!(count("action_points"), 2, "the entry's action point goes");
+        assert_eq!(count("responsible_staff"), 1, "with its responsible staff");
+        assert_eq!(count("entries"), 3, "Mads's three are left");
+        conn.execute("DELETE FROM students WHERE id = 1", [])
+            .unwrap();
+        assert_eq!(count("entries"), 0, "Mads's entries go");
+        assert_eq!(count("action_points"), 0);
+        assert_eq!(count("responsible_staff"), 0);
+        assert!(
+            conn.execute(
+                "INSERT INTO entries (student_id, held_on, wellbeing_text) VALUES (9, '2026-12-09', '')",
+                []
+            )
+            .is_err(),
+            "an entry needs its student"
+        );
     }
 
     /// The rows of the tables a review is kept in, as text.
@@ -430,25 +557,12 @@ mod tests {
             "SELECT * FROM action_points",
         ]
         .iter()
-        .flat_map(|sql| {
-            let mut statement = conn.prepare(sql).unwrap();
-            let columns = statement.column_count();
-            statement
-                .query_map([], |row| {
-                    (0..columns)
-                        .map(|column| row.get::<_, rusqlite::types::Value>(column))
-                        .collect::<rusqlite::Result<Vec<_>>>()
-                        .map(|values| format!("{values:?}"))
-                })
-                .unwrap()
-                .collect::<rusqlite::Result<Vec<_>>>()
-                .unwrap()
-        })
+        .flat_map(|sql| rows(conn, sql))
         .collect()
     }
 
     #[test]
-    fn a_file_from_milestone_2_gets_the_review_tables_and_keeps_its_students() {
+    fn a_file_from_milestone_2_gets_the_entry_tables_and_keeps_its_students() {
         let (_dir, path) = temp_path("elevgennemgang.sqlite");
         let database =
             Database::open_with_migrations(&path, OpenMode::Create, &MIGRATIONS[..1], |_| {})
@@ -466,7 +580,7 @@ mod tests {
 
         let conn = database.connection();
         assert_eq!(schema_version(conn), latest_version(MIGRATIONS));
-        for table in ["reviews", "review_participants", "entries", "action_points"] {
+        for table in ["entries", "action_points", "responsible_staff"] {
             assert!(table_exists(conn, table), "{table} exists");
         }
         let students: i64 = conn

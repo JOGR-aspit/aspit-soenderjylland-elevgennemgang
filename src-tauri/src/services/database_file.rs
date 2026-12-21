@@ -264,7 +264,41 @@ mod tests {
             .file("elevgennemgang-sikkerhedskopier")
             .join("elevgennemgang-2026-12-09-140512.sqlite");
         assert_eq!(schema_version_of(&copy), 3, "the file as it was");
-        assert_eq!(schema_version_of(&path), 4);
+        assert_eq!(schema_version_of(&path), latest_version(MIGRATIONS));
+    }
+
+    #[test]
+    fn a_file_from_before_individual_reviews_is_backed_up_with_its_reviews() {
+        let app = Fixture::new();
+        let path = app.file("elevgennemgang.sqlite");
+        file_at_version(&path, 4);
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO students (name, start_month) VALUES ('Mads Hansen', '2025-08-01');
+                 INSERT INTO reviews (held_on) VALUES ('2026-12-09');
+                 INSERT INTO review_participants (review_id, student_id) VALUES (1, 1);
+                 INSERT INTO entries (review_id, student_id, wellbeing_colour, wellbeing_text)
+                     VALUES (1, 1, 'green', 'Trives.');",
+            )
+            .unwrap();
+
+        open(&app.start_app(), &path, OpenMode::Existing, NOW).unwrap();
+
+        let copy = app
+            .file("elevgennemgang-sikkerhedskopier")
+            .join("elevgennemgang-2026-12-09-140512.sqlite");
+        let reviews_in = |file: &Path| -> rusqlite::Result<i64> {
+            rusqlite::Connection::open(file)?
+                .query_row("SELECT count(*) FROM reviews", [], |row| row.get(0))
+        };
+        assert_eq!(reviews_in(&copy), Ok(1), "the copy holds the review");
+        assert!(reviews_in(&path).is_err(), "the file has none");
+        let held_on: String = rusqlite::Connection::open(&path)
+            .unwrap()
+            .query_row("SELECT held_on FROM entries", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(held_on, "2026-12-09");
     }
 
     #[test]

@@ -7,7 +7,6 @@ import { errorKind, toApiError } from './errors';
 
 import type {
   ActionPointList,
-  ChangeDateResult,
   DatabaseInfo,
   DatabaseStatus,
   DatabaseStatusFromCore,
@@ -15,7 +14,7 @@ import type {
   History,
   Overview,
   PdfDocument,
-  Review,
+  ReviewList,
   ReviewPage,
   SaveStaffResult,
   SaveStudentResult,
@@ -23,7 +22,6 @@ import type {
   StaffDeletionWarning,
   StaffInput,
   StaffMember,
-  StartReviewResult,
   StudentInput,
   StudentList,
   Theme,
@@ -35,13 +33,12 @@ export type {
   BackupFailure,
   BackupProblem,
   ByScale,
-  ChangeDateResult,
   Colour,
   ColourDrop,
   Colours,
+  DatedEntry,
   DatabaseInfo,
   DatabaseStatus,
-  DateProblem,
   DialogText,
   Entry,
   EntryLimits,
@@ -50,7 +47,6 @@ export type {
   History,
   HistoryEntry,
   InitialsProblem,
-  LatestReview,
   NameProblem,
   NewFileDialogText,
   Overview,
@@ -58,10 +54,9 @@ export type {
   PdfBlock,
   PdfDocument,
   PdfStyle,
-  PreviousEntry,
   Progress,
   Rating,
-  Review,
+  ReviewList,
   ReviewPage,
   ReviewStudent,
   SaveStaffResult,
@@ -71,7 +66,6 @@ export type {
   StaffDeletionWarning,
   StaffInput,
   StaffMember,
-  StartReviewResult,
   StartTerm,
   StartTermChoices,
   Strip,
@@ -215,33 +209,21 @@ export function setFocus(studentId: number, staffIds: number[]): Promise<void> {
   return call('set_focus', { studentId, staffIds });
 }
 
-/** The latest review with every entry, or what starting the first one
- * needs. */
+/** Every current student who has started, with their latest vurderinger. */
 export function reviewPage(): Promise<ReviewPage> {
   return call('review_page');
 }
 
-/** Starts a review on `date` (YYYY-MM-DD). */
-export function startReview(date: string): Promise<StartReviewResult> {
-  return call('start_review', { date });
-}
-
-/** Moves the latest review to `date` (YYYY-MM-DD). */
-export function changeReviewDate(
-  reviewId: number,
-  date: string,
-): Promise<ChangeDateResult> {
-  return call('change_review_date', { reviewId, date });
-}
-
-/** Replaces a student's entry in the latest review with what was typed.
- * Gives the review's new student list. */
+/** Saves a student's vurdering dated `heldOn` (YYYY-MM-DD) as typed: their
+ * latest on that date, or a new one after it. Gives the student list for
+ * `today`, the date the review screen was read on. */
 export function saveEntry(
-  reviewId: number,
   studentId: number,
+  heldOn: string,
   entry: Entry,
-): Promise<Review> {
-  return call('save_entry', { reviewId, studentId, entry });
+  today: string,
+): Promise<ReviewList> {
+  return call('save_entry', { studentId, heldOn, entry, today });
 }
 
 /** Every current student with their recent colours and drops. */

@@ -660,7 +660,6 @@ mod tests {
     #[test]
     fn fokus_shows_in_a_history_and_on_the_review_screen() {
         let app = app_with_students_and_staff();
-        app.start(TODAY);
 
         set_focus(&app.state, 2, &[2, 1], NOW).unwrap();
 
@@ -673,8 +672,6 @@ mod tests {
         );
         let page = reviews::page(&app.state, TODAY).unwrap();
         let focus: Vec<_> = page
-            .latest
-            .unwrap()
             .entries
             .into_iter()
             .map(|entries| (entries.student_id, entries.focus))
@@ -736,21 +733,27 @@ mod tests {
             action_points,
             ..Entry::default()
         };
-        app.start(date(2026, 8, 12));
-        app.save(1, 1, with_points(vec![karen_on("Gammel aftale")]));
         app.save(
             1,
+            date(2026, 8, 12),
+            with_points(vec![karen_on("Gammel aftale")]),
+        );
+        app.save(
             2,
+            date(2026, 8, 12),
             with_points(vec![ActionPoint {
                 text: "Tal med UU".into(),
                 staff: vec![1, 2],
             }]),
         );
-        app.save(1, 3, with_points(vec![karen_on("Fra sidst")]));
-        app.start(TODAY);
         app.save(
-            2,
+            3,
+            date(2026, 8, 12),
+            with_points(vec![karen_on("Fra sidst")]),
+        );
+        app.save(
             1,
+            TODAY,
             with_points(vec![karen_on("Ring til mor"), ActionPoint::new("Følg op")]),
         );
         set_focus(&app.state, 1, &[1], NOW).unwrap();

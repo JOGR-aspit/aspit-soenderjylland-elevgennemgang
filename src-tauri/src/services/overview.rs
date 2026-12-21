@@ -85,9 +85,9 @@ mod tests {
             overview(&self.state, TODAY).unwrap()
         }
 
-        /// Gives the student a Trivsel colour.
-        fn colour(&self, review: i64, student: i64, colour: Option<Colour>) {
-            self.save(review, student, entry(colour, "", &[]));
+        /// Gives the student an entry on `held_on` with a Trivsel colour.
+        fn colour(&self, student: i64, held_on: NaiveDate, colour: Option<Colour>) {
+            self.save(student, held_on, entry(colour, "", &[]));
         }
     }
 
@@ -133,9 +133,8 @@ mod tests {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
         let held_on: Vec<_> = (1..=8).map(|month| date(2026, month, 10)).collect();
-        for (id, &day) in (1..).zip(&held_on) {
-            app.start(day);
-            app.colour(id, 1, Some(Green));
+        for &day in &held_on {
+            app.colour(1, day, Some(Green));
         }
 
         let overview = app.overview();
@@ -154,13 +153,14 @@ mod tests {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
         app.add_student("Åse Bøgh", august(2025));
-        app.start(date(2026, 8, 12));
-        app.colour(1, 1, Some(Yellow));
-        app.start(date(2026, 10, 1));
-        app.save(2, 1, entry(None, "Ikke drøftet færdig.", &[]));
-        app.colour(2, 2, Some(Green));
-        app.start(TODAY);
-        app.colour(3, 2, Some(Red));
+        app.colour(1, date(2026, 8, 12), Some(Yellow));
+        app.save(
+            1,
+            date(2026, 10, 1),
+            entry(None, "Ikke drøftet færdig.", &[]),
+        );
+        app.colour(2, date(2026, 10, 1), Some(Green));
+        app.colour(2, TODAY, Some(Red));
 
         let overview = app.overview();
 
@@ -187,19 +187,23 @@ mod tests {
                 swatch(date(2026, 10, 1), Some(Green)),
                 swatch(TODAY, Some(Red)),
             ],
-            "a review without an entry takes no place"
+            "each student's own entries"
         );
         assert_eq!(overview.students[1].latest_on, Some(TODAY));
     }
 
     #[test]
-    fn of_two_entries_on_one_date_the_one_from_the_later_review_is_newer() {
+    fn of_two_entries_on_one_date_the_one_stored_later_is_newer() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
-        app.start(TODAY);
-        app.colour(1, 1, Some(Green));
-        app.start(TODAY);
-        app.colour(2, 1, Some(Red));
+        // Only a file from before individual reviews can hold two.
+        rusqlite::Connection::open(app.database_file())
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO entries (student_id, held_on, wellbeing_colour, wellbeing_text)
+                     VALUES (1, '2026-12-09', 'green', ''), (1, '2026-12-09', 'red', '');",
+            )
+            .unwrap();
 
         let student = &app.overview().students[0];
 
@@ -218,14 +222,12 @@ mod tests {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
         app.add_student("Peter Jensen", august(2025));
-        app.start(date(2026, 8, 12));
-        app.colour(1, 1, Some(Green));
-        app.colour(1, 2, Some(Yellow));
-        app.start(TODAY);
+        app.colour(1, date(2026, 8, 12), Some(Green));
+        app.colour(2, date(2026, 8, 12), Some(Yellow));
         assert_eq!(app.overview().students[0].dropped.wellbeing, None);
 
-        app.colour(2, 1, Some(Yellow));
-        app.colour(2, 2, Some(Green));
+        app.colour(1, TODAY, Some(Yellow));
+        app.colour(2, TODAY, Some(Green));
 
         let overview = app.overview();
         assert_eq!(
@@ -245,13 +247,14 @@ mod tests {
     fn a_drop_stays_through_entries_without_a_colour_beyond_the_six_places() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
-        app.start(date(2026, 1, 10));
-        app.colour(1, 1, Some(Green));
-        app.start(date(2026, 2, 10));
-        app.colour(2, 1, Some(Red));
-        for (id, month) in (3..).zip(3..=8) {
-            app.start(date(2026, month, 10));
-            app.save(id, 1, entry(None, "Ikke drøftet færdig.", &[]));
+        app.colour(1, date(2026, 1, 10), Some(Green));
+        app.colour(1, date(2026, 2, 10), Some(Red));
+        for month in 3..=8 {
+            app.save(
+                1,
+                date(2026, month, 10),
+                entry(None, "Ikke drøftet færdig.", &[]),
+            );
         }
 
         let overview = app.overview();
@@ -275,10 +278,8 @@ mod tests {
     fn each_scale_has_its_own_colours_and_drops() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
-        app.start(date(2026, 8, 12));
-        app.save(1, 1, coloured(Some(Green), Some(Green)));
-        app.start(TODAY);
-        app.save(2, 1, coloured(Some(Green), Some(Red)));
+        app.save(1, date(2026, 8, 12), coloured(Some(Green), Some(Green)));
+        app.save(1, TODAY, coloured(Some(Green), Some(Red)));
 
         let student = &app.overview().students[0];
 
@@ -311,11 +312,9 @@ mod tests {
     fn the_interface_gets_the_shape_its_types_describe() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
-        app.start(date(2026, 8, 12));
-        app.colour(1, 1, Some(Green));
+        app.colour(1, date(2026, 8, 12), Some(Green));
         app.add_student("Åse Bøgh", august(2026));
-        app.start(TODAY);
-        app.save(2, 1, coloured(Some(Red), Some(Green)));
+        app.save(1, TODAY, coloured(Some(Red), Some(Green)));
 
         let blank = serde_json::Value::Null;
         assert_eq!(

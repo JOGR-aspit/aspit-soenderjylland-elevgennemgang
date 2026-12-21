@@ -20,8 +20,6 @@ const COMMANDS: &[&str] = &[
     "delete_staff",
     "set_focus",
     "review_page",
-    "start_review",
-    "change_review_date",
     "save_entry",
     "overview",
     "student_history",

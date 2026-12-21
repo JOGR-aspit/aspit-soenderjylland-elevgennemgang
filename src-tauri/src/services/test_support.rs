@@ -8,7 +8,7 @@ use chrono::{NaiveDate, NaiveDateTime, NaiveTime};
 use crate::domain::reviews::{ActionPoint, Colour, Entry, Rating};
 use crate::domain::semester::StartTerm;
 use crate::services::database_file;
-use crate::services::reviews::{self, Review, ReviewPage, StartOutcome};
+use crate::services::reviews::{self, ReviewList};
 use crate::services::students::{self, StudentInput};
 use crate::state::AppState;
 use crate::storage::backups::BackupProblem;
@@ -74,17 +74,11 @@ impl App {
         students::add(&self.state, &input, true, NOW).unwrap();
     }
 
-    /// Starts a review on `date`. Reviews get IDs from 1 in the order they
-    /// start.
-    pub fn start(&self, date: NaiveDate) -> ReviewPage {
-        match reviews::start(&self.state, date, NOW).unwrap() {
-            StartOutcome::Started { page } => page,
-            other => panic!("expected the review to start, got {other:?}"),
-        }
-    }
-
-    pub fn save(&self, review: i64, student: i64, typed: Entry) -> Review {
-        reviews::save_entry(&self.state, review, student, typed, NOW).unwrap()
+    /// Saves the student's entry dated `held_on`, as the review screen does:
+    /// a new entry after their latest, or a change to their latest on its
+    /// date. Entries get IDs from 1 in the order they are first stored.
+    pub fn save(&self, student: i64, held_on: NaiveDate, typed: Entry) -> ReviewList {
+        reviews::save_entry(&self.state, student, held_on, typed, TODAY, NOW).unwrap()
     }
 }
 

@@ -16,7 +16,7 @@ None.
 - Deleting copies the app does not control: exported PDFs, database files copied or moved by hand, older versions kept by a sync service such as SharePoint, and the old Excel sheet ([CONCEPT.md](../CONCEPT.md#risk-assumptions)). The deletion dialog reminds the user of these.
 - Finding the student's name inside other students' texts and action points. A mention of the student in another student's entry belongs to that entry, so it is neither exported nor deleted. The deletion dialog says so, so the staff can check by hand.
 - Removing traces from the raw disk after the app deletes a file. Deleted files go straight past the Recycle Bin, but recovering them with forensic disk tools is outside what an application can prevent.
-- Deleting a single review (FR-018, in [BACKLOG.md](../BACKLOG.md)).
+- Deleting a single vurdering (FR-018, in [BACKLOG.md](../BACKLOG.md)).
 - An audit log of exports and deletions.
 
 **Requirements Covered:** FR-006, FR-007, FR-008, FR-042, NFR-04, UC-08, UC-09.
@@ -88,7 +88,7 @@ None.
 - **IF** deleting a backup fails, **THEN** the deletion stops before the student is touched, and the app reports which backup file could not be deleted. Nothing about the student has been deleted, so the user can fix the cause (for example close a program holding the file) and try again.
 - **IF** the database transaction fails, **THEN** it rolls back, the student is unchanged, and the user can try again. Backups are already gone at that point, which is acceptable: the session counts as having no backup again, so the next change makes a new one.
 - **IF** the deletion succeeds, **THEN** the session's normal first-change backup is not made from before the deletion. The new backup made after the deletion counts as the session's backup.
-- **IF** the student took part in a review in progress, **THEN** they disappear from that review, and its progress count changes.
+- **IF** the student is on Gennemgang, **THEN** they disappear from its list, and today's progress count changes ([individual-reviews](individual-reviews.md)).
 - **IF** staff had Fokus on the student or were responsible for their action points, **THEN** those pairs go with the student in the same transaction; the staff members themselves stay ([staff](staff.md)).
 
 ## 5. Negative Paths & Edge Cases (The "What-Ifs")
@@ -154,4 +154,4 @@ Danish, following [DESIGN.md](../DESIGN.md#words-and-tone). The words "PDF" and 
 - [ ] After moving the database file to a new folder, deleting a student also deletes the backups next to the old location (FR-008)
 - [ ] If a backup file cannot be deleted, the student is not deleted and the error names the file
 - [ ] After deleting a test student, the app log contains none of the student's text (NFR-04)
-- [ ] Deleting a student who is in the review in progress removes them from that review's list
+- [ ] Deleting a student who is on Gennemgang removes them from its list

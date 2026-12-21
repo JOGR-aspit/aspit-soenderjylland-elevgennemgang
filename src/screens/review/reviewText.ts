@@ -1,49 +1,23 @@
 // Danish text for the review screen (features/review.md).
 
-import type { DateProblem, Progress } from '../../api';
-import { longDate } from '../../text/dates';
+import type { Progress } from '../../api';
 
-/** Under a student whose entry has no Trivsel colour. Parathed may be left
- * out, so nothing marks it. */
+/** Under a student whose vurdering from today has no Trivsel colour.
+ * Parathed may be left out, so nothing marks it. */
 export const LACKS_WELLBEING = 'Mangler trivsel';
 
-/** Why a new review cannot start (features/review.md Empty States). */
-export const NO_STUDENTS_TO_REVIEW =
-  'Der er ingen elever at gennemgå. Tilføj elever under Elever.';
-
-export const NO_STUDENTS_IN_REVIEW = 'Der er ingen elever i denne gennemgang.';
-
-/** The progress line above the student list. It counts Trivsel colours
- * and says when every student has one, because there is no separate
- * finish step. */
+/** The progress line above the student list. It counts the students with
+ * a Trivsel colour today and says when every student has one, because a
+ * meeting has no separate finish step. */
 export function progressText({ coloured, total, complete }: Progress): string {
-  if (total === 0) return NO_STUDENTS_IN_REVIEW;
   if (complete) {
     return total === 1
-      ? 'Eleven har en farve for trivsel'
-      : `Alle ${String(total)} elever har en farve for trivsel`;
+      ? 'I dag har eleven fået en farve for trivsel'
+      : `I dag har alle ${String(total)} elever fået en farve for trivsel`;
   }
   const students = total === 1 ? 'elev' : 'elever';
-  return `${String(coloured)} af ${String(total)} ${students} har en farve for trivsel`;
+  return `I dag har ${String(coloured)} af ${String(total)} ${students} fået en farve for trivsel`;
 }
-
-export function dateProblemText(
-  problem: DateProblem,
-  earliest: string | null,
-): string {
-  switch (problem) {
-    case 'afterToday':
-      return 'Datoen kan ikke ligge efter i dag.';
-    case 'beforeEarlier':
-      return earliest
-        ? `Datoen kan ikke ligge før ${longDate(earliest)}, hvor den forrige gennemgang blev holdt.`
-        : 'Datoen kan ikke ligge før den forrige gennemgang.';
-    case 'noStudents':
-      return 'Der er ingen elever at gennemgå på den dato.';
-  }
-}
-
-export const MISSING_DATE = 'Skriv en dato.';
 
 const numbers = new Intl.NumberFormat('da');
 

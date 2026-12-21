@@ -13,7 +13,8 @@
   height: calc(100vh - var(--header-height) - 2 * var(--stack-xl));
 }
 
-.empty {
-  font: var(--body-md);
-  color: var(--on-surface-variant);
+/* The title row holds the title only and spans both columns. */
+.title {
+  grid-column: 1 / -1;
+  font: var(--headline-md);
 }
