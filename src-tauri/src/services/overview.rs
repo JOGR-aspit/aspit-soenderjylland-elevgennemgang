@@ -1,6 +1,7 @@
 //! The overview (features/overview-and-history.md): every current student
-//! with their colours in their own most recent entries, the date of their
-//! latest, and a mark on those who dropped (features/individual-reviews.md).
+//! with their colours in the last 12 months (features/colour-graph.md), the
+//! date of their latest entry, and a mark on those who dropped
+//! (features/individual-reviews.md).
 //! It carries both scales, so the interface switches between them without
 //! reading again (features/trivsel-and-parathed.md). Drops are worked out
 //! each time, never stored. Each student also comes with their Fokus and
@@ -12,13 +13,13 @@ use std::collections::HashMap;
 use chrono::NaiveDate;
 use serde::Serialize;
 
-use crate::domain::history::ColourDrop;
+use crate::domain::history::{ColourDrop, Period};
 use crate::domain::reviews::{ActionPoint, ByScale};
 use crate::domain::semester::semester_on;
 use crate::domain::students;
 use crate::error::AppError;
 use crate::services::staff;
-use crate::services::strips::{ColourHistory, Strip};
+use crate::services::strips::{ColourHistory, Swatch};
 use crate::state::AppState;
 
 /// A current student as the overview shows them.
@@ -29,8 +30,8 @@ pub struct OverviewStudent {
     pub name: String,
     /// The semester today, or `None` before the student starts.
     pub semester: Option<u32>,
-    /// Their own most recent entries, newest last.
-    pub strip: Strip,
+    /// Their entries in the overview's period, oldest first.
+    pub swatches: Vec<Swatch>,
     /// The date of their latest entry; `None` without one.
     pub latest_on: Option<NaiveDate>,
     /// On each scale, their most recent colour is worse than the one
@@ -51,12 +52,15 @@ pub struct Overview {
     /// The current students, in the order they were added; the interface
     /// sorts names for display.
     pub students: Vec<OverviewStudent>,
+    /// The last 12 months, the same for every student (FR-021).
+    pub period: Period,
     /// There are former students, whose histories open from the Elever
     /// list.
     pub any_former: bool,
 }
 
 pub fn overview(state: &AppState, today: NaiveDate) -> Result<Overview, AppError> {
+    let period = Period::last_year(today);
     state.with_database(|database| {
         let colours = ColourHistory::read(database)?;
         let mut focus = staff::focus_by_student(database)?;
@@ -73,7 +77,7 @@ pub fn overview(state: &AppState, today: NaiveDate) -> Result<Overview, AppError
             .into_iter()
             .map(|student| OverviewStudent {
                 semester: semester_on(student.start, today),
-                strip: colours.strip(student.id),
+                swatches: colours.swatches_in(student.id, period),
                 latest_on: colours.latest_on(student.id),
                 dropped: colours.colour_drops(student.id),
                 focus: focus.remove(&student.id).unwrap_or_default(),
@@ -84,6 +88,7 @@ pub fn overview(state: &AppState, today: NaiveDate) -> Result<Overview, AppError
             .collect();
         Ok(Overview {
             students,
+            period,
             any_former: !former.is_empty(),
         })
     })
@@ -96,7 +101,6 @@ mod tests {
     use crate::domain::reviews::{ActionPoint, Entry};
     use crate::domain::semester::test_terms::{august, january};
     use crate::services::staff::{self, StaffInput};
-    use crate::services::strips::Swatch;
     use crate::services::students;
     use crate::services::test_support::{
         App, NOW, TODAY, app_with_new_file, coloured, date, entry,
@@ -132,14 +136,14 @@ mod tests {
     }
 
     /// A swatch with a Trivsel colour.
-    fn swatch(held_on: NaiveDate, colour: Option<Colour>) -> Option<Swatch> {
-        Some(Swatch {
+    fn swatch(held_on: NaiveDate, colour: Option<Colour>) -> Swatch {
+        Swatch {
             held_on,
             colours: ByScale {
                 wellbeing: colour,
                 readiness: None,
             },
-        })
+        }
     }
 
     #[test]
@@ -156,32 +160,60 @@ mod tests {
         assert_eq!(overview.students[0].semester, Some(3));
         assert_eq!(overview.students[1].semester, None, "starts later");
         assert!(overview.any_former);
-        assert_eq!(overview.students[0].strip, [None; 6], "no entries yet");
+        assert!(overview.students[0].swatches.is_empty(), "no entries yet");
         assert_eq!(overview.students[0].latest_on, None);
     }
 
     #[test]
-    fn shows_each_students_own_six_most_recent_entries_newest_last() {
+    fn shows_each_students_entries_of_the_last_twelve_months_oldest_first() {
         let app = app_with_new_file();
-        app.add_student("Mads Hansen", august(2025));
-        let held_on: Vec<_> = (1..=8).map(|month| date(2026, month, 10)).collect();
-        for &day in &held_on {
+        app.add_student("Mads Hansen", august(2024));
+        let held_on = [
+            date(2025, 12, 8),
+            date(2025, 12, 9),
+            date(2026, 6, 10),
+            TODAY,
+        ];
+        for day in held_on {
             app.colour(1, day, Some(Green));
         }
 
         let overview = app.overview();
 
-        let strip: Vec<_> = held_on[2..]
+        assert_eq!(
+            overview.period,
+            Period {
+                start: date(2025, 12, 9),
+                end: TODAY,
+            },
+            "the same day a year before today, up to today"
+        );
+        let swatches: Vec<_> = held_on[1..]
             .iter()
             .map(|&day| swatch(day, Some(Green)))
             .collect();
-        assert_eq!(overview.students[0].strip, strip);
-        assert_eq!(overview.students[0].latest_on, Some(date(2026, 8, 10)));
+        assert_eq!(
+            overview.students[0].swatches, swatches,
+            "not the entry a day before the period"
+        );
+        assert_eq!(overview.students[0].latest_on, Some(TODAY));
         assert!(!overview.any_former);
     }
 
     #[test]
-    fn a_student_with_fewer_entries_has_blank_places_first() {
+    fn a_student_without_entries_in_the_last_twelve_months_still_has_their_latest_date() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2024));
+        app.colour(1, date(2025, 6, 10), Some(Red));
+
+        let student = &app.overview().students[0];
+
+        assert!(student.swatches.is_empty());
+        assert_eq!(student.latest_on, Some(date(2025, 6, 10)));
+    }
+
+    #[test]
+    fn each_student_has_their_own_entries_also_those_without_a_colour() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
         app.add_student("Åse Bøgh", august(2025));
@@ -197,12 +229,8 @@ mod tests {
         let overview = app.overview();
 
         assert_eq!(
-            overview.students[0].strip,
+            overview.students[0].swatches,
             [
-                None,
-                None,
-                None,
-                None,
                 swatch(date(2026, 8, 12), Some(Yellow)),
                 swatch(date(2026, 10, 1), None),
             ],
@@ -210,12 +238,8 @@ mod tests {
         );
         assert_eq!(overview.students[0].latest_on, Some(date(2026, 10, 1)));
         assert_eq!(
-            overview.students[1].strip,
+            overview.students[1].swatches,
             [
-                None,
-                None,
-                None,
-                None,
                 swatch(date(2026, 10, 1), Some(Green)),
                 swatch(TODAY, Some(Red)),
             ],
@@ -239,7 +263,10 @@ mod tests {
 
         let student = &app.overview().students[0];
 
-        assert_eq!(student.strip[5], swatch(TODAY, Some(Red)));
+        assert_eq!(
+            student.swatches,
+            [swatch(TODAY, Some(Green)), swatch(TODAY, Some(Red))]
+        );
         assert_eq!(
             student.dropped.wellbeing,
             Some(ColourDrop {
@@ -276,11 +303,11 @@ mod tests {
     }
 
     #[test]
-    fn a_drop_stays_through_entries_without_a_colour_beyond_the_six_places() {
+    fn a_drop_stays_through_entries_without_a_colour_from_before_the_period() {
         let app = app_with_new_file();
-        app.add_student("Mads Hansen", august(2025));
-        app.colour(1, date(2026, 1, 10), Some(Green));
-        app.colour(1, date(2026, 2, 10), Some(Red));
+        app.add_student("Mads Hansen", august(2024));
+        app.colour(1, date(2025, 1, 10), Some(Green));
+        app.colour(1, date(2025, 2, 10), Some(Red));
         for month in 3..=8 {
             app.save(
                 1,
@@ -291,11 +318,12 @@ mod tests {
 
         let overview = app.overview();
 
+        assert_eq!(overview.students[0].swatches.len(), 6);
         assert!(
             overview.students[0]
-                .strip
+                .swatches
                 .iter()
-                .all(|place| { place.is_some_and(|swatch| swatch.colours.wellbeing.is_none()) })
+                .all(|swatch| swatch.colours.wellbeing.is_none())
         );
         assert_eq!(
             overview.students[0].dropped.wellbeing,
@@ -316,7 +344,7 @@ mod tests {
         let student = &app.overview().students[0];
 
         assert_eq!(
-            student.strip[5].map(|swatch| swatch.colours),
+            student.swatches.last().map(|swatch| swatch.colours),
             Some(ByScale {
                 wellbeing: Some(Green),
                 readiness: Some(Red),
@@ -444,7 +472,6 @@ mod tests {
         );
         staff::set_focus(&app.state, 1, &[1], NOW).unwrap();
 
-        let blank = serde_json::Value::Null;
         assert_eq!(
             serde_json::to_value(app.overview()).unwrap(),
             serde_json::json!({
@@ -453,8 +480,7 @@ mod tests {
                         "id": 1,
                         "name": "Mads Hansen",
                         "semester": 3,
-                        "strip": [
-                            blank, blank, blank, blank,
+                        "swatches": [
                             {
                                 "heldOn": "2026-08-12",
                                 "colours": { "wellbeing": "green", "readiness": null },
@@ -476,13 +502,14 @@ mod tests {
                         "id": 2,
                         "name": "Åse Bøgh",
                         "semester": 1,
-                        "strip": [blank, blank, blank, blank, blank, blank],
+                        "swatches": [],
                         "latestOn": null,
                         "dropped": { "wellbeing": null, "readiness": null },
                         "focus": [],
                         "actionPoints": [],
                     },
                 ],
+                "period": { "start": "2025-12-09", "end": "2026-12-09" },
                 "anyFormer": false,
             })
         );

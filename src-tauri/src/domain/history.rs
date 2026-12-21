@@ -1,9 +1,11 @@
 //! A student's colour history (features/overview-and-history.md): which
-//! of their entries a colour history strip shows, and when a student has
-//! dropped on a scale (features/trivsel-and-parathed.md). Each student's
-//! strip is made of their own entries, so it has nothing to line up with
-//! another student's (features/individual-reviews.md).
+//! of their entries a colour history strip shows, the period a colour
+//! graph covers (features/colour-graph.md), and when a student has dropped
+//! on a scale (features/trivsel-and-parathed.md). Each student's strip is
+//! made of their own entries, so it has nothing to line up with another
+//! student's (features/individual-reviews.md).
 
+use chrono::{Months, NaiveDate};
 use serde::Serialize;
 
 use crate::domain::reviews::{ByScale, Colour, Colours};
@@ -32,6 +34,39 @@ fn places<T: Clone>(entries: &[T], places: usize) -> Vec<Option<T>> {
     std::iter::repeat_n(None, places - shown.len())
         .chain(shown.iter().cloned().map(Some))
         .collect()
+}
+
+/// The days a colour graph's time axis covers, both included. The core
+/// sends it with the entries in it, because the interface never makes up
+/// today's date.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Period {
+    pub start: NaiveDate,
+    pub end: NaiveDate,
+}
+
+impl Period {
+    /// The overview's and the review screen's period (FR-021): the same day
+    /// a year before `today`, up to today, the same for every student. On
+    /// 29 February it starts on 28 February a year before.
+    pub fn last_year(today: NaiveDate) -> Self {
+        Self {
+            start: year_before(today),
+            end: today,
+        }
+    }
+
+    /// Whether an entry dated `date` is shown in the period.
+    pub fn contains(&self, date: NaiveDate) -> bool {
+        (self.start..=self.end).contains(&date)
+    }
+}
+
+/// The same day a year before `date`, or the month's last day where it has
+/// no such day.
+fn year_before(date: NaiveDate) -> NaiveDate {
+    date.checked_sub_months(Months::new(12))
+        .unwrap_or(NaiveDate::MIN)
 }
 
 /// A student's colour got worse (FR-022), for example from green to yellow.
@@ -197,6 +232,47 @@ mod tests {
             [None, None, None, None, Some(1)]
         );
         assert_eq!(recent_places_before_editor::<u32>(&[]), [None; 5]);
+    }
+
+    fn day(year: i32, month: u32, day: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(year, month, day).unwrap()
+    }
+
+    #[test]
+    fn the_last_year_runs_from_the_same_day_a_year_before_up_to_today() {
+        assert_eq!(
+            Period::last_year(day(2026, 12, 21)),
+            Period {
+                start: day(2025, 12, 21),
+                end: day(2026, 12, 21),
+            }
+        );
+    }
+
+    #[test]
+    fn a_day_a_year_before_today_and_today_are_in_the_last_year() {
+        let period = Period::last_year(day(2026, 12, 21));
+
+        assert!(period.contains(day(2025, 12, 21)), "a year before today");
+        assert!(period.contains(day(2026, 12, 21)), "today");
+        assert!(
+            !period.contains(day(2025, 12, 20)),
+            "a day before the start"
+        );
+        assert!(!period.contains(day(2026, 12, 22)), "after today");
+    }
+
+    #[test]
+    fn on_29_february_the_last_year_starts_on_28_february_a_year_before() {
+        assert_eq!(Period::last_year(day(2028, 2, 29)).start, day(2027, 2, 28));
+    }
+
+    #[test]
+    fn a_period_reaches_the_interface_as_its_first_and_last_day() {
+        assert_eq!(
+            serde_json::to_value(Period::last_year(day(2026, 12, 21))).unwrap(),
+            serde_json::json!({ "start": "2025-12-21", "end": "2026-12-21" })
+        );
     }
 
     #[test]

@@ -60,9 +60,10 @@
   width: clamp(8rem, 10vw, 12rem);
 }
 
-/* One 28 px swatch with room on each side. */
-.swatchColumn {
-  width: 3rem;
+/* The last 12 months, wide enough for points two weeks apart; narrower
+   in a narrow window. */
+.graphColumn {
+  width: clamp(18rem, 20vw, 24rem);
 }
 
 /* The short date (09-12-2026); its heading wraps onto two lines. */
@@ -134,8 +135,7 @@
 }
 
 /* Cells that never wrap: one line as tall as the space under the line,
-   with the swatch, date or marker centred in it. */
-.swatchCell,
+   with the date or marker centred in it. */
 .latestCell,
 .dropCell {
   padding-block: 0;
@@ -169,13 +169,21 @@
   display: flex;
 }
 
-.swatchCell {
-  padding-inline: var(--stack-sm);
-  text-align: center;
+/* The graph, as high as a point and two lane gaps (DESIGN.md Colour
+   Graph), centred under the line. The narrow sides leave the axis room for
+   quarters at 1280 px, where they would otherwise come closer than 4 rem
+   apart. */
+.graphCell {
+  padding: calc(
+      (var(--first-line) - var(--status-point) - 2 * var(--stack-md)) / 2
+    )
+    var(--stack-xs);
 }
 
-.swatchCell > * {
-  vertical-align: middle;
+/* Lined up with the graphs below it. The selector names the table, so it
+   wins over the header row's padding. */
+.table thead .axisHeader {
+  padding-inline: var(--stack-xs);
 }
 
 .latestCell {
