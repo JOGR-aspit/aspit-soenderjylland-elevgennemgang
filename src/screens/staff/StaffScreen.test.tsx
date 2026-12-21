@@ -72,7 +72,10 @@ const bo = member(2, 'Bo Berg', 'BB');
 async function showApp(staff: StaffMember[] = [], page = NO_REVIEW) {
   vi.mocked(api.reviewPage).mockResolvedValue(page);
   vi.mocked(api.listStaff).mockResolvedValue(staff);
-  vi.mocked(api.saveEntry).mockResolvedValue(REVIEW.list);
+  vi.mocked(api.saveEntry).mockResolvedValue({
+    list: REVIEW.list,
+    stored: true,
+  });
   const user = userEvent.setup();
   render(
     <MainShell
@@ -226,6 +229,7 @@ describe('the staff list', () => {
     expect(api.saveEntry).toHaveBeenCalledWith(
       2,
       '2026-12-09',
+      false,
       expect.objectContaining({
         wellbeing: { colour: null, text: 'Trives.' },
       }),
@@ -852,6 +856,7 @@ describe('deleting a staff member', () => {
       expect(api.saveEntry).toHaveBeenLastCalledWith(
         1,
         '2026-12-09',
+        true,
         expect.objectContaining({
           actionPoints: [{ text: 'Ring til mor', staff: [2] }],
         }),

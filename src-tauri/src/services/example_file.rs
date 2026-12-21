@@ -209,9 +209,10 @@ pub fn write(state: &AppState) {
     }
 }
 
-/// Saves a student's vurdering on a date, as the review screen does.
+/// Saves a new vurdering for a student on a date, as the review screen does.
 fn save(state: &AppState, student: i64, held_on: NaiveDate, typed: Entry) {
-    crate::services::reviews::save_entry(state, student, held_on, typed, TODAY, NOW).unwrap();
+    crate::services::reviews::save_entry(state, student, held_on, false, typed, TODAY, NOW)
+        .unwrap();
 }
 
 /// 8 made-up staff, some with Æ, Ø and Å, none with a student's name.

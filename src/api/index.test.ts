@@ -194,6 +194,7 @@ describe('commands', () => {
     await saveEntry(
       5,
       '2026-12-01',
+      true,
       {
         ...entry,
         actionPoints: entry.actionPoints.map((point) => ({
@@ -206,6 +207,7 @@ describe('commands', () => {
     expect(invoke).toHaveBeenLastCalledWith('save_entry', {
       studentId: 5,
       heldOn: '2026-12-01',
+      stored: true,
       entry,
       today: '2026-12-09',
     });

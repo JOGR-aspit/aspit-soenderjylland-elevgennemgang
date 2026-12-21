@@ -14,6 +14,7 @@ import type {
   DatedEntry,
   Entry,
   ReviewList,
+  SaveAnswer,
   ReviewPage,
   ReviewStudent,
   StudentEntries,
@@ -22,7 +23,7 @@ import { SAVE_DELAY_MS } from '../../components/useSaver';
 import {
   colours,
   entry,
-  listAfterSave,
+  answerAfterSave,
   NO_COLOURS,
   point,
   rating,
@@ -79,9 +80,10 @@ const pageWith = (
 function answerSaves(list: ReviewList) {
   let current = list;
   vi.mocked(api.saveEntry).mockImplementation(
-    (studentId, heldOn, written, on) => {
-      current = listAfterSave(current, studentId, heldOn, written, on);
-      return Promise.resolve(current);
+    (studentId, heldOn, _stored, written, on) => {
+      const answer = answerAfterSave(current, studentId, heldOn, written, on);
+      current = answer.list;
+      return Promise.resolve(answer);
     },
   );
 }
@@ -118,7 +120,7 @@ function savedFor(studentId: number): Entry[] {
   return vi
     .mocked(api.saveEntry)
     .mock.calls.filter(([id]) => id === studentId)
-    .map(([, , written]) => written);
+    .map(([, , , written]) => written);
 }
 
 const currentStudent = () =>
@@ -346,6 +348,7 @@ describe('starting a new vurdering', () => {
       expect(api.saveEntry).toHaveBeenLastCalledWith(
         1,
         TODAY,
+        false,
         entry('yellow', ''),
         TODAY,
       );
@@ -404,6 +407,7 @@ describe('starting a new vurdering', () => {
       expect(api.saveEntry).toHaveBeenLastCalledWith(
         1,
         TODAY,
+        true,
         entry('red', 'I dag. Rettet.', ['Ring til mor']),
         TODAY,
       );
@@ -448,6 +452,7 @@ describe('correcting the latest vurdering', () => {
       expect(api.saveEntry).toHaveBeenLastCalledWith(
         1,
         '2026-10-01',
+        true,
         entry('yellow', 'Oktober. Rettet.', ['Ring til mor']),
         TODAY,
       );
@@ -481,6 +486,34 @@ describe('correcting the latest vurdering', () => {
       within(
         screen.getByRole('region', { name: 'Forrige vurdering' }),
       ).getByText('Oktober. Rettet.'),
+    ).toBeVisible();
+  });
+
+  it('starts a new vurdering after everything in the latest was cleared, with the one before it beside it', async () => {
+    const user = await showReview(
+      pageWith([mads], {
+        1: {
+          latest: october(entry('yellow', '')),
+          previous: august(entry('green', 'August.')),
+        },
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Redigér vurdering' }));
+    // Choosing the chosen colour again clears it, which empties the vurdering.
+    await user.keyboard(alt('2'));
+    await waitFor(() => {
+      expect(savedFor(1)).toEqual([entry(null, '')]);
+    });
+
+    await user.click(startButton());
+
+    expect(
+      await screen.findByRole('region', { name: 'Ny vurdering' }),
+    ).toBeVisible();
+    expect(
+      within(
+        screen.getByRole('region', { name: 'Forrige vurdering' }),
+      ).getByText('August.'),
     ).toBeVisible();
   });
 
@@ -583,6 +616,7 @@ describe('correcting the date of the vurdering in the editor', () => {
       expect(api.saveEntry).toHaveBeenLastCalledWith(
         1,
         '2026-12-04',
+        true,
         entry('green', 'Skrevet efter samtalen. Rettet.'),
         TODAY,
       );
@@ -598,6 +632,19 @@ describe('correcting the date of the vurdering in the editor', () => {
     expect(
       await screen.findByRole('button', { name: 'Ret dato' }),
     ).toBeVisible();
+  });
+
+  it('is no longer offered once everything in the vurdering is cleared, which deletes it', async () => {
+    const user = await showReview(
+      pageWith([mads], { 1: { latest: today(entry('green', '')) } }),
+    );
+    expect(screen.getByRole('button', { name: 'Ret dato' })).toBeVisible();
+
+    await user.keyboard(alt('1'));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Ret dato' })).toBeNull();
+    });
   });
 
   it('changes nothing while what was typed cannot be saved, and says why', async () => {
@@ -993,6 +1040,29 @@ describe('saving', () => {
   });
 });
 
+describe('saving whether the vurdering is stored', () => {
+  it('tells the core a new vurdering is stored once a save says so, and no longer once it is cleared', async () => {
+    const user = await showEditor(pageWith([mads]));
+
+    await user.keyboard(alt('1'));
+    await waitFor(() => {
+      expect(api.saveEntry).toHaveBeenCalledTimes(1);
+    });
+    await user.keyboard(alt('1'));
+    await waitFor(() => {
+      expect(api.saveEntry).toHaveBeenCalledTimes(2);
+    });
+    await user.keyboard(alt('2'));
+    await waitFor(() => {
+      expect(api.saveEntry).toHaveBeenCalledTimes(3);
+    });
+
+    expect(
+      vi.mocked(api.saveEntry).mock.calls.map(([, , stored]) => stored),
+    ).toEqual([false, true, false]);
+  });
+});
+
 describe('a save that fails', () => {
   it('keeps the typed text, shows Ikke gemt, and retries on the next change', async () => {
     const user = await showEditor(pageWith([mads, zenia]));
@@ -1099,7 +1169,7 @@ describe('the colour history strips', () => {
 
     // The saves have not answered yet; the swatches change all the same.
     vi.mocked(api.saveEntry).mockImplementation(
-      () => new Promise<ReviewList>(() => undefined),
+      () => new Promise<SaveAnswer>(() => undefined),
     );
     await user.keyboard(alt('2'));
     await user.keyboard(alt('4'));
@@ -1140,11 +1210,11 @@ describe('the colour history strips', () => {
     const user = await showEditor(pageWith([mads]));
     let finishSave: (() => void) | undefined;
     vi.mocked(api.saveEntry).mockImplementationOnce(
-      (studentId, heldOn, written, on) =>
+      (studentId, heldOn, _stored, written, on) =>
         new Promise((resolve) => {
           finishSave = () => {
             resolve(
-              listAfterSave(
+              answerAfterSave(
                 pageWith([mads]).list,
                 studentId,
                 heldOn,

@@ -135,8 +135,7 @@ export function CurrentStudent({
                 titleId={panelTitleId}
                 heldOn={editor.heldOn}
                 today={today}
-                // Only a stored vurdering has a date to correct.
-                canChangeDate={editor.holds === 'latest' || !student.canStart}
+                canChangeDate={editor.stored}
                 // The latest of an earlier day is open: a new one can still
                 // be started, which makes it read-only.
                 canStart={editor.holds === 'latest' && student.canStart}

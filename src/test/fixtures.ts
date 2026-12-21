@@ -9,6 +9,7 @@ import type {
   ReviewList,
   ReviewPage,
   ReviewStudent,
+  SaveAnswer,
   StudentEntries,
 } from '../api';
 import { coloursOf } from '../components/scales';
@@ -127,6 +128,21 @@ export function reviewPageOf(
       focus: stored[id]?.focus ?? [],
     })),
     limits: { textMaxChars: 2000, actionPointMaxChars: 300 },
+  };
+}
+
+/** The core's answer to a save: the student list after it, and whether the
+ * vurdering is stored, which it is while anything is typed in it. */
+export function answerAfterSave(
+  list: ReviewList,
+  studentId: number,
+  heldOn: string,
+  entry: Entry,
+  today: string,
+): SaveAnswer {
+  return {
+    list: listAfterSave(list, studentId, heldOn, entry, today),
+    stored: hasContent(entry),
   };
 }
 

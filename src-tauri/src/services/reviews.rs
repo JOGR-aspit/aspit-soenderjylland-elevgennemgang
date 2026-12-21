@@ -48,6 +48,16 @@ pub struct ReviewList {
     pub progress: Progress,
 }
 
+/// The answer to a save of a student's entry.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveAnswer {
+    pub list: ReviewList,
+    /// The entry is in the file after the save: false once everything in
+    /// it was cleared, or while nothing has been typed in a new one.
+    pub stored: bool,
+}
+
 /// One of a student's entries, with its date.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -131,16 +141,20 @@ pub fn page(state: &AppState, today: NaiveDate) -> Result<ReviewPage, AppError> 
 
 /// Replaces the student's entry dated `held_on` with what was typed, or
 /// stores it as their new latest entry, or deletes it when nothing is left
-/// (FR-012, FR-016, FR-019). A new entry with nothing in it is not stored.
-/// Gives the student list for `today`, the date the screen was read on.
+/// (FR-012, FR-016, FR-019). `stored` says whether the screen has the entry
+/// stored, as the answer to its last save said, so a save never takes a
+/// stored entry for a new one or the other way round. A new entry with
+/// nothing in it is not stored. Gives the student list for `today`, the
+/// date the screen was read on.
 pub fn save_entry(
     state: &AppState,
     student_id: i64,
     held_on: NaiveDate,
+    stored: bool,
     typed: Entry,
     today: NaiveDate,
     now: NaiveDateTime,
-) -> Result<ReviewList, AppError> {
+) -> Result<SaveAnswer, AppError> {
     backup::change_file(state, now, |database| {
         let mut entry = typed.clean().map_err(|problem| {
             log::warn!("an entry was refused: {problem:?}");
@@ -156,25 +170,36 @@ pub fn save_entry(
         }
         database.student(student_id)?;
         let latest = database.latest_entry_of(student_id)?;
-        match (
-            reviews::save_to(latest.map(|latest| latest.held_on), held_on, now.date()),
-            latest,
-            entry,
-        ) {
+        let save_to = reviews::save_to(
+            latest.map(|latest| latest.held_on),
+            held_on,
+            stored,
+            now.date(),
+        );
+        let stored = match (save_to, latest, entry) {
+            // Nothing typed in a new entry: there is nothing to store.
+            (_, _, None) if !stored => false,
             (SaveTo::Latest, Some(latest), Some(entry)) => {
                 database.update_entry(latest.id, &entry)?;
+                true
             }
-            (SaveTo::Latest, Some(latest), None) => database.delete_entry(latest.id)?,
+            (SaveTo::Latest, Some(latest), None) => {
+                database.delete_entry(latest.id)?;
+                false
+            }
             (SaveTo::New, _, Some(entry)) => {
                 database.insert_entry(student_id, held_on, &entry)?;
+                true
             }
-            (SaveTo::New, _, None) => {}
             _ => {
                 log::warn!("a save to an entry that is not the latest was refused");
                 return Err(AppError::EntryClosed);
             }
-        }
-        list_in(database, today, &ColourHistory::read(database)?)
+        };
+        Ok(SaveAnswer {
+            list: list_in(database, today, &ColourHistory::read(database)?)?,
+            stored,
+        })
     })
 }
 
@@ -327,8 +352,12 @@ mod tests {
                 .collect()
         }
 
+        /// Saves the student's entry dated today, as the screen does: their
+        /// latest when it is dated today, otherwise a new one.
         fn save_today(&self, student: i64, typed: Entry) -> Result<ReviewList, AppError> {
-            save_entry(&self.state, student, TODAY, typed, TODAY, NOW)
+            let stored = self.latest_on(student) == Some(TODAY);
+            save_entry(&self.state, student, TODAY, stored, typed, TODAY, NOW)
+                .map(|answer| answer.list)
         }
     }
 
@@ -532,6 +561,7 @@ mod tests {
             &app.state,
             1,
             date(2026, 8, 12),
+            true,
             changed.clone(),
             TODAY,
             NOW,
@@ -545,7 +575,15 @@ mod tests {
         app.save_today(1, entry(Some(Colour::Green), "December.", &[]))
             .unwrap();
         assert_eq!(
-            save_entry(&app.state, 1, date(2026, 8, 12), august_entry, TODAY, NOW),
+            save_entry(
+                &app.state,
+                1,
+                date(2026, 8, 12),
+                true,
+                august_entry,
+                TODAY,
+                NOW
+            ),
             Err(AppError::EntryClosed),
             "older than the latest"
         );
@@ -554,6 +592,7 @@ mod tests {
                 &app.state,
                 1,
                 date(2026, 12, 10),
+                false,
                 changed.clone(),
                 TODAY,
                 NOW
@@ -585,6 +624,86 @@ mod tests {
             app.entries()[&1].latest,
             dated_entry(date(2026, 8, 12), august_entry)
         );
+    }
+
+    #[test]
+    fn the_answer_says_whether_the_entry_is_stored() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        let save = |stored, typed| {
+            save_entry(&app.state, 1, TODAY, stored, typed, TODAY, NOW)
+                .unwrap()
+                .stored
+        };
+
+        assert!(!save(false, entry(None, " ", &[""])), "nothing typed");
+        assert!(save(false, entry(Some(Colour::Red), "", &[])), "stored");
+        assert!(save(true, entry(Some(Colour::Green), "", &[])), "changed");
+        assert!(!save(true, Entry::default()), "cleared, so deleted");
+        assert!(
+            save(false, entry(Some(Colour::Red), "Igen.", &[])),
+            "new again"
+        );
+    }
+
+    #[test]
+    fn a_new_entry_never_overwrites_one_of_the_same_date() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.save_today(1, entry(Some(Colour::Red), "Gemt.", &[]))
+            .unwrap();
+
+        assert_eq!(
+            save_entry(
+                &app.state,
+                1,
+                TODAY,
+                false,
+                entry(Some(Colour::Green), "Ny.", &[]),
+                TODAY,
+                NOW
+            ),
+            Err(AppError::EntryClosed),
+            "one a day"
+        );
+        assert_eq!(
+            save_entry(&app.state, 1, TODAY, false, Entry::default(), TODAY, NOW)
+                .map(|answer| answer.stored),
+            Ok(false),
+            "nothing typed is nothing to refuse"
+        );
+        assert_eq!(
+            app.entries()[&1].latest,
+            dated_entry(TODAY, entry(Some(Colour::Red), "Gemt.", &[]))
+        );
+    }
+
+    #[test]
+    fn clearing_the_newer_of_two_on_one_date_and_typing_again_keeps_the_older() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        // Only a file from before individual reviews can hold two.
+        rusqlite::Connection::open(app.database_file())
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO entries (student_id, held_on, wellbeing_colour, wellbeing_text)
+                     VALUES (1, '2026-12-01', 'red', 'Første.'), (1, '2026-12-01', 'green', 'Anden.');",
+            )
+            .unwrap();
+        let on = date(2026, 12, 1);
+        let save = |stored, typed| save_entry(&app.state, 1, on, stored, typed, TODAY, NOW);
+
+        assert!(
+            !save(true, Entry::default()).unwrap().stored,
+            "Anden. deleted"
+        );
+        assert_eq!(
+            save(false, entry(None, "Skrevet igen.", &[])),
+            Err(AppError::EntryClosed)
+        );
+
+        let latest = app.entries()[&1].latest.clone().unwrap();
+        assert_eq!(latest.entry.wellbeing.text, "Første.", "not overwritten");
     }
 
     #[test]
@@ -643,11 +762,13 @@ mod tests {
             &app.state,
             1,
             yesterday,
+            false,
             entry(Some(Colour::Green), "", &[]),
             yesterday,
             NOW,
         )
-        .unwrap();
+        .unwrap()
+        .list;
 
         assert_eq!(list.students[0].colours.wellbeing, Some(Colour::Green));
         assert!(!list.students[0].can_start);
@@ -965,7 +1086,7 @@ mod tests {
 
         assert_eq!(page(&state, TODAY), Err(AppError::NoFileOpen));
         assert_eq!(
-            save_entry(&state, 1, TODAY, Entry::default(), TODAY, NOW),
+            save_entry(&state, 1, TODAY, false, Entry::default(), TODAY, NOW),
             Err(AppError::NoFileOpen)
         );
     }
@@ -1082,7 +1203,7 @@ mod tests {
         app.save_today(1, typed()).unwrap();
         app.save_today(1, entry(None, &summary.repeat(100), &[]))
             .unwrap_err();
-        save_entry(&app.state, 1, date(2026, 8, 12), typed(), TODAY, NOW).unwrap_err();
+        save_entry(&app.state, 1, date(2026, 8, 12), true, typed(), TODAY, NOW).unwrap_err();
         {
             let _failing = FailingWrites::start(app.dir.path(), &["entries", "action_points"]);
             app.save_today(1, typed()).unwrap_err();
