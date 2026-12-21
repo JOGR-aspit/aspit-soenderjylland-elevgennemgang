@@ -408,6 +408,108 @@ describe('starting a new vurdering', () => {
   });
 });
 
+describe('correcting the latest vurdering', () => {
+  const october = (written: Entry): DatedEntry => ({
+    heldOn: '2026-10-01',
+    ...written,
+  });
+
+  it('opens the latest vurdering of an earlier day in the editor with Redigér vurdering, with the one before it beside it', async () => {
+    const user = await showReview(
+      pageWith([mads], {
+        1: {
+          latest: october(entry('yellow', 'Oktober.', ['Ring til mor'])),
+          previous: august(entry('green', 'August.')),
+        },
+      }),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Redigér vurdering' }));
+
+    const editor = screen.getByRole('region', {
+      name: 'Vurdering fra 1. oktober 2026',
+    });
+    expect(within(editor).getByText('1. oktober 2026')).toBeVisible();
+    expect(wellbeingText()).toHaveValue('Oktober.');
+    expect(wellbeingText()).toHaveFocus();
+    expect(
+      within(
+        screen.getByRole('region', { name: 'Forrige vurdering' }),
+      ).getByText('August.'),
+    ).toBeVisible();
+
+    await user.type(wellbeingText(), ' Rettet.');
+
+    await waitFor(() => {
+      expect(api.saveEntry).toHaveBeenLastCalledWith(
+        1,
+        '2026-10-01',
+        entry('yellow', 'Oktober. Rettet.', ['Ring til mor']),
+        TODAY,
+      );
+    });
+  });
+
+  it('offers no Redigér vurdering for a student without vurderinger', async () => {
+    await showReview(pageWith([mads]));
+
+    expect(
+      screen.queryByRole('button', { name: 'Redigér vurdering' }),
+    ).toBeNull();
+  });
+
+  it('starts a new vurdering from the open latest once what was typed is saved, with the latest as typed beside it', async () => {
+    const user = await showReview(
+      pageWith([mads], { 1: { latest: october(entry('yellow', 'Oktober.')) } }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Redigér vurdering' }));
+    await user.type(wellbeingText(), ' Rettet.');
+
+    await user.click(startButton());
+
+    expect(savedFor(1)).toEqual([entry('yellow', 'Oktober. Rettet.')]);
+    expect(
+      await screen.findByRole('region', { name: 'Ny vurdering' }),
+    ).toBeVisible();
+    expect(wellbeingText()).toHaveValue('');
+    expect(wellbeingText()).toHaveFocus();
+    expect(
+      within(
+        screen.getByRole('region', { name: 'Forrige vurdering' }),
+      ).getByText('Oktober. Rettet.'),
+    ).toBeVisible();
+  });
+
+  it('starts nothing, and says why, while what was typed in the latest cannot be saved', async () => {
+    const user = await showReview(
+      pageWith([mads], { 1: { latest: october(entry('yellow', 'Oktober.')) } }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Redigér vurdering' }));
+    vi.mocked(api.saveEntry).mockRejectedValue(new api.ApiError('cannotWrite'));
+    await user.type(wellbeingText(), ' Rettet.');
+
+    await user.keyboard(alt('n'));
+
+    expect(await screen.findByText(/skrevet om eleven/)).toHaveTextContent(
+      'Det, du har skrevet om eleven, er ikke gemt endnu. Vælg Prøv igen øverst, før du starter en ny vurdering.',
+    );
+    expect(
+      screen.getByRole('region', { name: 'Vurdering fra 1. oktober 2026' }),
+    ).toBeVisible();
+    expect(wellbeingText()).toHaveValue('Oktober. Rettet.');
+  });
+
+  it("offers no new vurdering while today's is in the editor", async () => {
+    await showReview(
+      pageWith([mads], { 1: { latest: today(entry('green', 'I dag.')) } }),
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Start ny vurdering' }),
+    ).toBeNull();
+  });
+});
+
 describe('recording a student', () => {
   it('chooses and clears a colour with Alt+1, Alt+2 and Alt+3 while typing, and saves it at once', async () => {
     const user = await showEditor(pageWith([mads]));

@@ -9,6 +9,15 @@
   color: var(--on-surface);
 }
 
+/* The title, with "Redigér vurdering" at its end. */
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--stack-xs) var(--stack-md);
+}
+
 .title {
   font: var(--headline-sm);
 }

@@ -26,8 +26,9 @@ export interface Saver {
    * student. */
   saveOnce: <T>(write: () => Promise<T>) => Promise<T>;
   /** Sends every waiting change now. Resolves true once everything is saved,
-   * false if a write has failed and not been saved since. */
-  flush: () => Promise<boolean>;
+   * or with `key` once that key's writes are, and false if a write has
+   * failed and not been saved since. */
+  flush: (key?: string) => Promise<boolean>;
   /** A write is waiting to be sent or running. */
   saving: boolean;
   /** Runs every failed write again, also those without a key; null when
@@ -153,13 +154,18 @@ export function useSaver(): Saver {
     return done;
   }, []);
 
-  const flush = useCallback(async () => {
-    for (const [key, change] of [...waiting.current]) {
-      void save(change.write, key);
-    }
-    await queue.current;
-    return failedNow.current.size === 0;
-  }, [save]);
+  const flush = useCallback(
+    async (key?: string) => {
+      for (const [waitingKey, change] of [...waiting.current]) {
+        void save(change.write, waitingKey);
+      }
+      await queue.current;
+      return key === undefined
+        ? failedNow.current.size === 0
+        : !failedNow.current.has(key);
+    },
+    [save],
+  );
 
   // A change still waiting when the main window part goes away belongs to
   // a file that may no longer be open, so it must not be sent later.

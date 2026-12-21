@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 
 import type { DatedEntry, StaffMember } from '../../api';
 import { EntryDate, EntryText } from '../../components/PastEntry';
@@ -14,6 +14,8 @@ interface PastEntryPanelProps {
   none: string;
   /** Every staff member, for the chips of the responsible staff. */
   staff: readonly StaffMember[];
+  /** A button in the title row, such as "Redigér vurdering". */
+  action?: ReactNode;
 }
 
 /** A student's stored vurdering, read-only (DESIGN.md Previous Entry). */
@@ -22,13 +24,17 @@ export function PastEntryPanel({
   entry,
   none,
   staff,
+  action,
 }: PastEntryPanelProps) {
   const titleId = useId();
   return (
     <section aria-labelledby={titleId} className={styles.panel}>
-      <h3 id={titleId} className={styles.title}>
-        {title}
-      </h3>
+      <div className={styles.titleRow}>
+        <h3 id={titleId} className={styles.title}>
+          {title}
+        </h3>
+        {action}
+      </div>
       {entry ? (
         <>
           <EntryDate heldOn={entry.heldOn} />

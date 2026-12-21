@@ -29,6 +29,7 @@ None.
 ### User Inputs
 
 - **Start ny vurdering:** per student, the button or Alt+N. Offered when the student has no vurdering dated today. The vurdering gets the date the screen was read on.
+- **Redigér vurdering:** per student, the button on their latest vurdering, whatever its date.
 - **Colour:** one of Grøn, Gul and Rød, or none.
 - **Trivsel and Parathed:** for each scale a colour (as above) and a text, free text up to 2,000 characters with line breaks. Parathed may be left out.
 - **Action points:** zero or more lines of free text, each up to 300 characters, in the order typed, each with zero or more responsible staff ("Ansvarlig", [staff](staff.md)), chosen in the staff picker from the Ansvarlig button after the field or with Alt+A in it. The editor always ends with one empty action point field, which is never saved and has no Ansvarlig button, though its place is kept.
@@ -38,8 +39,8 @@ None.
 - **Student list:** every current student who has started by today, grouped by their semester today (semester 1 first) and sorted by name with Danish rules within each group. Each row shows the colours of the student's vurdering from today, the empty swatch without one, and "Mangler trivsel" when that vurdering has content but no Trivsel colour.
 - **Progress:** "I dag har 18 af 25 elever fået en farve for trivsel" above the student list. When every student in the list has a Trivsel colour today, it reads "I dag har alle 25 elever fået en farve for trivsel". Parathed does not count. This is how a meeting shows as complete; there is no separate finish step.
 - **Current student:** name and semester ("Mads Hansen · 3. semester"), then the staff with Fokus on them on the Fokus button, with its shortcut "Alt+F" ([staff](staff.md)). Fokus is what holds now, not part of a vurdering; each tick in its picker is saved at once.
-- **Without the editor:** "Seneste vurdering", the student's latest vurdering with its date, both colours and texts, and action points, each followed by the chips of its responsible staff, read-only; "Ingen vurderinger endnu" without one. Beside it, "Start ny vurdering" with "Alt+N" and the date the vurdering gets.
-- **With the editor:** "Forrige vurdering", the vurdering before the one in the editor, or "Ingen tidligere vurdering"; and the editor, titled "Ny vurdering", with the vurdering's date under the title.
+- **Without the editor:** "Seneste vurdering", the student's latest vurdering with its date, both colours and texts, and action points, each followed by the chips of its responsible staff, read-only, with "Redigér vurdering"; "Ingen vurderinger endnu" without one. Beside it, "Start ny vurdering" with "Alt+N" and the date the vurdering gets.
+- **With the editor:** "Forrige vurdering", the vurdering before the one in the editor, or "Ingen tidligere vurdering"; and the editor, titled "Ny vurdering" for a vurdering dated today and otherwise "Vurdering fra 12. august 2026", with the vurdering's date under the title. With the latest of an earlier day in it, "Start ny vurdering" and "Alt+N" follow the date.
 - **Save status:** "Gemt" or "Gemmer …" in the header, as in [DESIGN.md](../DESIGN.md#save-status).
 
 ### Persistent Data
@@ -60,6 +61,13 @@ Deleting a student removes their vurderinger and action points. [ARCHITECTURE.md
 3. **Action:** The user presses Alt+N or chooses "Start ny vurdering".
 4. **System Response:** The editor opens, dated today, with the student's latest vurdering beside it as "Forrige vurdering", and the cursor in the Trivsel text.
 5. **Success State:** The vurdering is stored at the first change, with that date.
+
+### Correct the latest vurdering
+
+1. **Entry Point:** A student's latest vurdering has a mistake, or an action point needs to change.
+2. **Action:** The user chooses "Redigér vurdering" on it, or chooses the student's name on Handlinger.
+3. **System Response:** The vurdering opens in the editor, with the vurdering before it as "Forrige vurdering" and the cursor in the Trivsel text, or from Handlinger in its first action point.
+4. **Success State:** The correction is saved within the second, and every screen shows it.
 
 ### Record a student
 
@@ -107,7 +115,9 @@ There is no separate finish step. A meeting is done when the staff have been thr
 
 - **IF** the student has no vurdering dated today, **THEN** "Start ny vurdering" and Alt+N open an empty editor dated today.
 - **IF** the student's latest vurdering is dated today, **THEN** they always open with it in the editor, and "Start ny vurdering" is not offered.
+- **IF** a vurdering is the student's latest, **THEN** it can be changed, whatever its date: "Redigér vurdering" opens it in the editor.
 - **IF** a vurdering is older than the student's latest, **THEN** it is read-only, and the core refuses a change to it. Changing it is FR-017 in [BACKLOG.md](../BACKLOG.md).
+- **IF** the editor holds the student's latest vurdering of an earlier day and the user starts a new one, **THEN** what was typed in the latest is saved first, and the new vurdering opens beside it. If that save fails, nothing starts, and a notice says why. The latest becomes read-only once the new one is stored.
 
 ### Previous vurdering (FR-013)
 
@@ -133,7 +143,7 @@ There is no separate finish step. A meeting is done when the staff have been thr
 ### Keyboard (FR-014)
 
 - Alt+1, Alt+2 and Alt+3: choose or clear Grøn, Gul and Rød for Trivsel; Alt+4, Alt+5 and Alt+6 for Parathed. Only Alt without Ctrl counts, because Windows reports AltGr as Ctrl+Alt, and AltGr+2 types "@" on a Danish keyboard.
-- Alt+N: "Start ny vurdering" for the current student, when it is offered. It does nothing otherwise.
+- Alt+N: "Start ny vurdering" for the current student, when it is offered, also while the latest vurdering of an earlier day is in the editor. It does nothing otherwise.
 - Alt+↓ and Alt+↑: next and previous student. The cursor goes to the Trivsel text when that student's editor is open, and otherwise to "Start ny vurdering".
 - Alt+1 to Alt+6, Alt+A and the editor's keys work while the editor is open, and do nothing without it. Alt+F and Alt+H work in both views.
 - Alt+F: open the staff picker for the current student's Fokus, also while typing; closing it puts focus back where it was ([staff](staff.md)).
@@ -148,6 +158,7 @@ There is no separate finish step. A meeting is done when the staff have been thr
 
 - **Save fails:** as in Saving above. The user can keep typing; nothing typed is discarded, and closing the window asks first.
 - **A save to a vurdering that is no longer the student's latest:** only a mistake in the interface can send one. The core refuses it as a failure, which shows as "Ikke gemt".
+- **Starting a new vurdering while what was typed in the latest cannot be saved:** nothing starts. A notice says "Det, du har skrevet om eleven, er ikke gemt endnu. Vælg Prøv igen øverst, før du starter en ny vurdering."
 
 ### Empty States
 
@@ -188,6 +199,8 @@ Danish. "Start ny vurdering" with "Alt+N"; "Seneste vurdering" without the edito
 - [ ] Gennemgang lists exactly the current students who have started by today, grouped by semester and sorted with Danish rules, without starting anything first (FR-011, UC-01)
 - [ ] A student without a vurdering today shows their latest vurdering, read-only, and nothing is stored until "Start ny vurdering" or Alt+N and a change (FR-019, UC-13)
 - [ ] A student whose latest vurdering is dated today opens with it in the editor, and no second one can be started that day (FR-019)
+- [ ] "Redigér vurdering" opens the latest vurdering of any date in the editor, with the one before it beside it; the core refuses a change to an older one (FR-019)
+- [ ] Starting a new vurdering while what was typed in the latest cannot be saved starts nothing and says why
 - [ ] For each student, the user can record a Trivsel and a Parathed colour and text and several action points (FR-012)
 - [ ] "Forrige vurdering" is the student's latest stored vurdering beside a new one, and the one before it beside the latest (FR-013, UC-02)
 - [ ] A meeting of 5 test students, including action points and one student skipped, can be done with the keyboard only (FR-014, FR-016, UC-01)
