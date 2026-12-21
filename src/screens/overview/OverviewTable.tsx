@@ -1,6 +1,12 @@
 import { useEffect, useRef } from 'react';
 
-import type { Overview, OverviewStudent, Scale, StaffMember } from '../../api';
+import type {
+  ActionPoint,
+  Overview,
+  OverviewStudent,
+  Scale,
+  StaffMember,
+} from '../../api';
 import { DropMarker } from '../../components/DropMarker';
 import { StaffChipList } from '../../components/StaffChipList';
 import { StatusSwatch } from '../../components/StatusSwatch';
@@ -13,7 +19,8 @@ import styles from './OverviewTable.module.css';
 
 interface OverviewTableProps {
   overview: Overview;
-  /** Every staff member, for the chips of each student's Fokus. */
+  /** Every staff member, for the chips of each student's Fokus and
+   * responsible staff. */
   staff: readonly StaffMember[];
   /** The overview carries both scales and shows this one. */
   scale: Scale;
@@ -24,8 +31,9 @@ interface OverviewTableProps {
 
 /** The students under their semester, each with the staff with Fokus on
  * them, the colours of their own most recent vurderinger, newest right, the
- * date of their latest and the drop marker, on one scale (DESIGN.md
- * Overview). The whole row opens the student's history. */
+ * date of their latest, the drop marker and the action points of their
+ * latest, on one scale (DESIGN.md Overview). The whole row opens the
+ * student's history. */
 export function OverviewTable({
   overview,
   staff,
@@ -37,8 +45,9 @@ export function OverviewTable({
   const groups = groupBySemester(overview.students, STARTS_LATER);
   // Every strip from the core has the same number of places.
   const places = overview.students[0]?.strip.length ?? 0;
-  // The name, Fokus, the places, the latest date and the drop marker.
-  const columns = places + 4;
+  // The name, Fokus, the places, the latest date, the drop marker and the
+  // action points.
+  const columns = places + 5;
   const name = SCALE_NAMES[scale].toLowerCase();
   const noVurderinger = overview.students.every(
     ({ latestOn }) => latestOn === null,
@@ -76,7 +85,7 @@ export function OverviewTable({
           className={styles.table}
         >
           {/* Fixed widths, so the swatches stay close together without
-              dates above them. */}
+              dates above them; the action points take the rest. */}
           <colgroup>
             <col className={styles.nameColumn} />
             <col className={styles.focusColumn} />
@@ -84,6 +93,7 @@ export function OverviewTable({
               <col key={index} className={styles.swatchColumn} />
             ))}
             <col className={styles.latestColumn} />
+            <col className={styles.dropColumn} />
             <col />
           </colgroup>
           <thead>
@@ -99,6 +109,9 @@ export function OverviewTable({
                 Seneste vurdering
               </th>
               <td />
+              <th scope="col" className={styles.actionPointsHeader}>
+                Handlinger
+              </th>
             </tr>
           </thead>
           {groups.map((group) => (
@@ -172,6 +185,36 @@ function StudentRow({ student, staff, scale, onShowHistory }: StudentRowProps) {
       <td className={styles.dropCell}>
         {dropped && <DropMarker scale={scale} dropped={dropped} />}
       </td>
+      <td className={styles.actionPointsCell}>
+        <ActionPoints points={student.actionPoints} staff={staff} />
+      </td>
     </tr>
+  );
+}
+
+interface ActionPointsProps {
+  points: readonly ActionPoint[];
+  staff: readonly StaffMember[];
+}
+
+/** The action points of the student's latest vurdering, in the order typed,
+ * each on a line of its own with its responsible staff after it, as on
+ * Handlinger. Draws nothing without action points. */
+function ActionPoints({ points, staff }: ActionPointsProps) {
+  if (points.length === 0) return null;
+  return (
+    <ul aria-label="Handlinger" className={styles.actionPoints}>
+      {points.map((point, index) => (
+        <li key={index}>
+          {point.text}
+          <StaffChipList
+            staff={chosenStaff(staff, point.staff)}
+            label="Ansvarlige"
+            compact
+            className={styles.responsible}
+          />
+        </li>
+      ))}
+    </ul>
   );
 }

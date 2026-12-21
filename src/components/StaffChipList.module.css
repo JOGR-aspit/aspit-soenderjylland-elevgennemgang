@@ -8,7 +8,13 @@
   vertical-align: middle;
 }
 
-/* Compact chips sit `stack-sm` apart, so a narrow column holds more. */
+/* Compact chips sit `stack-sm` apart, so a narrow column holds more, and
+   each item is as tall as its chip, so a row of them is never taller than
+   the 28 px avatar, whatever line height the list sits in. */
 .compact {
   column-gap: var(--stack-sm);
+}
+
+.compact > li {
+  display: flex;
 }

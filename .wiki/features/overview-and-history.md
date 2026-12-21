@@ -14,6 +14,8 @@ None.
 
 **Individual reviews:** since [individual-reviews](individual-reviews.md), each vurdering belongs to one student with its own date. The overview shows each student's own most recent vurderinger and the date of their latest, so its columns no longer stand for one review. A history lists the student's vurderinger, so it has no place for a review they had none in.
 
+**Fokus and action points:** since [overview-fokus-and-action-points](overview-fokus-and-action-points.md), each overview row also shows the staff with Fokus on the student, in a "Fokus" column after the name, and the action points of their latest vurdering with their responsible staff, in a "Handlinger" column at the end of the row. Staff are compact Staff Chips: the photo alone, or the placeholder and initials without one. The swatches, the date and the drop marker stay as described here.
+
 **Non-Goals:**
 
 - Marking long-term improvement. The user decided against it; FR-023 is retired in [PRD.md](../PRD.md).
@@ -32,7 +34,7 @@ None beyond navigation: choosing a student, choosing a swatch in a history, and 
 ### Displayed Data
 
 - **Overview columns:** 6 places for each student's own most recent vurderinger, oldest left, newest in the last column, with no dates above them, because the columns no longer stand for one date. A student with fewer than 6 has blank places first. After the places, "Seneste vurdering": the date of the student's latest vurdering, in the short format (09-12-2026), or nothing without one.
-- **Overview rows:** every active student, grouped by their semester today (semester 1 first), sorted by name with Danish rules, then a "Starter senere" group for students who have not started. Each row has the name, the 6 places, the date of the latest vurdering and the drop marker if it applies.
+- **Overview rows:** every active student, grouped by their semester today (semester 1 first), sorted by name with Danish rules, then a "Starter senere" group for students who have not started. Each row has the name, the staff with Fokus on the student, the 6 places, the date of the latest vurdering, the drop marker if it applies, and the action points of the latest vurdering with their responsible staff ([overview-fokus-and-action-points](overview-fokus-and-action-points.md)).
 - **Swatch per vurdering:**
   - the vurdering's colour on the scale shown, if it has one;
   - the empty swatch, if it has no colour on that scale;
@@ -125,7 +127,7 @@ Follows [DESIGN.md](../DESIGN.md): the colour history strip, the status swatch w
 ### Layout
 
 - **Header navigation:** "Gennemgang", "Overblik", "Elever".
-- **Overview:** a table with a header row that stays in view while scrolling: "Elev", the swatch columns without dates, and "Seneste vurdering". Each row: name, swatches, the date of the latest vurdering, drop marker at the end. The whole row is the link to the history.
+- **Overview:** a table with a header row that stays in view while scrolling: "Elev", "Fokus", the swatch columns without dates, "Seneste vurdering" and "Handlinger". Each row: name, Fokus, swatches, the date of the latest vurdering, drop marker, and the action points at the end. The whole row is the link to the history.
 - **History:** a "Tilbage" button and the header with the Fokus chips at the top, then the full strip, then the entries as a single column, newest first. Each entry uses the same layout as the previous entry panel in [DESIGN.md](../DESIGN.md#previous-entry).
 - **Review screen:** the strip under the student's name, above the previous entry, with "Se historik" beside it.
 
