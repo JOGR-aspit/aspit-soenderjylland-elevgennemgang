@@ -251,7 +251,7 @@ Follows [DESIGN.md](../DESIGN.md): the review screen, the student list, the entr
 - **Gennemgang:** the title row holds "Gennemgang" only. The student list and the name line stay as today.
   - **Left column:** the strips and "Se historik", then the read-only panel: "Seneste vurdering" without the editor, "Forrige vurdering" with it. "Redigér vurdering" (quiet, pencil icon) sits in the title row of "Seneste vurdering".
   - **Right column without the editor:** a panel titled "Ny vurdering" with "Start ny vurdering" (primary, add icon), its shortcut "Alt+N" beside it, and a hint that the vurdering gets today's date.
-  - **Right column with the editor:** the editor takes the panel's place. Under its title comes its date and the quiet "Ret dato" button.
+  - **Right column with the editor:** the editor takes the panel's place. After its title, on the same line, come its date and the quiet "Ret dato" button, so the editor still fits at 1920 × 1080 ([staff](staff.md) AC-20). A title that names the date ("Vurdering fra 12. august 2026") is not followed by the date again.
   - **What moves:** starting a new vurdering changes only the left panel's title and the right panel's content, so the room's eyes stay where they were.
 - **Overview:** the header row has "Elev", the swatch columns without dates, and "Seneste vurdering". The date of each student's latest vurdering is short (09-12-2026), so the column stays narrow.
 - **History:** as today, without "Ingen vurdering i denne gennemgang".

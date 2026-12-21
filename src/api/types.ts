@@ -317,6 +317,25 @@ export interface ReviewPage {
   limits: EntryLimits;
 }
 
+/** Why a vurdering cannot have a date. */
+export type DateProblem = 'afterToday' | 'notAfterPrevious';
+
+/** The result of moving a student's latest vurdering to another date. Only
+ * `changed` changed the file. */
+export type ChangeDateResult =
+  | {
+      outcome: 'changed';
+      list: ReviewList;
+      /** What the screen shows for the student now. */
+      entries: StudentEntries;
+    }
+  | {
+      outcome: 'invalidDate';
+      problem: DateProblem;
+      /** YYYY-MM-DD: the date of the student's vurdering before it. */
+      previous: string | null;
+    };
+
 /** A student's colour got worse, decided by the core (FR-022). */
 export interface ColourDrop {
   from: Colour;

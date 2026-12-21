@@ -16,6 +16,7 @@ import type {
   ReviewList,
   ReviewPage,
   ReviewStudent,
+  StudentEntries,
 } from '../../api';
 import { SAVE_DELAY_MS } from '../../components/useSaver';
 import {
@@ -37,6 +38,7 @@ vi.mock('../../api', async (importOriginal) => {
     ...actual,
     reviewPage: vi.fn(),
     saveEntry: vi.fn(),
+    changeEntryDate: vi.fn(),
     listStaff: vi.fn(() => Promise.resolve([])),
     setFocus: vi.fn(() => Promise.resolve()),
     overview: vi.fn(() => Promise.resolve({ students: [], anyFormer: false })),
@@ -151,6 +153,7 @@ const zenia = reviewStudent(4, 'Zenia Holm', 3);
 
 beforeEach(() => {
   vi.mocked(api.saveEntry).mockReset();
+  vi.mocked(api.changeEntryDate).mockReset();
   vi.mocked(api.closeWindow).mockClear();
   vi.mocked(api.onWindowClose).mockImplementation(() =>
     Promise.resolve(() => undefined),
@@ -429,7 +432,8 @@ describe('correcting the latest vurdering', () => {
     const editor = screen.getByRole('region', {
       name: 'Vurdering fra 1. oktober 2026',
     });
-    expect(within(editor).getByText('1. oktober 2026')).toBeVisible();
+    // The title names the date, so it is not repeated after it.
+    expect(within(editor).queryByText('1. oktober 2026')).toBeNull();
     expect(wellbeingText()).toHaveValue('Oktober.');
     expect(wellbeingText()).toHaveFocus();
     expect(
@@ -507,6 +511,112 @@ describe('correcting the latest vurdering', () => {
     expect(
       screen.queryByRole('button', { name: 'Start ny vurdering' }),
     ).toBeNull();
+  });
+});
+
+describe('correcting the date of the vurdering in the editor', () => {
+  const dateField = (dialog: HTMLElement) =>
+    within(dialog).getByLabelText('Dato for vurderingen');
+
+  it("moves today's vurdering to an earlier date, after which a new one can be started", async () => {
+    const user = await showReview(
+      pageWith([mads], {
+        1: {
+          latest: today(entry('green', 'Skrevet efter samtalen.')),
+          previous: august(entry('red', 'August.')),
+        },
+      }),
+    );
+    vi.mocked(api.changeEntryDate).mockResolvedValueOnce({
+      outcome: 'invalidDate',
+      problem: 'notAfterPrevious',
+      previous: '2026-08-12',
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Ret dato' }));
+    const dialog = screen.getByRole('dialog', { name: 'Ret dato' });
+    expect(dateField(dialog)).toHaveValue(TODAY);
+    expect(dateField(dialog)).toHaveAttribute('max', TODAY);
+    fireEvent.change(dateField(dialog), { target: { value: '2026-08-01' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Gem dato' }));
+
+    expect(dateField(dialog)).toHaveAccessibleDescription(
+      'Datoen skal ligge efter 12. august 2026, hvor elevens forrige vurdering er fra.',
+    );
+
+    const moved = pageWith([mads], {
+      1: {
+        latest: {
+          heldOn: '2026-12-04',
+          ...entry('green', 'Skrevet efter samtalen.'),
+        },
+        previous: august(entry('red', 'August.')),
+      },
+    });
+    vi.mocked(api.changeEntryDate).mockResolvedValueOnce({
+      outcome: 'changed',
+      list: moved.list,
+      entries: moved.entries[0] as StudentEntries,
+    });
+    fireEvent.change(dateField(dialog), { target: { value: '2026-12-04' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Gem dato' }));
+
+    expect(api.changeEntryDate).toHaveBeenLastCalledWith(
+      1,
+      TODAY,
+      '2026-12-04',
+      TODAY,
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      screen.getByRole('region', { name: 'Vurdering fra 4. december 2026' }),
+    ).toBeVisible();
+    expect(
+      within(rowOf('Mads Hansen')).getByRole('img', {
+        name: 'Trivsel: Ingen farve, 9. december 2026',
+      }),
+    ).toBeVisible();
+    expect(startButton()).toBeVisible();
+
+    await user.type(wellbeingText(), ' Rettet.');
+    await waitFor(() => {
+      expect(api.saveEntry).toHaveBeenLastCalledWith(
+        1,
+        '2026-12-04',
+        entry('green', 'Skrevet efter samtalen. Rettet.'),
+        TODAY,
+      );
+    });
+  });
+
+  it('is not offered before a new vurdering is stored', async () => {
+    const user = await showEditor(pageWith([mads]));
+
+    expect(screen.queryByRole('button', { name: 'Ret dato' })).toBeNull();
+    await user.keyboard(alt('1'));
+
+    expect(
+      await screen.findByRole('button', { name: 'Ret dato' }),
+    ).toBeVisible();
+  });
+
+  it('changes nothing while what was typed cannot be saved, and says why', async () => {
+    const user = await showReview(
+      pageWith([mads], { 1: { latest: today(entry('green', 'I dag.')) } }),
+    );
+    vi.mocked(api.saveEntry).mockRejectedValue(new api.ApiError('cannotWrite'));
+    await user.type(wellbeingText(), ' Mere.');
+
+    await user.click(screen.getByRole('button', { name: 'Ret dato' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Ret dato' });
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'Det, du har skrevet om eleven, er ikke gemt endnu. Vælg Annuller og derefter Prøv igen øverst, før du retter datoen.',
+    );
+    expect(
+      within(dialog).getByRole('button', { name: 'Gem dato' }),
+    ).toBeDisabled();
+    expect(api.changeEntryDate).not.toHaveBeenCalled();
   });
 });
 

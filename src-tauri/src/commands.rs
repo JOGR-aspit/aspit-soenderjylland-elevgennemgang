@@ -13,7 +13,7 @@ use crate::services::database_file::{self, DatabaseInfo, DatabaseStatus};
 use crate::services::gdpr;
 use crate::services::history::{self, History};
 use crate::services::overview::{self, Overview};
-use crate::services::reviews::{self, ReviewList, ReviewPage};
+use crate::services::reviews::{self, DateOutcome, ReviewList, ReviewPage};
 use crate::services::settings;
 use crate::services::staff::{
     self, PhotoOutcome, StaffDeletionWarning, StaffInput, StaffMember, StaffSaveOutcome,
@@ -158,6 +158,18 @@ pub fn save_entry(
     today: NaiveDate,
 ) -> Result<ReviewList, AppError> {
     reviews::save_entry(&state, student_id, held_on, entry, today, now())
+}
+
+/// `today` is the date the review screen was read on, as for `save_entry`.
+#[tauri::command(async)]
+pub fn change_entry_date(
+    state: State<'_, AppState>,
+    student_id: i64,
+    held_on: NaiveDate,
+    date: NaiveDate,
+    today: NaiveDate,
+) -> Result<DateOutcome, AppError> {
+    reviews::change_entry_date(&state, student_id, held_on, date, today, now())
 }
 
 #[tauri::command(async)]

@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { saveEntry, type ReviewList, type ReviewPage } from '../../api';
+import {
+  saveEntry,
+  type ReviewList,
+  type ReviewPage,
+  type StudentEntries,
+} from '../../api';
 import type { Saver } from '../../components/useSaver';
 import { entryFrom, type Draft } from './drafts';
 import {
@@ -39,26 +44,37 @@ export function useEditors({
   const [editors, setEditors] = useState(() =>
     openEditors(page, memory, chosen),
   );
+  /** What the screen shows for each student besides the editor: the
+   * page's, until a date change answers with the student's anew. */
+  const [entries, setEntries] = useState(page.entries);
+  /** The student for whom "Start ny vurdering" was refused, because what
+   * was typed in their latest vurdering could not be saved. */
+  const [refused, setRefused] = useState<number | null>(null);
+  /** "Ret dato" is open, and whether what was typed for the student was
+   * still unsaved when it opened. */
+  const [dateChange, setDateChange] = useState<{ unsaved: boolean } | null>(
+    null,
+  );
 
   /** Opens the student's latest vurdering in the editor ("Redigér
    * vurdering"). */
   function edit(studentId: number) {
-    const latest = page.entries.find(
-      (each) => each.studentId === studentId,
-    )?.latest;
+    const latest = entries.find((each) => each.studentId === studentId)?.latest;
     if (latest) {
       setEditors((all) => new Map(all).set(studentId, editorFor(latest)));
     }
   }
 
   /** Opens an empty editor for a new vurdering dated the screen's date.
-   * What was typed in the student's latest vurdering is saved first;
-   * resolves false, starting nothing, when it cannot be. */
-  async function start(studentId: number): Promise<boolean> {
+   * What was typed in the student's latest vurdering is saved first; when
+   * it cannot be, nothing starts and `refused` names the student. */
+  async function start(studentId: number) {
     const open = editors.get(studentId);
     if (open && !(await saver.flush(editorKey(studentId, open.heldOn)))) {
-      return false;
+      setRefused(studentId);
+      return;
     }
+    setRefused(null);
     const started = newEditor(page.today);
     const latestTyped = open && {
       heldOn: open.heldOn,
@@ -70,7 +86,16 @@ export function useEditors({
         latestTyped ? { ...started, latestTyped } : started,
       ),
     );
-    return true;
+  }
+
+  /** Opens "Ret dato" for the vurdering in the student's editor once what
+   * was typed is saved, so the date only moves a vurdering the file has as
+   * typed. */
+  async function askToChangeDate(studentId: number) {
+    const open = editors.get(studentId);
+    if (!open) return;
+    const saved = await saver.flush(editorKey(studentId, open.heldOn));
+    setDateChange({ unsaved: !saved });
   }
 
   function change(studentId: number, draft: Draft, now: boolean) {
@@ -87,7 +112,42 @@ export function useEditors({
     else saver.saveSoon(write, key);
   }
 
-  return { editors, edit, start, change };
+  /** The vurdering in the student's editor has moved to `heldOn`
+   * ("Ret dato"): it is their latest, and `shown` is what the screen shows
+   * for them now. */
+  function moved(studentId: number, heldOn: string, shown: StudentEntries) {
+    const editor = editors.get(studentId);
+    if (!editor) return;
+    setEditors((all) =>
+      new Map(all).set(studentId, {
+        heldOn,
+        holds: 'latest',
+        draft: editor.draft,
+      }),
+    );
+    setEntries((all) =>
+      all.map((each) => (each.studentId === studentId ? shown : each)),
+    );
+  }
+
+  return {
+    editors,
+    entries,
+    refused,
+    dateChange,
+    edit,
+    start,
+    change,
+    moved,
+    askToChangeDate,
+    /** Forgets a refused start, when another student opens. */
+    forgetRefusal: () => {
+      setRefused(null);
+    },
+    closeDateChange: () => {
+      setDateChange(null);
+    },
+  };
 }
 
 /** Hands `onLeave` what the screen keeps when it goes away: where it was,

@@ -104,6 +104,34 @@ pub fn can_start(latest_on: Option<NaiveDate>, today: NaiveDate) -> bool {
     save_to(latest_on, today, today) == SaveTo::New
 }
 
+/// Why a vurdering cannot have a date.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DateProblem {
+    /// A vurdering is written on or after the day it is about, never
+    /// before it.
+    AfterToday,
+    /// On or before the date of the student's vurdering before it, which
+    /// would change their order or give the student two on one day.
+    NotAfterPrevious,
+}
+
+/// Whether the student's latest vurdering can be moved to `date`: not after
+/// `today`, and after `previous`, the date of their vurdering before it.
+pub fn date_problem(
+    date: NaiveDate,
+    today: NaiveDate,
+    previous: Option<NaiveDate>,
+) -> Option<DateProblem> {
+    if date > today {
+        Some(DateProblem::AfterToday)
+    } else if previous.is_some_and(|previous| date <= previous) {
+        Some(DateProblem::NotAfterPrevious)
+    } else {
+        None
+    }
+}
+
 /// How many of the students on the review screen have a Trivsel colour
 /// today.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -388,6 +416,34 @@ mod tests {
         assert!(can_start(None, today));
         assert!(can_start(Some(date(2026, 12, 8)), today));
         assert!(!can_start(Some(today), today), "one a day");
+    }
+
+    #[test]
+    fn a_vurdering_is_not_moved_after_today() {
+        let today = date(2026, 12, 9);
+
+        assert_eq!(date_problem(today, today, None), None);
+        assert_eq!(
+            date_problem(date(2026, 12, 10), today, None),
+            Some(DateProblem::AfterToday)
+        );
+    }
+
+    #[test]
+    fn a_vurdering_is_moved_only_to_after_the_one_before_it() {
+        let today = date(2026, 12, 9);
+        let previous = Some(date(2026, 8, 12));
+
+        assert_eq!(date_problem(date(2026, 8, 13), today, previous), None);
+        assert_eq!(
+            date_problem(date(2026, 8, 12), today, previous),
+            Some(DateProblem::NotAfterPrevious),
+            "two on one day"
+        );
+        assert_eq!(
+            date_problem(date(2026, 8, 1), today, previous),
+            Some(DateProblem::NotAfterPrevious)
+        );
     }
 
     #[test]

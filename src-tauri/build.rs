@@ -21,6 +21,7 @@ const COMMANDS: &[&str] = &[
     "set_focus",
     "review_page",
     "save_entry",
+    "change_entry_date",
     "overview",
     "student_history",
     "action_point_list",

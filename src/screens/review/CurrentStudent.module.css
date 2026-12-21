@@ -64,28 +64,3 @@
 .columnTitle {
   font: var(--headline-sm);
 }
-
-/* The date of the vurdering in the editor, under its title. */
-.columnHeading {
-  display: grid;
-  gap: var(--stack-xs);
-}
-
-/* The date, then what can be done with the vurdering's date or after it. */
-.dateRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--stack-xs) var(--stack-md);
-}
-
-.date {
-  font: var(--label-lg);
-  color: var(--on-surface-variant);
-}
-
-.startFromEditor {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--stack-xs);
-}
