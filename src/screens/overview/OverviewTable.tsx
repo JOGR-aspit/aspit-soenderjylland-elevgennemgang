@@ -1,16 +1,20 @@
 import { useEffect, useRef } from 'react';
 
-import type { Overview, OverviewStudent, Scale } from '../../api';
+import type { Overview, OverviewStudent, Scale, StaffMember } from '../../api';
 import { DropMarker } from '../../components/DropMarker';
+import { StaffChipList } from '../../components/StaffChipList';
 import { StatusSwatch } from '../../components/StatusSwatch';
 import { SCALE_NAMES, swatchLabel } from '../../text/colours';
 import { shortDate } from '../../text/dates';
 import { STARTS_LATER } from '../../text/students';
 import { groupBySemester } from '../semesterGroups';
+import { chosenStaff } from '../staff/chosenStaff';
 import styles from './OverviewTable.module.css';
 
 interface OverviewTableProps {
   overview: Overview;
+  /** Every staff member, for the chips of each student's Fokus. */
+  staff: readonly StaffMember[];
   /** The overview carries both scales and shows this one. */
   scale: Scale;
   /** The student whose history was just closed; their row gets focus. */
@@ -18,12 +22,13 @@ interface OverviewTableProps {
   onShowHistory: (studentId: number) => void;
 }
 
-/** The students under their semester, each with the colours of their own
- * most recent vurderinger, newest right, the date of their latest and the
- * drop marker, on one scale (DESIGN.md Overview). The whole row opens the
- * student's history. */
+/** The students under their semester, each with the staff with Fokus on
+ * them, the colours of their own most recent vurderinger, newest right, the
+ * date of their latest and the drop marker, on one scale (DESIGN.md
+ * Overview). The whole row opens the student's history. */
 export function OverviewTable({
   overview,
+  staff,
   scale,
   returnTo,
   onShowHistory,
@@ -32,8 +37,8 @@ export function OverviewTable({
   const groups = groupBySemester(overview.students, STARTS_LATER);
   // Every strip from the core has the same number of places.
   const places = overview.students[0]?.strip.length ?? 0;
-  // The name, the places, the latest date and the drop marker.
-  const columns = places + 3;
+  // The name, Fokus, the places, the latest date and the drop marker.
+  const columns = places + 4;
   const name = SCALE_NAMES[scale].toLowerCase();
   const noVurderinger = overview.students.every(
     ({ latestOn }) => latestOn === null,
@@ -74,6 +79,7 @@ export function OverviewTable({
               dates above them. */}
           <colgroup>
             <col className={styles.nameColumn} />
+            <col className={styles.focusColumn} />
             {Array.from({ length: places }, (_, index) => (
               <col key={index} className={styles.swatchColumn} />
             ))}
@@ -84,6 +90,9 @@ export function OverviewTable({
             <tr>
               <th scope="col" className={styles.nameHeader}>
                 Elev
+              </th>
+              <th scope="col" className={styles.focusHeader}>
+                Fokus
               </th>
               <td colSpan={places} />
               <th scope="col" className={styles.latestHeader}>
@@ -103,6 +112,7 @@ export function OverviewTable({
                 <StudentRow
                   key={student.id}
                   student={student}
+                  staff={staff}
                   scale={scale}
                   onShowHistory={onShowHistory}
                 />
@@ -117,11 +127,12 @@ export function OverviewTable({
 
 interface StudentRowProps {
   student: OverviewStudent;
+  staff: readonly StaffMember[];
   scale: Scale;
   onShowHistory: (studentId: number) => void;
 }
 
-function StudentRow({ student, scale, onShowHistory }: StudentRowProps) {
+function StudentRow({ student, staff, scale, onShowHistory }: StudentRowProps) {
   const dropped = student.dropped[scale];
   return (
     // A click anywhere on the row opens the history, as the name's button
@@ -138,6 +149,13 @@ function StudentRow({ student, scale, onShowHistory }: StudentRowProps) {
           {student.name}
         </button>
       </th>
+      <td className={styles.focusCell}>
+        <StaffChipList
+          staff={chosenStaff(staff, student.focus)}
+          label="Fokus"
+          compact
+        />
+      </td>
       {student.strip.map((swatch, index) => (
         <td key={index} className={styles.swatchCell}>
           {swatch && (

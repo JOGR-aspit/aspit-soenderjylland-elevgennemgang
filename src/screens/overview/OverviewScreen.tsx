@@ -1,6 +1,6 @@
 import { useCallback, useRef } from 'react';
 
-import { overview, type Scale } from '../../api';
+import { listStaff, overview, type Scale } from '../../api';
 import { Button } from '../../components/Button';
 import { SCALES } from '../../components/scales';
 import { SegmentedControl } from '../../components/SegmentedControl';
@@ -35,9 +35,11 @@ interface OverviewScreenProps {
 
 /** "Overblik": every current student with their colours in the most recent
  * reviews and a mark on those who dropped (features/overview-and-history.md),
- * on Trivsel or Parathed (features/trivsel-and-parathed.md). Switching the
- * scale reads nothing, because the overview carries both. It is read after
- * waiting changes are saved, so a colour just chosen in the review counts. */
+ * on Trivsel or Parathed (features/trivsel-and-parathed.md), with their
+ * Fokus (features/overview-fokus-and-action-points.md). Switching the scale
+ * reads nothing, because the overview carries both. It is read after
+ * waiting changes are saved, so a colour just chosen in the review counts,
+ * and with the staff list for the chips. */
 export function OverviewScreen({
   flush,
   scale,
@@ -48,12 +50,17 @@ export function OverviewScreen({
   onUseAnotherFile,
   filePath,
 }: OverviewScreenProps) {
-  const read = useCallback(() => flush().then(overview), [flush]);
+  const read = useCallback(
+    () =>
+      flush()
+        .then(() => Promise.all([overview(), listStaff()]))
+        .then(([read, staff]) => ({ overview: read, staff })),
+    [flush],
+  );
   const headingRef = useRef<HTMLHeadingElement>(null);
   const loaded = useLoaded(read, headingRef);
-
   const showsTable =
-    loaded.state === 'loaded' && loaded.data.students.length > 0;
+    loaded.state === 'loaded' && loaded.data.overview.students.length > 0;
 
   return (
     <div className={styles.screen}>
@@ -80,15 +87,15 @@ export function OverviewScreen({
         />
       )}
       {loaded.state === 'loaded' &&
-        (loaded.data.students.length === 0 ? (
+        (loaded.data.overview.students.length === 0 ? (
           <EmptyState
             title={
-              loaded.data.anyFormer
+              loaded.data.overview.anyFormer
                 ? 'Ingen nuværende elever'
                 : 'Ingen elever endnu'
             }
             hint={
-              loaded.data.anyFormer
+              loaded.data.overview.anyFormer
                 ? 'De tidligere elever og deres historik finder du under Elever.'
                 : 'Tilføj eleverne under Elever.'
             }
@@ -97,7 +104,8 @@ export function OverviewScreen({
           </EmptyState>
         ) : (
           <OverviewTable
-            overview={loaded.data}
+            overview={loaded.data.overview}
+            staff={loaded.data.staff}
             scale={scale}
             returnTo={returnTo}
             onShowHistory={onShowHistory}
