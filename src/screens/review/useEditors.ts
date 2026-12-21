@@ -130,7 +130,9 @@ export function useEditors({
   function change(studentId: number, draft: Draft, now: boolean) {
     const editor = editors.get(studentId);
     if (!editor) return;
-    setEditors((all) => new Map(all).set(studentId, { ...editor, draft }));
+    setEditors((all) =>
+      new Map(all).set(studentId, { ...editor, draft, changed: true }),
+    );
     const { heldOn } = editor;
     const key = editorKey(studentId, heldOn);
     const write = async () => {
@@ -164,6 +166,7 @@ export function useEditors({
         holds: 'latest',
         draft: editor.draft,
         stored: true,
+        changed: editor.changed,
       }),
     );
     setEntries((all) =>

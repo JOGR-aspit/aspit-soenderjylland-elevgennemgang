@@ -81,6 +81,7 @@ const editing = (typed: Entry | null): Editor => ({
   holds: 'new',
   draft: draftFor(typed),
   stored: typed !== null,
+  changed: typed !== null,
 });
 
 describe('forgetting a deleted student', () => {

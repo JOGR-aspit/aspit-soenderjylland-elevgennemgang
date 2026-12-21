@@ -18,6 +18,8 @@ export interface Editor {
    * something is typed in it, and no longer once everything in it is
    * cleared. Only a stored vurdering has a date to correct. */
   stored: boolean;
+  /** Something has been typed in this editor while the window was open. */
+  changed: boolean;
   /** For a new vurdering started while the student's latest was open in
    * the editor: the latest as it was typed then, which the page's copy
    * lacks, or null when it was cleared, so the one before it is the
@@ -40,6 +42,7 @@ export function newEditor(today: string): Editor {
     holds: 'new',
     draft: draftFor(null),
     stored: false,
+    changed: false,
   };
 }
 
@@ -50,14 +53,14 @@ export function editorFor(latest: DatedEntry): Editor {
     holds: 'latest',
     draft: draftFor(latest),
     stored: true,
+    changed: false,
   };
 }
 
 /** The editors open when the screen opens: those it kept while the user was
  * away, and the latest vurdering of each student who has one dated today,
  * because a student has one vurdering a day, and of the student chosen on
- * Handlinger to correct it (`chosen`). A kept new vurdering that the page
- * now has as the student's latest is their latest. */
+ * Handlinger to correct it (`chosen`). */
 export function openEditors(
   page: ReviewPage,
   memory: ReviewMemory | null,
@@ -65,22 +68,43 @@ export function openEditors(
 ): Map<number, Editor> {
   const editors = new Map<number, Editor>();
   for (const student of page.list.students) {
-    const entries = page.entries.find(
-      ({ studentId }) => studentId === student.id,
+    const latest =
+      page.entries.find(({ studentId }) => studentId === student.id)?.latest ??
+      null;
+    const isChosen = student.id === chosen;
+    const kept = keptEditor(
+      memory?.editors.get(student.id),
+      latest,
+      page.today,
+      isChosen,
     );
-    const latest = entries?.latest ?? null;
-    const kept = memory?.editors.get(student.id);
     if (kept) {
-      const stored = kept.holds === 'new' && latest?.heldOn === kept.heldOn;
-      editors.set(
-        student.id,
-        stored ? { ...kept, holds: 'latest', stored: true } : kept,
-      );
-    } else if (latest && (!student.canStart || student.id === chosen)) {
+      editors.set(student.id, kept);
+    } else if (latest && (!student.canStart || isChosen)) {
       editors.set(student.id, editorFor(latest));
     }
   }
   return editors;
+}
+
+/** A student's kept editor as it opens again. A new vurdering that the page
+ * now has as the student's latest is their latest. A new vurdering nothing
+ * was typed in gives way to the chosen student's latest, and is forgotten
+ * once the screen is read on another day, since a new vurdering gets the
+ * date the screen shows. */
+function keptEditor(
+  remembered: Editor | undefined,
+  latest: DatedEntry | null,
+  today: string,
+  isChosen: boolean,
+): Editor | undefined {
+  if (!remembered || remembered.holds === 'latest') return remembered;
+  if (!remembered.stored && !remembered.changed) {
+    return isChosen || remembered.heldOn !== today ? undefined : remembered;
+  }
+  return latest?.heldOn === remembered.heldOn
+    ? { ...remembered, holds: 'latest', stored: true }
+    : remembered;
 }
 
 /** The read-only vurdering beside the editor, or in its place without it:

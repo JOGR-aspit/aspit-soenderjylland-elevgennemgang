@@ -102,6 +102,7 @@ describe('the editors open when the review screen opens', () => {
       holds: 'latest',
       draft: draftFor(entry('red', 'Ikke gemt endnu.')),
       stored: true,
+      changed: true,
     };
     const editors = openEditors(
       pageOf([student(1, false)], [entriesOf(1, dated(TODAY, 'Gemt.'))]),
@@ -125,6 +126,7 @@ describe('the editors open when the review screen opens', () => {
     const started = {
       ...newEditor(TODAY),
       draft: draftFor(entry('green', 'Gemt.')),
+      changed: true,
     };
     const editors = openEditors(
       pageOf([student(2, false)], [entriesOf(2, dated(TODAY, 'Gemt.'))]),
@@ -136,6 +138,30 @@ describe('the editors open when the review screen opens', () => {
       holds: 'latest',
       stored: true,
     });
+  });
+
+  it('forget a new vurdering with nothing typed once the screen is read on another day', () => {
+    const yesterday = newEditor('2026-12-08');
+    const editors = openEditors(
+      pageOf([student(2)], [entriesOf(2, dated('2026-10-01', 'Oktober.'))]),
+      { studentId: 2, index: 0, editors: new Map([[2, yesterday]]) },
+    );
+
+    expect(editors.has(2)).toBe(false);
+  });
+
+  it('keep a new vurdering of another day that something was typed in', () => {
+    const yesterday = {
+      ...newEditor('2026-12-08'),
+      draft: draftFor(entry('green', 'Ikke gemt endnu.')),
+      changed: true,
+    };
+    const editors = openEditors(
+      pageOf([student(2)], [entriesOf(2, dated('2026-10-01', 'Oktober.'))]),
+      { studentId: 2, index: 0, editors: new Map([[2, yesterday]]) },
+    );
+
+    expect(editors.get(2)).toBe(yesterday);
   });
 
   it('open the latest vurdering of the student chosen on Handlinger, whatever its date', () => {
@@ -151,8 +177,13 @@ describe('the editors open when the review screen opens', () => {
     expect(editors.has(2)).toBe(false);
   });
 
-  it('keep an editor already open for the student chosen on Handlinger', () => {
-    const started = newEditor(TODAY);
+  it('keep an editor something was typed in for the student chosen on Handlinger', () => {
+    const started = {
+      ...newEditor(TODAY),
+      draft: draftFor(entry('red', 'Ny.')),
+      changed: true,
+      stored: true,
+    };
     const editors = openEditors(
       pageOf([student(1)], [entriesOf(1, dated('2026-10-01', 'Oktober.'))]),
       { studentId: 1, index: 0, editors: new Map([[1, started]]) },
@@ -160,6 +191,17 @@ describe('the editors open when the review screen opens', () => {
     );
 
     expect(editors.get(1)).toBe(started);
+  });
+
+  it('open the latest of the student chosen on Handlinger in place of a new vurdering with nothing typed', () => {
+    const editors = openEditors(
+      pageOf([student(1)], [entriesOf(1, dated('2026-10-01', 'Oktober.'))]),
+      { studentId: 1, index: 0, editors: new Map([[1, newEditor(TODAY)]]) },
+      1,
+    );
+
+    expect(editors.get(1)?.holds).toBe('latest');
+    expect(editors.get(1)?.heldOn).toBe('2026-10-01');
   });
 
   it('forget an editor kept for a student no longer on the screen', () => {
