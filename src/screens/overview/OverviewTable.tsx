@@ -12,6 +12,7 @@ import { StaffChipList } from '../../components/StaffChipList';
 import { StatusSwatch } from '../../components/StatusSwatch';
 import { SCALE_NAMES, swatchLabel } from '../../text/colours';
 import { shortDate } from '../../text/dates';
+import { FOCUS } from '../../text/staff';
 import { STARTS_LATER } from '../../text/students';
 import { groupBySemester } from '../semesterGroups';
 import { chosenStaff } from '../staff/chosenStaff';
@@ -102,7 +103,7 @@ export function OverviewTable({
                 Elev
               </th>
               <th scope="col" className={styles.focusHeader}>
-                Fokus
+                {FOCUS}
               </th>
               <td colSpan={places} />
               <th scope="col" className={styles.latestHeader}>
@@ -165,7 +166,7 @@ function StudentRow({ student, staff, scale, onShowHistory }: StudentRowProps) {
       <td className={styles.focusCell}>
         <StaffChipList
           staff={chosenStaff(staff, student.focus)}
-          label="Fokus"
+          label={FOCUS}
           compact
         />
       </td>
