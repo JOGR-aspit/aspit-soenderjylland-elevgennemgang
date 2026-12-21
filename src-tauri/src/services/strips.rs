@@ -1,6 +1,7 @@
-//! The colour history strip (DESIGN.md): each student's colours in their
-//! own most recent entries, read once for all students on a screen. A strip
-//! carries both scales, and the interface draws the one it shows
+//! Each student's colours, read once for all students on a screen: the
+//! colour graph's entries in a period (features/colour-graph.md) and the
+//! colour history strip's most recent entries (DESIGN.md). Both carry both
+//! scales, and the interface draws the one it shows
 //! (features/trivsel-and-parathed.md, features/individual-reviews.md).
 
 use std::collections::HashMap;
@@ -8,7 +9,7 @@ use std::collections::HashMap;
 use chrono::NaiveDate;
 use serde::Serialize;
 
-use crate::domain::history::{self, ColourDrop};
+use crate::domain::history::{self, ColourDrop, Period};
 use crate::domain::reviews::{ByScale, Colours};
 use crate::error::AppError;
 use crate::storage::database::Database;
@@ -46,9 +47,18 @@ impl ColourHistory {
         Ok(Self { by_student })
     }
 
-    /// The student's strip on the overview, and on the review screen while
-    /// it shows their latest entry or has it in the editor: their most
-    /// recent entries.
+    /// The student's entries in `period`, oldest first: a colour graph's
+    /// points.
+    pub fn swatches_in(&self, student_id: i64, period: Period) -> Vec<Swatch> {
+        self.swatches(student_id)
+            .iter()
+            .filter(|swatch| period.contains(swatch.held_on))
+            .copied()
+            .collect()
+    }
+
+    /// The student's strip on the review screen while it shows their latest
+    /// entry or has it in the editor: their most recent entries.
     pub fn strip(&self, student_id: i64) -> Strip {
         history::recent_places(self.swatches(student_id))
     }

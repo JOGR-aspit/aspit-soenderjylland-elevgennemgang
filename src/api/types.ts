@@ -365,9 +365,10 @@ export interface OverviewStudent {
   name: string;
   /** The semester today; null before the student starts. */
   semester: number | null;
-  /** Their own most recent vurderinger, newest last. */
-  strip: Strip;
-  /** YYYY-MM-DD: the date of their latest vurdering; null without one. */
+  /** Their vurderinger in the overview's period, oldest first. */
+  swatches: Swatch[];
+  /** YYYY-MM-DD: the date of their latest vurdering, also before the
+   * period; null without one. */
   latestOn: string | null;
   /** On each scale on its own. */
   dropped: ByScale<ColourDrop | null>;
@@ -383,6 +384,8 @@ export interface Overview {
   /** The current students, unsorted; the interface sorts names for
    * display. */
   students: OverviewStudent[];
+  /** The last 12 months, the same for every student. */
+  period: Period;
   /** There are former students, whose histories open from Elever. */
   anyFormer: boolean;
 }

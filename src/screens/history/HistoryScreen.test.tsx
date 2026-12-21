@@ -141,11 +141,7 @@ beforeEach(() => {
         id: 1,
         name: 'Mads Hansen',
         semester: 3,
-        strip: [
-          null,
-          null,
-          null,
-          null,
+        swatches: [
           { heldOn: '2026-03-10', colours: colours('green') },
           { heldOn: TODAY, colours: colours('yellow', 'red') },
         ],
@@ -158,6 +154,7 @@ beforeEach(() => {
         actionPoints: [],
       },
     ],
+    period: { start: '2025-12-09', end: TODAY },
     anyFormer: true,
   });
   vi.mocked(api.listStudents).mockResolvedValue(studentList([mads], [peter]));
