@@ -1,13 +1,14 @@
 //! The overview (features/overview-and-history.md): every current student
-//! with their colours in the most recent reviews, and a mark on those who
-//! dropped. It carries both scales, so the interface switches between them
-//! without reading again (features/trivsel-and-parathed.md). Drops are
-//! worked out each time, never stored.
+//! with their colours in their own most recent entries, the date of their
+//! latest, and a mark on those who dropped (features/individual-reviews.md).
+//! It carries both scales, so the interface switches between them without
+//! reading again (features/trivsel-and-parathed.md). Drops are worked out
+//! each time, never stored.
 
 use chrono::NaiveDate;
 use serde::Serialize;
 
-use crate::domain::history::{self, ColourDrop};
+use crate::domain::history::ColourDrop;
 use crate::domain::reviews::ByScale;
 use crate::domain::semester::semester_on;
 use crate::domain::students;
@@ -23,8 +24,10 @@ pub struct OverviewStudent {
     pub name: String,
     /// The semester today, or `None` before the student starts.
     pub semester: Option<u32>,
-    /// Over the overview's `dates`.
+    /// Their own most recent entries, newest last.
     pub strip: Strip,
+    /// The date of their latest entry; `None` without one.
+    pub latest_on: Option<NaiveDate>,
     /// On each scale, their most recent colour is worse than the one
     /// before it (FR-022).
     pub dropped: ByScale<Option<ColourDrop>>,
@@ -33,8 +36,6 @@ pub struct OverviewStudent {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Overview {
-    /// The dates of the most recent reviews, oldest first: one column each.
-    pub dates: Vec<NaiveDate>,
     /// The current students, in the order they were added; the interface
     /// sorts names for display.
     pub students: Vec<OverviewStudent>,
@@ -46,7 +47,6 @@ pub struct Overview {
 pub fn overview(state: &AppState, today: NaiveDate) -> Result<Overview, AppError> {
     state.with_database(|database| {
         let colours = ColourHistory::read(database)?;
-        let recent = history::most_recent(&colours.reviews);
         let (current, former): (Vec<_>, Vec<_>) = database
             .students()?
             .into_iter()
@@ -55,14 +55,14 @@ pub fn overview(state: &AppState, today: NaiveDate) -> Result<Overview, AppError
             .into_iter()
             .map(|student| OverviewStudent {
                 semester: semester_on(student.start, today),
-                strip: colours.strip(student.id, recent),
+                strip: colours.strip(student.id),
+                latest_on: colours.latest_on(student.id),
                 dropped: colours.colour_drops(student.id),
                 id: student.id,
                 name: student.name,
             })
             .collect();
         Ok(Overview {
-            dates: recent.iter().map(|review| review.held_on).collect(),
             students,
             any_former: !former.is_empty(),
         })
@@ -124,12 +124,12 @@ mod tests {
         assert_eq!(overview.students[0].semester, Some(3));
         assert_eq!(overview.students[1].semester, None, "starts later");
         assert!(overview.any_former);
-        assert!(overview.dates.is_empty(), "no reviews yet");
-        assert!(overview.students[0].strip.is_empty());
+        assert_eq!(overview.students[0].strip, [None; 6], "no entries yet");
+        assert_eq!(overview.students[0].latest_on, None);
     }
 
     #[test]
-    fn shows_the_six_most_recent_reviews_oldest_first() {
+    fn shows_each_students_own_six_most_recent_entries_newest_last() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
         let held_on: Vec<_> = (1..=8).map(|month| date(2026, month, 10)).collect();
@@ -140,24 +140,25 @@ mod tests {
 
         let overview = app.overview();
 
-        assert_eq!(overview.dates, held_on[2..]);
         let strip: Vec<_> = held_on[2..]
             .iter()
             .map(|&day| swatch(day, Some(Green)))
             .collect();
         assert_eq!(overview.students[0].strip, strip);
+        assert_eq!(overview.students[0].latest_on, Some(date(2026, 8, 10)));
         assert!(!overview.any_former);
     }
 
     #[test]
-    fn a_review_a_student_was_not_in_is_blank_and_one_without_a_colour_is_empty() {
+    fn a_student_with_fewer_entries_has_blank_places_first() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
+        app.add_student("Åse Bøgh", august(2025));
         app.start(date(2026, 8, 12));
         app.colour(1, 1, Some(Yellow));
-        app.add_student("Åse Bøgh", august(2026));
         app.start(date(2026, 10, 1));
         app.save(2, 1, entry(None, "Ikke drøftet færdig.", &[]));
+        app.colour(2, 2, Some(Green));
         app.start(TODAY);
         app.colour(3, 2, Some(Red));
 
@@ -166,18 +167,49 @@ mod tests {
         assert_eq!(
             overview.students[0].strip,
             [
+                None,
+                None,
+                None,
+                None,
                 swatch(date(2026, 8, 12), Some(Yellow)),
                 swatch(date(2026, 10, 1), None),
-                swatch(TODAY, None),
-            ]
+            ],
+            "an entry without a colour has the empty swatch"
         );
+        assert_eq!(overview.students[0].latest_on, Some(date(2026, 10, 1)));
         assert_eq!(
             overview.students[1].strip,
             [
                 None,
-                swatch(date(2026, 10, 1), None),
+                None,
+                None,
+                None,
+                swatch(date(2026, 10, 1), Some(Green)),
                 swatch(TODAY, Some(Red)),
-            ]
+            ],
+            "a review without an entry takes no place"
+        );
+        assert_eq!(overview.students[1].latest_on, Some(TODAY));
+    }
+
+    #[test]
+    fn of_two_entries_on_one_date_the_one_from_the_later_review_is_newer() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.start(TODAY);
+        app.colour(1, 1, Some(Green));
+        app.start(TODAY);
+        app.colour(2, 1, Some(Red));
+
+        let student = &app.overview().students[0];
+
+        assert_eq!(student.strip[5], swatch(TODAY, Some(Red)));
+        assert_eq!(
+            student.dropped.wellbeing,
+            Some(ColourDrop {
+                from: Green,
+                to: Red,
+            })
         );
     }
 
@@ -210,20 +242,20 @@ mod tests {
     }
 
     #[test]
-    fn a_drop_stays_through_reviews_without_a_colour_beyond_the_columns() {
+    fn a_drop_stays_through_entries_without_a_colour_beyond_the_six_places() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
         app.start(date(2026, 1, 10));
         app.colour(1, 1, Some(Green));
         app.start(date(2026, 2, 10));
         app.colour(2, 1, Some(Red));
-        for month in 3..=8 {
+        for (id, month) in (3..).zip(3..=8) {
             app.start(date(2026, month, 10));
+            app.save(id, 1, entry(None, "Ikke drøftet færdig.", &[]));
         }
 
         let overview = app.overview();
 
-        assert_eq!(overview.dates.len(), 6);
         assert!(
             overview.students[0]
                 .strip
@@ -251,7 +283,7 @@ mod tests {
         let student = &app.overview().students[0];
 
         assert_eq!(
-            student.strip[1].map(|swatch| swatch.colours),
+            student.strip[5].map(|swatch| swatch.colours),
             Some(ByScale {
                 wellbeing: Some(Green),
                 readiness: Some(Red),
@@ -285,16 +317,17 @@ mod tests {
         app.start(TODAY);
         app.save(2, 1, coloured(Some(Red), Some(Green)));
 
+        let blank = serde_json::Value::Null;
         assert_eq!(
             serde_json::to_value(app.overview()).unwrap(),
             serde_json::json!({
-                "dates": ["2026-08-12", "2026-12-09"],
                 "students": [
                     {
                         "id": 1,
                         "name": "Mads Hansen",
                         "semester": 3,
                         "strip": [
+                            blank, blank, blank, blank,
                             {
                                 "heldOn": "2026-08-12",
                                 "colours": { "wellbeing": "green", "readiness": null },
@@ -304,6 +337,7 @@ mod tests {
                                 "colours": { "wellbeing": "red", "readiness": "green" },
                             },
                         ],
+                        "latestOn": "2026-12-09",
                         "dropped": {
                             "wellbeing": { "from": "green", "to": "red" },
                             "readiness": null,
@@ -313,13 +347,8 @@ mod tests {
                         "id": 2,
                         "name": "Åse Bøgh",
                         "semester": 1,
-                        "strip": [
-                            null,
-                            {
-                                "heldOn": "2026-12-09",
-                                "colours": { "wellbeing": null, "readiness": null },
-                            },
-                        ],
+                        "strip": [blank, blank, blank, blank, blank, blank],
+                        "latestOn": null,
                         "dropped": { "wellbeing": null, "readiness": null },
                     },
                 ],

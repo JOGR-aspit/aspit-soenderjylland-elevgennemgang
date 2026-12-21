@@ -163,17 +163,20 @@ beforeEach(() => {
       : Promise.reject(new api.ApiError('studentNotFound'));
   });
   vi.mocked(api.overview).mockResolvedValue({
-    dates: ['2026-03-10', '2026-08-12', TODAY],
     students: [
       {
         id: 1,
         name: 'Mads Hansen',
         semester: 3,
         strip: [
-          { heldOn: '2026-03-10', colours: colours('green') },
           null,
+          null,
+          null,
+          null,
+          { heldOn: '2026-03-10', colours: colours('green') },
           { heldOn: TODAY, colours: colours('yellow', 'red') },
         ],
+        latestOn: TODAY,
         dropped: {
           wellbeing: { from: 'green', to: 'yellow' },
           readiness: null,

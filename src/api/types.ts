@@ -270,17 +270,17 @@ export interface Review {
   progress: Progress;
 }
 
-/** A student's place in one review of a colour history strip, with both
- * scales; a strip shows one of them. */
+/** The colours of one of a student's vurderinger, with both scales; a
+ * strip shows one of them. */
 export interface Swatch {
-  /** YYYY-MM-DD. */
+  /** YYYY-MM-DD: the vurdering's date. */
   heldOn: string;
-  /** null on a scale where the student took part without a colour. */
+  /** null on a scale without a colour. */
   colours: Colours;
 }
 
-/** One place per review, oldest first: null where the student was not in
- * the review, so strips line up across students. */
+/** The places of a strip, oldest first: null for a blank place, which comes
+ * before the swatches of a student with few vurderinger. */
 export type Strip = (Swatch | null)[];
 
 export interface StudentEntries {
@@ -288,8 +288,8 @@ export interface StudentEntries {
   /** This review's entry, if one has been made. */
   entry: Entry | null;
   previous: PreviousEntry | null;
-  /** The student's colours in the most recent reviews before this one;
-   * this review's colours are the ones being chosen. */
+  /** The student's colours in their most recent vurderinger before this
+   * review; this review's colours are the ones being chosen. */
   strip: Strip;
   /** The staff with Fokus on the student now, by ID; the screen keeps its
    * own copy as it is changed. */
@@ -354,16 +354,15 @@ export interface OverviewStudent {
   name: string;
   /** The semester today; null before the student starts. */
   semester: number | null;
-  /** Over the overview's `dates`. */
+  /** Their own most recent vurderinger, newest last. */
   strip: Strip;
+  /** YYYY-MM-DD: the date of their latest vurdering; null without one. */
+  latestOn: string | null;
   /** On each scale on its own. */
   dropped: ByScale<ColourDrop | null>;
 }
 
 export interface Overview {
-  /** The dates of the most recent reviews, oldest first (YYYY-MM-DD): one
-   * column each. */
-  dates: string[];
   /** The current students, unsorted; the interface sorts names for
    * display. */
   students: OverviewStudent[];

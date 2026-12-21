@@ -12,7 +12,7 @@
   color: var(--on-surface-variant);
 }
 
-/* Level 1 panel that scrolls on its own, so the dates stay in view. */
+/* Level 1 panel that scrolls on its own, so the header stays in view. */
 .panel {
   max-height: 100%;
   overflow: auto;
@@ -22,14 +22,14 @@
 }
 
 /* Separate borders, so each line belongs to its cell: the line under the
-   sticky dates then stays with them while the rows scroll. */
+   sticky header then stays with it while the rows scroll. */
 .table {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
 }
 
-/* The dates stay above their columns while the students scroll. */
+/* The header stays above its columns while the students scroll. */
 .table thead th,
 .table thead td {
   position: sticky;
@@ -51,9 +51,9 @@
   text-align: left;
 }
 
-.dateHeader {
-  width: 7rem;
-  text-align: center;
+/* The short date (09-12-2026) keeps the column narrow. */
+.latestHeader {
+  text-align: left;
 }
 
 .group {
@@ -105,6 +105,13 @@
 
 .swatchCell > * {
   vertical-align: middle;
+}
+
+.latestCell {
+  padding: var(--stack-xs) var(--stack-sm) var(--stack-xs) var(--stack-md);
+  font: var(--body-md);
+  color: var(--on-surface-variant);
+  white-space: nowrap;
 }
 
 .dropCell {

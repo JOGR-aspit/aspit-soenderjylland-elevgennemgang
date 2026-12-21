@@ -45,25 +45,30 @@ vi.mock('../../api', async (importOriginal) => {
 
 const DATES = ['2026-03-10', '2026-08-12', '2026-12-09'];
 
-type Place = Colour | 'none' | null;
+/** The places of a strip, as the core sends them. */
+const PLACES = 6;
 
-const colourOf = (place: Place) => (place === 'none' ? null : place);
+type Place = Colour | 'none';
 
-/** A strip over DATES with Trivsel colours: a colour, 'none' for no colour,
- * or null where the student was not in the review. Parathed is given in
- * the same places, or left without a colour. */
-function strip(trivsel: Place[], parathed: Place[] = []): Strip {
-  return trivsel.map((place, index): Swatch | null =>
-    place === null
-      ? null
-      : {
-          heldOn: DATES[index] ?? '',
-          colours: {
-            wellbeing: colourOf(place),
-            readiness: colourOf(parathed[index] ?? null),
-          },
-        },
-  );
+const colourOf = (place: Place | undefined) =>
+  place === undefined || place === 'none' ? null : place;
+
+/** A student's strip as the core sends it: their vurderinger with Trivsel
+ * colours, or 'none' for no colour, dated from `dates`, after blank places.
+ * Parathed is given in the same places, or left without a colour. */
+function strip(
+  trivsel: Place[],
+  parathed: Place[] = [],
+  dates: string[] = DATES,
+): Strip {
+  const swatches = trivsel.map((place, index): Swatch => ({
+    heldOn: dates[index] ?? '',
+    colours: {
+      wellbeing: colourOf(place),
+      readiness: colourOf(parathed[index]),
+    },
+  }));
+  return [...Array<null>(PLACES - swatches.length).fill(null), ...swatches];
 }
 
 function student(
@@ -73,11 +78,13 @@ function student(
   places: Strip,
   dropped: Partial<OverviewStudent['dropped']> = {},
 ): OverviewStudent {
+  const latest = places.at(-1);
   return {
     id,
     name,
     semester,
     strip: places,
+    latestOn: latest ? latest.heldOn : null,
     dropped: { wellbeing: null, readiness: null, ...dropped },
   };
 }
@@ -96,14 +103,14 @@ const aase = student(
   strip(['green', 'none', 'green'], ['yellow', 'none', 'red']),
   { readiness: { from: 'yellow', to: 'red' } },
 );
-const bo = student(3, 'Bo Berg', 1, strip([null, null, 'yellow']));
-const zenia = student(4, 'Zenia Holm', null, strip([null, null, null]));
+const bo = student(3, 'Bo Berg', 1, strip(['yellow'], [], ['2026-11-02']));
+const zenia = student(4, 'Zenia Holm', null, strip([]));
 
 function overviewOf(
   students: OverviewStudent[],
-  { dates = DATES, anyFormer = false } = {},
+  { anyFormer = false } = {},
 ): Overview {
-  return { dates, students, anyFormer };
+  return { students, anyFormer };
 }
 
 async function showOverview(shown: Overview) {
@@ -138,6 +145,15 @@ const swatchesIn = (row: HTMLElement) =>
     .queryAllByRole('img')
     .map((swatch) => swatch.getAttribute('aria-label'));
 
+function withoutVurderinger(shown: OverviewStudent): OverviewStudent {
+  return {
+    ...shown,
+    strip: strip([]),
+    latestOn: null,
+    dropped: { wellbeing: null, readiness: null },
+  };
+}
+
 beforeEach(() => {
   vi.mocked(api.overview).mockReset();
 });
@@ -157,7 +173,7 @@ describe('the overview', () => {
     ).toHaveAttribute('aria-current', 'page');
   });
 
-  it('lists the current students by semester, with dated columns of colours', async () => {
+  it('lists the current students by semester, each with their own recent colours and latest date', async () => {
     await showOverview(overviewOf([zenia, aase, mads, bo]));
 
     expect(
@@ -165,7 +181,7 @@ describe('the overview', () => {
     ).toBeVisible();
     expect(
       screen.getAllByRole('columnheader').map((header) => header.textContent),
-    ).toEqual(['Elev', '10-03-2026', '12-08-2026', '09-12-2026']);
+    ).toEqual(['Elev', 'Seneste vurdering']);
     expect(
       screen
         .getAllByRole('heading', { level: 2 })
@@ -180,23 +196,38 @@ describe('the overview', () => {
       'Trivsel: Gul, 12. august 2026',
       'Trivsel: Rød, 9. december 2026',
     ]);
+    expect(swatchesIn(rowOf('Bo Berg'))).toEqual([
+      'Trivsel: Gul, 2. november 2026',
+    ]);
+    expect(within(rowOf('Mads Hansen')).getByText('09-12-2026')).toBeVisible();
+    expect(within(rowOf('Bo Berg')).getByText('02-11-2026')).toBeVisible();
   });
 
-  it('leaves a blank where a student was not in a review, and an empty swatch where they had no colour', async () => {
+  it('gives each swatch a tooltip with its scale, colour and date', async () => {
+    await showOverview(overviewOf([mads]));
+
+    const [first] = within(rowOf('Mads Hansen')).getAllByRole('img');
+    expect(first).toHaveAttribute('title', 'Trivsel: Grøn, 10. marts 2026');
+  });
+
+  it('puts blank places first for a student with fewer vurderinger, and an empty swatch where one has no colour', async () => {
     await showOverview(overviewOf([aase, bo, zenia]));
 
-    expect(swatchesIn(rowOf('Bo Berg'))).toEqual([
-      'Trivsel: Gul, 9. december 2026',
-    ]);
-    expect(rowOf('Bo Berg').querySelectorAll('td')).toHaveLength(
-      DATES.length + 1,
-    );
+    const cells = [...rowOf('Bo Berg').querySelectorAll('td')];
+    // Six places, the date of the latest and the drop marker.
+    expect(cells).toHaveLength(PLACES + 2);
+    expect(
+      cells.slice(0, PLACES).map((cell) => cell.childElementCount),
+    ).toEqual([0, 0, 0, 0, 0, 1]);
     expect(swatchesIn(rowOf('Åse Bøgh'))).toEqual([
       'Trivsel: Grøn, 10. marts 2026',
       'Trivsel: Ingen farve, 12. august 2026',
       'Trivsel: Grøn, 9. december 2026',
     ]);
     expect(swatchesIn(rowOf('Zenia Holm'))).toEqual([]);
+    expect(
+      rowOf('Zenia Holm').querySelectorAll('td')[PLACES],
+    ).toBeEmptyDOMElement();
   });
 
   it('marks a student who dropped and says what changed', async () => {
@@ -285,27 +316,39 @@ describe('switching the overview between Trivsel and Parathed', () => {
 
     expect(
       screen.getByText(
-        'Ingen elever har fået en farve for parathed i disse gennemgange.',
+        'Ingen elever har fået en farve for parathed i deres seneste vurderinger.',
       ),
     ).toBeVisible();
   });
 });
 
 describe('an overview without reviews or students', () => {
-  it('lists the students without columns before the first review', async () => {
-    await showOverview(overviewOf([mads], { dates: [] }));
+  it('lists the students with blank places before the first vurdering', async () => {
+    await showOverview(overviewOf([mads, zenia].map(withoutVurderinger)));
 
-    expect(screen.getByText('Der er ingen gennemgange endnu.')).toBeVisible();
+    expect(screen.getByText('Ingen vurderinger endnu.')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Mads Hansen' })).toBeVisible();
-    expect(screen.getAllByRole('columnheader')).toHaveLength(1);
+    expect(
+      within(screen.getByRole('table')).queryAllByRole('img'),
+    ).toHaveLength(0);
+    expect(
+      screen.getAllByRole('columnheader').map((header) => header.textContent),
+    ).toEqual(['Elev', 'Seneste vurdering']);
     // The toggle is there with the table, with nothing to switch yet.
     expect(
       screen.getByRole('radiogroup', { name: 'Vis farver for' }),
     ).toBeVisible();
+    expect(screen.queryByText(/Ingen elever har fået en farve/)).toBeNull();
+  });
+
+  it('says nothing about vurderinger once a student has one', async () => {
+    await showOverview(overviewOf([withoutVurderinger(mads), bo]));
+
+    expect(screen.queryByText('Ingen vurderinger endnu.')).toBeNull();
   });
 
   it('says there are no students yet and leads to Elever', async () => {
-    const user = await showOverview(overviewOf([], { dates: [] }));
+    const user = await showOverview(overviewOf([]));
 
     expect(screen.getByText('Ingen elever endnu')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Gå til Elever' }));
