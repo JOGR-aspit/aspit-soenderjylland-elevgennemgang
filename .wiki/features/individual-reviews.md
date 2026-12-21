@@ -183,6 +183,7 @@ A migration changes the database file:
 - **IF** a student is archived, **THEN** they are not listed.
 - **IF** the list is read by student, **THEN** the groups follow Gennemgang's order, by semester today and then by name, each with the vurdering's two swatches and its date.
 - **IF** the list is read by staff member, **THEN** it holds the same action points, grouped as today.
+- **IF** the user chooses a student's name, **THEN** Gennemgang opens at the student with their latest vurdering in the editor, also in place of a new vurdering with nothing typed in it; one with something typed stays open.
 - **IF** the user chooses a student's name, **THEN** Gennemgang opens at that student with their latest vurdering in the editor and the cursor in its first action point.
 
 ### Deleting a staff member (FR-051)
@@ -227,7 +228,7 @@ A migration changes the database file:
 ### Boundary Cases
 
 - **Two vurderinger of one student on one date:** only in a file from before this change. Both show in the history, and the one stored later counts as the newer everywhere.
-- **The window is open past midnight:** Gennemgang keeps the date it read until it is read again, for example after the user visits another screen. A new vurdering gets the date the screen shows.
+- **The window is open past midnight:** Gennemgang keeps the date it read until it is read again, for example after the user visits another screen. A new vurdering gets the date the screen shows; one with nothing typed in it is forgotten once the screen is read on a later day.
 - **A student archived during a meeting:** the student leaves Gennemgang's list and Handlinger the next time they are read. Their vurderinger stay in their history.
 - **A start term moved to after today:** the student leaves Gennemgang's list until they start, and the overview shows them under "Starter senere" with their vurderinger.
 - **Fewer than 6 vurderinger:** blank places first, so the newest colours line up across students and "Se historik" stays in place.

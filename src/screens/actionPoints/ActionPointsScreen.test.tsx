@@ -312,6 +312,24 @@ describe('the action point list', () => {
     });
   });
 
+  it('opens the chosen latest vurdering in place of a new one with nothing typed', async () => {
+    const user = await showApp();
+    await user.click(await screen.findByRole('button', { name: /^Anna Berg/ }));
+    await user.keyboard(alt('n'));
+    expect(
+      await screen.findByRole('region', { name: 'Ny vurdering' }),
+    ).toBeVisible();
+    await openList(user);
+
+    await user.click(screen.getByRole('button', { name: 'Anna Berg' }));
+
+    await reviewTitle();
+    expect(
+      screen.getByRole('region', { name: 'Vurdering fra 12. august 2026' }),
+    ).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Handling 1' })).toHaveFocus();
+  });
+
   it('puts the cursor in the Trivsel text as usual once another student opens, and does not go back to the chosen one', async () => {
     const user = await showApp();
     await openList(user);
