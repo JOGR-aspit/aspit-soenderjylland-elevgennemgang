@@ -1,0 +1,31 @@
+/* One line, as high as its end label; the months are placed along the
+   track, which lines up with the graphs' points. */
+.axis {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+  font: var(--body-sm);
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+}
+
+.small {
+  --point: var(--status-point);
+}
+
+.large {
+  --point: var(--status-point-large);
+}
+
+.track {
+  position: absolute;
+  inset: 0 calc(var(--point) / 2);
+}
+
+/* Starts at the first day of its month. */
+.month {
+  position: absolute;
+  top: 0;
+  left: calc(var(--x) * 100%);
+}

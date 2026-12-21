@@ -75,6 +75,8 @@ spacing:
     row-height: 56px
     status-swatch: 28px
     status-swatch-large: 56px
+    status-point: 16px
+    status-point-large: 24px
     avatar: 28px
     avatar-large: 48px
     scale-name-width: 6rem
@@ -333,9 +335,9 @@ Depth is shown with tonal surfaces and borders only. Shadows are not used, becau
 
 ### Status Swatch
 
-A filled circle in a status colour. Used in the colour history strip, in the review list, on the review screen and in the action point list.
+A filled circle in a status colour. Used in the colour history strip, as the points of the colour graph, in the review list, on the review screen and in the action point list.
 
-- **Container:** `status-swatch` (28 px) in lists, `status-swatch-large` (56 px) on the review screen. Yellow in the light theme has a 2 px `status-yellow-edge` border.
+- **Container:** `status-swatch` (28 px) in lists, `status-swatch-large` (56 px) on the review screen, and as a colour graph's points `status-point` (16 px) on the overview and `status-point-large` (24 px) elsewhere. Yellow in the light theme has a 2 px `status-yellow-edge` border.
 - **Variants:** red, yellow, green, and empty (no colour): a 2 px `on-surface-variant` ring with no fill. Not `outline`, which reaches only 2.4:1 on the current row in the dark theme.
 - **Content:** no text. The accessible name and tooltip give the scale, the status and the date.
 - **Behaviour:** not interactive by itself.
@@ -354,6 +356,18 @@ A row of status swatches for one student on one scale, oldest left, newest right
 - **Content:** 6 places in the overview and on the review screen for the student's own most recent vurderinger, newest last (PRD FR-021), with blank places first for a student with fewer, so the newest colours line up across students; all the student's vurderinger in their history. A vurdering without a colour on the scale shows the empty variant ([overview-and-history](features/overview-and-history.md)).
 - **Anatomy:** a list of 28 px swatches `stack-sm` apart, named for screen readers by the scale ("Trivsel i de seneste gennemgange" on the review screen, "Parathed i vurderingerne" in a history). A blank place is an empty 28 px space, hidden from screen readers.
 - **Behaviour:** hovering or focusing a swatch shows the vurdering's date. On the review screen with the editor open, the last swatch is the vurdering in the editor and changes as soon as a colour is chosen. In a student's history each swatch is a 44 px button without a frame (hover fills it with `surface-container-high`); choosing it scrolls that vurdering to the top of the entries and moves focus to it. The chosen entry shows the focus ring, also after a click, so the room sees which entry it is; a click into another entry's text moves focus without a ring.
+
+### Colour Graph
+
+A student's colours on one scale over a period, on a time axis ([colour-graph](features/colour-graph.md)), so staff see when each vurdering was, how long a colour lasted and how long ago the latest was.
+
+- **Period:** decided by the core and the same for every graph on a screen: the last 12 months on the overview and the review screen, and the student's whole history, at least 12 months, in a history.
+- **Points:** each vurdering in the period is a Status Swatch at its date, `status-point` (16 px) on the overview and `status-point-large` (24 px) elsewhere, small enough for points two weeks apart. Its lane gives the colour too: Grøn on the top lane, Gul in the middle, Rød at the bottom, so a better colour is higher and a graph reads in greyscale. The distance between two points is proportional to the days between them. A later point is drawn over an earlier one. A vurdering without a colour on the scale is the empty swatch on the line, which keeps the colour before it; before the first colour it sits on that colour's lane, and in a graph without any colour on the middle lane.
+- **Lanes:** 16 px apart on the overview, so a graph is 48 px high and fits in `row-height`, and 32 px apart elsewhere (88 px high), where each lane is a 1 px `outline-variant` line across the graph. The overview draws no lanes, because three lines in each of 25 rows would compete with the points.
+- **Lines:** the step line, 2 px `on-surface-variant`, is level from each point until the next one's date, then goes straight up or down to its lane; it starts at the first colour. From the latest point a dotted line of the same colour and width runs at its height to the period's end, unless that point is on the end. A graph without any colour has neither. Neither uses a status colour, so the points stay the loudest marks (principle 1).
+- **Axis:** one line in `body-sm` `on-surface-variant`, which lines up with the points: each month's label starts at its first day. Every month is labelled when the months are at least 4 rem apart, otherwise the first month of each quarter ("jan", "apr", "jul", "okt"), and only the Januaries when quarters are closer than 4 rem too. January is labelled with its year ("2026"), so a change of year shows. The end label, at the right end, is "i dag", or a former student's last day in the short format ("02-11-2026"); a month whose label would come within 3 rem of it is left out.
+- **Names:** each graph is a list of its points in date order, named by its scale and period ("Trivsel de seneste 12 måneder", "Trivsel i alle vurderingerne"). Each point's accessible name and tooltip give the scale, the colour and the date ("Trivsel: Gul, 9. december 2026", "Parathed: Ingen farve, 9. december 2026"). The lines and the axis are hidden from screen readers, and the points carry no visible text.
+- **Behaviour:** the points are not interactive by themselves. In a student's history each point is a button without a frame that reaches halfway to the points beside it, at most 44 px wide and the graph's full height, so a click chooses the nearest vurdering; hover fills it with `surface-container-high`. Tab reaches the points in date order.
 
 ### Drop Marker
 

@@ -287,6 +287,15 @@ export interface Swatch {
  * before the swatches of a student with few vurderinger. */
 export type Strip = (Swatch | null)[];
 
+/** The days a colour graph's time axis covers, both included, decided by
+ * the core (features/colour-graph.md). */
+export interface Period {
+  /** YYYY-MM-DD. */
+  start: string;
+  /** YYYY-MM-DD. */
+  end: string;
+}
+
 /** What the review screen shows for one student besides the editor. */
 export interface StudentEntries {
   studentId: number;

@@ -32,3 +32,13 @@ export function longDate(isoDate: string): string {
   const [, year, , day] = parts;
   return `${String(Number(day))}. ${month} ${year ?? ''}`;
 }
+
+/** The label of a month on a colour graph's time axis, from the date of its
+ * first day: "apr", and the year for January ("2026"), so a change of year
+ * shows (features/colour-graph.md). */
+export function monthLabel(isoDate: string): string {
+  const parts = /^(\d{4})-(\d{2})-\d{2}$/.exec(isoDate);
+  const month = MONTHS[Number(parts?.[2]) - 1];
+  if (!parts || !month) return isoDate;
+  return month === MONTHS[0] ? (parts[1] ?? '') : month.slice(0, 3);
+}

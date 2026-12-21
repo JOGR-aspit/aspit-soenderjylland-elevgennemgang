@@ -54,6 +54,7 @@ export type {
   NewFileDialogText,
   Overview,
   OverviewStudent,
+  Period,
   PdfBlock,
   PdfDocument,
   PdfStyle,
