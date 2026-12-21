@@ -70,6 +70,16 @@ export function OverviewTable({
           aria-label={`Overblik over ${name}`}
           className={styles.table}
         >
+          {/* Fixed widths, so the swatches stay close together without
+              dates above them. */}
+          <colgroup>
+            <col className={styles.nameColumn} />
+            {Array.from({ length: places }, (_, index) => (
+              <col key={index} className={styles.swatchColumn} />
+            ))}
+            <col className={styles.latestColumn} />
+            <col />
+          </colgroup>
           <thead>
             <tr>
               <th scope="col" className={styles.nameHeader}>

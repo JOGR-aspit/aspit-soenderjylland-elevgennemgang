@@ -44,11 +44,24 @@
 }
 
 /* A fixed share for the name, so the columns line up in every group. */
-.nameHeader {
+.nameColumn {
   width: 30%;
+}
+
+.nameHeader {
   min-width: 14rem;
   padding-left: var(--stack-lg);
   text-align: left;
+}
+
+/* One 28 px swatch with room on each side. */
+.swatchColumn {
+  width: 4.5rem;
+}
+
+/* The short date (09-12-2026) and its heading. */
+.latestColumn {
+  width: 11rem;
 }
 
 /* The short date (09-12-2026) keeps the column narrow. */
