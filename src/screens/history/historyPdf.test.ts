@@ -21,7 +21,12 @@ const mads: Student = {
 };
 
 function history(student: Student, entries: HistoryEntry[]): History {
-  return { student, entries, today: '2026-12-10' };
+  return {
+    student,
+    entries,
+    period: { start: '2025-12-10', end: '2026-12-10' },
+    today: '2026-12-10',
+  };
 }
 
 function dated(

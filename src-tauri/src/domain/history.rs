@@ -28,6 +28,29 @@ impl Period {
         }
     }
 
+    /// A history's period (FR-020), which holds every entry of the
+    /// student and at least the 12 months the other screens show. It ends
+    /// `today` for a current student, and for a former student, archived
+    /// on `archived_on`, on that day or their `latest` entry if that is
+    /// later. It starts at their `first` entry, or a year before its end if
+    /// that is earlier.
+    pub fn of_history(
+        today: NaiveDate,
+        archived_on: Option<NaiveDate>,
+        first: Option<NaiveDate>,
+        latest: Option<NaiveDate>,
+    ) -> Self {
+        let end = match archived_on {
+            None => today,
+            Some(archived_on) => latest.map_or(archived_on, |latest| latest.max(archived_on)),
+        };
+        let year = year_before(end);
+        Self {
+            start: first.map_or(year, |first| first.min(year)),
+            end,
+        }
+    }
+
     /// Whether an entry dated `date` is shown in the period.
     pub fn contains(&self, date: NaiveDate) -> bool {
         (self.start..=self.end).contains(&date)
@@ -203,6 +226,62 @@ mod tests {
     #[test]
     fn on_29_february_the_last_year_starts_on_28_february_a_year_before() {
         assert_eq!(Period::last_year(day(2028, 2, 29)).start, day(2027, 2, 28));
+    }
+
+    #[test]
+    fn a_current_students_history_runs_from_their_first_entry_to_today() {
+        assert_eq!(
+            Period::of_history(
+                day(2026, 12, 21),
+                None,
+                Some(day(2022, 2, 10)),
+                Some(day(2026, 12, 8))
+            ),
+            Period {
+                start: day(2022, 2, 10),
+                end: day(2026, 12, 21),
+            }
+        );
+    }
+
+    #[test]
+    fn a_history_shows_at_least_the_last_year() {
+        let today = day(2026, 12, 21);
+
+        assert_eq!(
+            Period::of_history(today, None, Some(day(2026, 8, 12)), Some(today)),
+            Period::last_year(today)
+        );
+        assert_eq!(
+            Period::of_history(today, None, None, None),
+            Period::last_year(today),
+            "without entries"
+        );
+    }
+
+    #[test]
+    fn a_former_students_history_ends_on_their_archive_date_or_a_later_entry() {
+        let today = day(2026, 12, 21);
+        let archived_on = Some(day(2026, 11, 2));
+        let first = Some(day(2024, 9, 8));
+
+        assert_eq!(
+            Period::of_history(today, archived_on, first, Some(day(2026, 10, 27))),
+            Period {
+                start: day(2024, 9, 8),
+                end: day(2026, 11, 2),
+            }
+        );
+        assert_eq!(
+            Period::of_history(today, archived_on, first, Some(day(2026, 11, 10))).end,
+            day(2026, 11, 10),
+            "an entry after the archive date"
+        );
+        assert_eq!(
+            Period::of_history(today, archived_on, None, None),
+            Period::last_year(day(2026, 11, 2)),
+            "without entries"
+        );
     }
 
     #[test]

@@ -6,7 +6,7 @@ import type { ByScale, Colour, Colours, Scale } from '../api';
 /** In the order every screen shows them: Trivsel first. */
 export const SCALES: readonly Scale[] = ['wellbeing', 'readiness'];
 
-/** The colour of each rating, as a strip or a list shows them. */
+/** The colour of each rating, as a graph or a list shows them. */
 export function coloursOf(
   ratings: ByScale<{ colour: Colour | null }> | null,
 ): Colours {

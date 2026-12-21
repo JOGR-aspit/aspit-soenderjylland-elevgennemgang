@@ -6,8 +6,8 @@ interface StatusSwatchProps {
   /** The status and date in Danish, as its accessible name and tooltip.
    * Leave it out when the swatch sits in a control that names it. */
   label?: string;
-  /** A strip's or a list's swatch, the colour picker's, or a colour
-   * graph's point on the overview or on the other screens. */
+  /** A list's swatch, the colour picker's, or a colour graph's point on
+   * the overview or on the other screens. */
   size?: 'small' | 'large' | 'point' | 'pointLarge';
 }
 

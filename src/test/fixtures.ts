@@ -1,6 +1,7 @@
 // Data the interface tests build their fake core answers from.
 
 import type {
+  Period,
   ActionPoint,
   Colour,
   Colours,
@@ -16,6 +17,10 @@ import { coloursOf } from '../components/scales';
 
 /** A student without a colour on either scale. */
 export const NO_COLOURS: Colours = { wellbeing: null, readiness: null };
+
+/** The last 12 months up to the fixtures' today, 9 December 2026, as the
+ * core gives a screen's colour graphs. */
+export const LAST_YEAR: Period = { start: '2025-12-09', end: '2026-12-09' };
 
 export function colours(
   wellbeing: Colour | null,

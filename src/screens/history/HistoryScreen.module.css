@@ -1,6 +1,6 @@
-/* The view fills the window below the header: the student and the strip
+/* The view fills the window below the header: the student and the graphs
    stay at the top, and the entries scroll on their own below them, so the
-   strip is always there to choose from (DESIGN.md History). */
+   graphs are always there to choose from (DESIGN.md History). */
 .screen {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);

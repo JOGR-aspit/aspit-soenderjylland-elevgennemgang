@@ -1,9 +1,11 @@
 //! A student's history (features/overview-and-history.md): every entry of
-//! theirs, each with its date (features/individual-reviews.md). Read-only.
+//! theirs, each with its date (features/individual-reviews.md), and the
+//! period their colour graphs cover (features/colour-graph.md). Read-only.
 
 use chrono::NaiveDate;
 use serde::Serialize;
 
+use crate::domain::history::Period;
 use crate::domain::reviews::Entry;
 use crate::domain::semester::semester_on;
 use crate::error::AppError;
@@ -29,8 +31,10 @@ pub struct HistoryEntry {
 pub struct History {
     /// With their semester today; current or former.
     pub student: Student,
-    /// Oldest first, as the strip shows them (FR-020).
+    /// Oldest first, as the colour graphs show them (FR-020).
     pub entries: Vec<HistoryEntry>,
+    /// The period of the colour graphs, which holds every entry.
+    pub period: Period,
     /// The day the history was read, which a PDF of it is dated.
     pub today: NaiveDate,
 }
@@ -41,7 +45,7 @@ pub fn history(state: &AppState, student_id: i64, today: NaiveDate) -> Result<Hi
             .remove(&student_id)
             .unwrap_or_default();
         let student = Student::on(database.student(student_id)?, focus, today);
-        let entries = database
+        let entries: Vec<HistoryEntry> = database
             .student_entries(student_id)?
             .into_iter()
             .map(|record| HistoryEntry {
@@ -51,9 +55,16 @@ pub fn history(state: &AppState, student_id: i64, today: NaiveDate) -> Result<Hi
                 entry: record.entry,
             })
             .collect();
+        let period = Period::of_history(
+            today,
+            student.archived_on,
+            entries.first().map(|first| first.held_on),
+            entries.last().map(|latest| latest.held_on),
+        );
         Ok(History {
             student,
             entries,
+            period,
             today,
         })
     })
@@ -105,6 +116,37 @@ mod tests {
         );
         assert_eq!(dated(&app.history(2)), [(TODAY, entry(Some(Red), "", &[]))]);
         assert_eq!(app.history(1).today, TODAY);
+    }
+
+    #[test]
+    fn the_graphs_run_from_the_first_entry_to_today() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2023));
+        app.save(1, date(2024, 2, 10), entry(Some(Green), "", &[]));
+        app.save(1, date(2026, 8, 12), entry(Some(Red), "", &[]));
+
+        assert_eq!(
+            app.history(1).period,
+            Period {
+                start: date(2024, 2, 10),
+                end: TODAY,
+            }
+        );
+    }
+
+    #[test]
+    fn a_former_students_graphs_end_on_their_archive_date() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.save(1, date(2026, 8, 12), entry(Some(Green), "", &[]));
+        let archived = date(2026, 11, 2);
+        students::archive(&app.state, 1, archived.and_time(NOW.time())).unwrap();
+
+        assert_eq!(
+            app.history(1).period,
+            Period::last_year(archived),
+            "at least the 12 months before it"
+        );
     }
 
     #[test]
@@ -232,6 +274,7 @@ mod tests {
                         "actionPoints": [{ "text": "Ring til mor", "staff": [] }],
                     },
                 ],
+                "period": { "start": "2025-12-09", "end": "2026-12-09" },
                 "today": "2026-12-09",
             })
         );

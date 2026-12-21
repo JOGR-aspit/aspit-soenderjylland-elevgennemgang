@@ -14,6 +14,8 @@ None.
 
 **Individual reviews:** since [individual-reviews](individual-reviews.md), each vurdering belongs to one student with its own date, and a meeting is not stored: it is the vurderinger the staff write that day. Gennemgang lists every current student with their latest vurdering, and a new vurdering is started per student with "Start ny vurdering". The meeting's start, its date dialog, its participants and its lock are gone. That spec owns the details; this one describes the screen as it is now.
 
+**Colour graph:** since [colour-graph](colour-graph.md), the strips in the left column are a Trivsel graph above a Parathed graph of the student's last 12 months over one axis, with "Se historik" under them; the vurdering in the editor is a point at its date that follows the colours as they are chosen. That spec owns the graphs.
+
 **Non-Goals:**
 
 - The colour history strip and links to a student's history on the review screen. Milestone 4 adds both.

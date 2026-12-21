@@ -4,7 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as api from '../../api';
 import type { ReviewPage, Student } from '../../api';
-import { entry, reviewPageOf, reviewStudent } from '../../test/fixtures';
+import {
+  entry,
+  LAST_YEAR,
+  reviewPageOf,
+  reviewStudent,
+} from '../../test/fixtures';
 import { MainShell } from '../MainShell';
 
 vi.mock('../../api', async (importOriginal) => {
@@ -47,6 +52,7 @@ beforeEach(() => {
   vi.mocked(api.studentHistory).mockResolvedValue({
     student: mads,
     entries: [],
+    period: LAST_YEAR,
     today: TODAY,
   });
   vi.mocked(api.listStudents).mockResolvedValue({
@@ -158,6 +164,7 @@ describe('deleting a student', () => {
       Promise.resolve({
         student: id === ase.id ? ase : mads,
         entries: [],
+        period: LAST_YEAR,
         today: TODAY,
       }),
     );

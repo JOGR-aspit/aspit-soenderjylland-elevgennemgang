@@ -73,7 +73,6 @@ export type {
   StaffMember,
   StartTerm,
   StartTermChoices,
-  Strip,
   Student,
   StudentActionPoints,
   StudentEntries,
