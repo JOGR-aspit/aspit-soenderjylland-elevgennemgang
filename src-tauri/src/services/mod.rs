@@ -3,6 +3,7 @@
 
 pub mod action_points;
 pub mod backup;
+mod colour_history;
 pub mod database_file;
 #[cfg(test)]
 mod example_file;
@@ -14,7 +15,6 @@ mod release_checks;
 pub mod reviews;
 pub mod settings;
 pub mod staff;
-mod strips;
 pub mod students;
 #[cfg(test)]
 pub mod test_support;

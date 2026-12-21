@@ -14,7 +14,7 @@ use crate::domain::reviews::{
     self, Colours, DateProblem, Entry, MAX_ACTION_POINT_CHARS, MAX_TEXT_CHARS, Progress, SaveTo,
 };
 use crate::error::AppError;
-use crate::services::strips::{ColourHistory, Swatch};
+use crate::services::colour_history::{ColourHistory, Swatch};
 use crate::services::{backup, staff};
 use crate::state::AppState;
 use crate::storage::database::Database;
