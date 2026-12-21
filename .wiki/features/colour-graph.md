@@ -32,7 +32,7 @@ None.
 
 - **The period of a graph:** the first and the last day of its time axis, decided by the core and sent with the data.
   - On the overview and the review screen: the same day a year before today, up to today, both days included.
-  - In a history: from the student's first vurdering, or from a year before the period's end if that is earlier, up to its end. The end is today for a current student. For a former student it is their archive date, or the date of their latest vurdering if that is later.
+  - In a history: from the student's first vurdering, or from a year before the period's end if that is earlier, up to its end. The end is today for a current student, and their archive date for a former student, or the date of their latest vurdering if that is later. For a current student, only a computer whose clock was ahead can have saved a vurdering after today.
 - **A point for each vurdering in the period,** on one scale, placed at its date:
   - with a colour on the scale: a filled status swatch in that colour, on the top lane for Grøn, the middle lane for Gul and the bottom lane for Rød;
   - without a colour on the scale: the empty swatch, placed on the line (see [Drawing a graph](#drawing-a-graph)).
@@ -92,7 +92,7 @@ The period is a rule in the Rust domain module ([ARCHITECTURE.md](../ARCHITECTUR
 
 - **IF** a screen is the overview or the review screen, **THEN** its period runs from the same day a year before today to today, and the graphs show the vurderinger dated in it.
 - **IF** today is 29 February, **THEN** the period starts on 28 February a year before.
-- **IF** a screen is a history, **THEN** its period starts at the student's first vurdering, or a year before the period's end if that is earlier, so a history shows at least the 12 months the other screens show. It ends today for a current student, and for a former student at their archive date or their latest vurdering, whichever is later. Every vurdering of the student is in it.
+- **IF** a screen is a history, **THEN** its period starts at the student's first vurdering, or a year before the period's end if that is earlier, so a history shows at least the 12 months the other screens show. It ends today for a current student and at their archive date for a former student, or at their latest vurdering if that is later. Every vurdering of the student is in it.
 - **IF** the review screen is open past midnight, **THEN** its period stays the one for the date the page was read on, as the page's date does ([ARCHITECTURE.md](../ARCHITECTURE.md#1-system-shape), The date).
 
 ### Drawing a graph
