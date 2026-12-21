@@ -304,13 +304,10 @@ export interface StudentEntries {
   latest: DatedEntry | null;
   /** The vurdering before the latest, beside the latest in the editor. */
   previous: DatedEntry | null;
-  /** Their most recent vurderinger, the latest last: the strip without the
-   * editor, or with the latest in it, whose place follows the colours as
-   * they are chosen. */
-  strip: Strip;
-  /** Their most recent vurderinger before a new one in the editor, whose
-   * swatch the interface adds. */
-  stripBeforeNew: Strip;
+  /** Their vurderinger in the page's period, oldest first: the points of
+   * their colour graphs, to which the screen adds the vurdering in the
+   * editor. */
+  swatches: Swatch[];
   /** The staff with Fokus on the student now, by ID; the screen keeps its
    * own copy as it is changed. */
   focus: number[];
@@ -331,6 +328,9 @@ export interface ReviewPage {
   list: ReviewList;
   /** One per student in the list, in its order. */
   entries: StudentEntries[];
+  /** The last 12 months up to `today`, the period of every student's
+   * colour graphs. */
+  period: Period;
   limits: EntryLimits;
 }
 

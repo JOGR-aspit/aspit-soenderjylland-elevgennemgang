@@ -152,6 +152,7 @@ export function ReviewView({
           )}
           editor={editor}
           today={page.today}
+          period={page.period}
           limits={page.limits}
           cursorIn={cursor.cursorIn(current.id)}
           staff={staff}

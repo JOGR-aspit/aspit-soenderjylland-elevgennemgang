@@ -16,7 +16,7 @@ None.
 
 **Fokus and action points:** since [overview-fokus-and-action-points](overview-fokus-and-action-points.md), each overview row also shows the staff with Fokus on the student, in a "Fokus" column after the name, and the action points of their latest vurdering with their responsible staff, in a "Handlinger" column at the end of the row. Staff are compact Staff Chips: the photo alone, or the placeholder and initials without one. The swatches, the date and the drop marker stay as described here.
 
-**Colour graph:** since [colour-graph](colour-graph.md), the overview shows each student's colours of the last 12 months as a graph on a time axis, the same period for every student, in one column in place of the swatch columns; its header shows the months. The rules here for which colours count, drops and the date of the latest vurdering still hold.
+**Colour graph:** since [colour-graph](colour-graph.md), the overview shows each student's colours of the last 12 months as a graph on a time axis, the same period for every student, in one column in place of the swatch columns; its header shows the months. The review screen's two strips became a Trivsel graph above a Parathed graph of the same 12 months over one axis, with the vurdering in the editor as a point at its date. The rules here for which colours count, drops and the date of the latest vurdering still hold.
 
 **Non-Goals:**
 

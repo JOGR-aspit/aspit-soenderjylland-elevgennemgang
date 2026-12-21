@@ -3,6 +3,7 @@ import { useId } from 'react';
 
 import type {
   EntryLimits,
+  Period,
   ReviewStudent,
   StaffMember,
   StudentEntries,
@@ -15,11 +16,11 @@ import { FocusButton } from '../staff/FocusButton';
 import styles from './CurrentStudent.module.css';
 import type { Draft } from './drafts';
 import { EditorHeading } from './EditorHeading';
-import { pastEntryFor, stripFor, type Editor } from './editors';
+import { pastEntryFor, swatchesFor, type Editor } from './editors';
 import { EntryEditor, type CursorStart } from './EntryEditor';
 import { PastEntryPanel } from './PastEntryPanel';
 import { StartPanel } from './StartPanel';
-import { StudentStrip } from './StudentStrip';
+import { StudentGraphs } from './StudentGraphs';
 
 interface CurrentStudentProps {
   student: ReviewStudent;
@@ -30,6 +31,8 @@ interface CurrentStudentProps {
   editor: Editor | null;
   /** The date the screen was read on. */
   today: string;
+  /** The last 12 months up to `today`, which the graphs show. */
+  period: Period;
   limits: EntryLimits;
   /** Where the cursor goes as the student opens: in the editor, or on
    * "Start ny vurdering" without it. */
@@ -52,7 +55,7 @@ interface CurrentStudentProps {
 }
 
 /** The student open on the review screen: name, semester and their Fokus,
- * then two columns. On the left the colour history strips and a stored
+ * then two columns. On the left the colour graphs and a stored
  * vurdering; on the right the editor, or "Start ny vurdering" in its
  * place. Starting changes only the left panel's title and the right
  * panel's content (DESIGN.md Layout, review screen). */
@@ -61,6 +64,7 @@ export function CurrentStudent({
   entries,
   editor,
   today,
+  period,
   limits,
   cursorIn,
   staff,
@@ -97,8 +101,9 @@ export function CurrentStudent({
         {/* What came before sits above the stored vurdering, so the
             editor starts right under the name and fits at 1920 × 1080. */}
         <div className={styles.earlier}>
-          <StudentStrip
-            strip={stripFor(entries, editor)}
+          <StudentGraphs
+            period={period}
+            swatches={swatchesFor(entries, editor)}
             onShowHistory={onShowHistory}
           />
           {past.beside === 'latest' ? (
