@@ -134,7 +134,7 @@ mod tests {
         assert_eq!(
             history::history(&app.state, 2, TODAY)
                 .unwrap()
-                .reviews
+                .entries
                 .len(),
             2
         );
@@ -262,7 +262,7 @@ mod tests {
         assert_eq!(
             history::history(&app.state, 1, TODAY)
                 .unwrap()
-                .reviews
+                .entries
                 .len(),
             2
         );
@@ -380,7 +380,7 @@ mod tests {
         assert_eq!(
             history::history(&app.state, 1, TODAY)
                 .unwrap()
-                .reviews
+                .entries
                 .len(),
             2
         );
@@ -415,7 +415,7 @@ mod tests {
         assert_eq!(
             history::history(&app.state, 1, TODAY)
                 .unwrap()
-                .reviews
+                .entries
                 .len(),
             2
         );
@@ -447,7 +447,7 @@ mod tests {
         assert_eq!(
             history::history(&app.state, 1, TODAY)
                 .unwrap()
-                .reviews
+                .entries
                 .len(),
             2
         );

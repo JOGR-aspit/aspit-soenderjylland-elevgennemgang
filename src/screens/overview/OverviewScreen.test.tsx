@@ -286,7 +286,7 @@ describe('switching the overview between Trivsel and Parathed', () => {
         current: true,
         focus: [],
       },
-      reviews: [],
+      entries: [],
       today: '2026-12-09',
     });
     const user = await showOverview(overviewOf([mads, aase]));

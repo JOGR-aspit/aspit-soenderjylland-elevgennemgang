@@ -163,7 +163,7 @@ beforeEach(() => {
         current: true,
         focus: [],
       },
-      reviews: [],
+      entries: [],
       today: TODAY,
     }),
   );

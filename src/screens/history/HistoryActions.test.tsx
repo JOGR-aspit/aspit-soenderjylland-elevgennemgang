@@ -69,7 +69,7 @@ beforeEach(() => {
   vi.mocked(api.reviewPage).mockResolvedValue(review);
   vi.mocked(api.studentHistory).mockResolvedValue({
     student: mads,
-    reviews: [],
+    entries: [],
     today: TODAY,
   });
   vi.mocked(api.listStudents).mockResolvedValue({
@@ -180,7 +180,7 @@ describe('deleting a student', () => {
     vi.mocked(api.studentHistory).mockImplementation((id) =>
       Promise.resolve({
         student: id === ase.id ? ase : mads,
-        reviews: [],
+        entries: [],
         today: TODAY,
       }),
     );

@@ -75,8 +75,8 @@ None.
 
 ### Export
 
-- **IF** the user exports a student, **THEN** the PDF contains: the student's name, start term, archive date if archived, the staff with Fokus on them by full name ("Fokus: Bo Ravn og Karen Søgaard", left out when no one has; [staff](staff.md)), and for every review the student took part in, newest first: the date, the semester then, each scale's colour written as a word with the scale ("Trivsel: Gul", "Parathed: Ingen farve") followed by its text ([trivsel-and-parathed](trivsel-and-parathed.md)), and the action points, each with its responsible staff by full name ("Ring til mor (ansvarlige: Bo Ravn og Karen Søgaard)"). Reviews where the student had no entry say "Ingen vurdering i denne gennemgang". The PDF also gives the export date and "AspIT Sønderjylland" as the source.
-- **IF** the student has never taken part in a review, **THEN** the PDF contains their details and the sentence "Eleven har ikke deltaget i nogen gennemgang".
+- **IF** the user exports a student, **THEN** the PDF contains: the student's name, start term, archive date if archived, the staff with Fokus on them by full name ("Fokus: Bo Ravn og Karen Søgaard", left out when no one has; [staff](staff.md)), and for every vurdering of the student, newest first ([individual-reviews](individual-reviews.md)): its date, the semester then, each scale's colour written as a word with the scale ("Trivsel: Gul", "Parathed: Ingen farve") followed by its text ([trivsel-and-parathed](trivsel-and-parathed.md)), and the action points, each with its responsible staff by full name ("Ring til mor (ansvarlige: Bo Ravn og Karen Søgaard)"). The PDF also gives the export date and "AspIT Sønderjylland" as the source.
+- **IF** the student has no vurderinger, **THEN** the PDF contains their details and the sentence "Eleven har ingen vurderinger endnu".
 - The PDF is generated in the Rust core with Figtree embedded, so it shows æ, ø and å correctly without network access ([ARCHITECTURE.md](../ARCHITECTURE.md#4-decisions-and-trade-offs)).
 - Export reads data only. It changes nothing in the database file and does not trigger a backup.
 
@@ -146,7 +146,7 @@ Danish, following [DESIGN.md](../DESIGN.md#words-and-tone). The words "PDF" and 
 - [ ] Two backups made in the same second get different names
 - [ ] A failed backup shows the warning and the change is still saved
 - [ ] A backup is made before a migration runs
-- [ ] The user can export an active or archived student to a PDF at a chosen location, with every review, both scales' colours as words with their texts, and action points, and æ, ø and å shown correctly (FR-006, UC-08)
+- [ ] The user can export an active or archived student to a PDF at a chosen location, with every vurdering, both scales' colours as words with their texts, and action points, and æ, ø and å shown correctly (FR-006, UC-08)
 - [ ] Exporting writes no file anywhere except the chosen location
 - [ ] "Slet eleven for altid" stays disabled until the student's name is typed exactly (FR-007)
 - [ ] After deleting a test student, a byte search of the database file for the student's name, Trivsel and Parathed texts and an action point finds nothing (FR-007, NFR-04)

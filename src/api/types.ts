@@ -370,23 +370,21 @@ export interface Overview {
   anyFormer: boolean;
 }
 
-/** A review the student took part in. */
-export interface HistoryReview {
-  reviewId: number;
+/** One of the student's vurderinger, with its date. */
+export interface HistoryEntry extends Entry {
+  id: number;
   /** YYYY-MM-DD. */
   heldOn: string;
-  /** The semester on the review date, calculated by the core; null if the
-   * student's start term was changed to after it. */
+  /** The semester on the vurdering's date, calculated by the core; null if
+   * the student's start term was changed to after it. */
   semester: number | null;
-  /** null when the student had no entry in the review. */
-  entry: Entry | null;
 }
 
 export interface History {
   /** With their semester today; current or former. */
   student: Student;
   /** Oldest first. */
-  reviews: HistoryReview[];
+  entries: HistoryEntry[];
   /** YYYY-MM-DD: the day it was read, which a PDF of it is dated. */
   today: string;
 }

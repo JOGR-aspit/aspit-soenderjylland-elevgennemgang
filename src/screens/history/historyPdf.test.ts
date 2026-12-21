@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import type { History, PdfBlock, Student } from '../../api';
+import type {
+  Entry,
+  History,
+  HistoryEntry,
+  PdfBlock,
+  Student,
+} from '../../api';
 import { entry, point, rating } from '../../test/fixtures';
 import { pdfDocument, pdfFileName } from './historyPdf';
 
@@ -14,8 +20,17 @@ const mads: Student = {
   focus: [],
 };
 
-function history(student: Student, reviews: History['reviews']): History {
-  return { student, reviews, today: '2026-12-10' };
+function history(student: Student, entries: HistoryEntry[]): History {
+  return { student, entries, today: '2026-12-10' };
+}
+
+function dated(
+  id: number,
+  heldOn: string,
+  semester: number | null,
+  written: Entry,
+): HistoryEntry {
+  return { id, heldOn, semester, ...written };
 }
 
 const block = (style: PdfBlock['style'], text: string): PdfBlock => ({
@@ -24,27 +39,21 @@ const block = (style: PdfBlock['style'], text: string): PdfBlock => ({
 });
 
 describe("the PDF of a student's history", () => {
-  it('has the student, where it is from, and every review newest first', () => {
+  it('has the student, where it is from, and every vurdering newest first', () => {
     const document = pdfDocument(
       history(mads, [
-        {
-          reviewId: 1,
-          heldOn: '2026-03-10',
-          semester: 2,
-          entry: entry(
+        dated(
+          1,
+          '2026-03-10',
+          2,
+          entry(
             'green',
             'Trives.\nGod uge.',
             ['Ring til mor', 'Ros arbejdet'],
             rating('yellow', 'Søger praktik.'),
           ),
-        },
-        { reviewId: 2, heldOn: '2026-08-12', semester: 3, entry: null },
-        {
-          reviewId: 3,
-          heldOn: '2026-12-09',
-          semester: 3,
-          entry: entry(null, ''),
-        },
+        ),
+        dated(2, '2026-12-09', 3, entry(null, '', ['Følg op'])),
       ]),
       [],
     );
@@ -61,9 +70,7 @@ describe("the PDF of a student's history", () => {
       block('label', 'Trivsel: Ingen farve'),
       block('label', 'Parathed: Ingen farve'),
       block('label', 'Handlinger'),
-      block('text', 'Ingen handlinger'),
-      block('heading', '12. august 2026 · 3. semester'),
-      block('text', 'Ingen vurdering i denne gennemgang'),
+      block('point', 'Følg op'),
       block('heading', '10. marts 2026 · 2. semester'),
       block('label', 'Trivsel: Grøn'),
       block('text', 'Trives.\nGod uge.'),
@@ -87,22 +94,32 @@ describe("the PDF of a student's history", () => {
     );
   });
 
-  it('says so when the student has not taken part in a review', () => {
+  it('says so when the student has no vurderinger', () => {
     expect(pdfDocument(history(mads, []), []).blocks.at(-1)).toEqual(
-      block('text', 'Eleven har ikke deltaget i nogen gennemgang'),
+      block('text', 'Eleven har ingen vurderinger endnu'),
     );
   });
 
-  it('says so when the student had not started on a review date', () => {
+  it('says "Ingen handlinger" for a vurdering without action points', () => {
     const document = pdfDocument(
-      history(mads, [
-        { reviewId: 1, heldOn: '2025-06-01', semester: null, entry: null },
-      ]),
+      history(mads, [dated(1, '2026-12-09', 3, entry('green', ''))]),
+      [],
+    );
+
+    expect(document.blocks.slice(-2)).toEqual([
+      block('label', 'Handlinger'),
+      block('text', 'Ingen handlinger'),
+    ]);
+  });
+
+  it("says so when the student had not started on a vurdering's date", () => {
+    const document = pdfDocument(
+      history(mads, [dated(1, '2025-06-01', null, entry('green', ''))]),
       [],
     );
 
     expect(document.blocks).toContainEqual(
-      block('heading', '1. juni 2025 · Ikke startet på gennemgangens dato'),
+      block('heading', '1. juni 2025 · Ikke startet på vurderingens dato'),
     );
   });
 });
@@ -130,19 +147,14 @@ describe('staff in the PDF', () => {
   it("names the student's Fokus and each action point's responsible staff by full name", () => {
     const document = pdfDocument(
       history({ ...mads, focus: [1, 2] }, [
-        {
-          reviewId: 1,
-          heldOn: '2026-12-09',
-          semester: 3,
-          entry: {
-            ...entry('green', ''),
-            actionPoints: [
-              point('Ring til mor', [1, 2]),
-              point('Følg op', [1]),
-              point('Ros arbejdet'),
-            ],
-          },
-        },
+        dated(1, '2026-12-09', 3, {
+          ...entry('green', ''),
+          actionPoints: [
+            point('Ring til mor', [1, 2]),
+            point('Følg op', [1]),
+            point('Ros arbejdet'),
+          ],
+        }),
       ]),
       staff,
     );

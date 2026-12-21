@@ -1,5 +1,5 @@
-//! A student's history (features/overview-and-history.md): every review
-//! they took part in, with their entry. Read-only.
+//! A student's history (features/overview-and-history.md): every entry of
+//! theirs, each with its date (features/individual-reviews.md). Read-only.
 
 use chrono::NaiveDate;
 use serde::Serialize;
@@ -11,17 +11,17 @@ use crate::services::staff;
 use crate::services::students::Student;
 use crate::state::AppState;
 
-/// A review the student took part in.
+/// One of the student's entries, with its date.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct HistoryReview {
-    pub review_id: i64,
+pub struct HistoryEntry {
+    pub id: i64,
     pub held_on: NaiveDate,
-    /// The student's semester on the review date, for the PDF (FR-006);
+    /// The student's semester on the entry's date, for the PDF (FR-006);
     /// `None` if their start term was moved to after it.
     pub semester: Option<u32>,
-    /// `None` when the student had no entry in the review.
-    pub entry: Option<Entry>,
+    #[serde(flatten)]
+    pub entry: Entry,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -30,7 +30,7 @@ pub struct History {
     /// With their semester today; current or former.
     pub student: Student,
     /// Oldest first, as the strip shows them (FR-020).
-    pub reviews: Vec<HistoryReview>,
+    pub entries: Vec<HistoryEntry>,
     /// The day the history was read, which a PDF of it is dated.
     pub today: NaiveDate,
 }
@@ -41,19 +41,19 @@ pub fn history(state: &AppState, student_id: i64, today: NaiveDate) -> Result<Hi
             .remove(&student_id)
             .unwrap_or_default();
         let student = Student::on(database.student(student_id)?, focus, today);
-        let reviews = database
-            .student_reviews(student_id)?
+        let entries = database
+            .student_entries(student_id)?
             .into_iter()
-            .map(|record| HistoryReview {
-                review_id: record.review.id,
-                held_on: record.review.held_on,
-                semester: semester_on(student.start, record.review.held_on),
+            .map(|record| HistoryEntry {
+                id: record.id,
+                held_on: record.held_on,
+                semester: semester_on(student.start, record.held_on),
                 entry: record.entry,
             })
             .collect();
         Ok(History {
             student,
-            reviews,
+            entries,
             today,
         })
     })
@@ -73,8 +73,17 @@ mod tests {
         }
     }
 
+    /// The date and the entry of each entry in the history.
+    fn dated(history: &History) -> Vec<(NaiveDate, Entry)> {
+        history
+            .entries
+            .iter()
+            .map(|each| (each.held_on, each.entry.clone()))
+            .collect()
+    }
+
     #[test]
-    fn shows_every_review_the_student_took_part_in_with_their_entry() {
+    fn shows_every_entry_of_the_student_oldest_first() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
         let first = entry(Some(Green), "Trives.", &["Ring til mor"]);
@@ -91,30 +100,34 @@ mod tests {
         assert_eq!(history.student.name, "Mads Hansen");
         assert_eq!(history.student.semester, Some(3));
         assert_eq!(
-            history.reviews,
+            dated(&history),
             [
-                HistoryReview {
-                    review_id: 1,
-                    held_on: date(2026, 8, 12),
-                    semester: Some(3),
-                    entry: Some(first),
-                },
-                HistoryReview {
-                    review_id: 2,
-                    held_on: date(2026, 8, 12),
-                    semester: Some(3),
-                    entry: None,
-                },
-                HistoryReview {
-                    review_id: 3,
-                    held_on: TODAY,
-                    semester: Some(3),
-                    entry: Some(entry(None, "Sover dårligt.", &[])),
-                },
-            ]
+                (date(2026, 8, 12), first),
+                (TODAY, entry(None, "Sover dårligt.", &[])),
+            ],
+            "the review without an entry of theirs is not listed"
         );
-        assert_eq!(app.history(2).reviews.len(), 1, "joined later");
+        assert_eq!(dated(&app.history(2)), [(TODAY, entry(Some(Red), "", &[]))]);
         assert_eq!(app.history(1).today, TODAY);
+    }
+
+    #[test]
+    fn of_two_entries_on_one_date_the_one_from_the_later_review_comes_last() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.start(TODAY);
+        app.save(1, 1, entry(Some(Green), "Første.", &[]));
+        app.start(TODAY);
+        app.save(2, 1, entry(Some(Red), "Anden.", &[]));
+
+        let texts: Vec<_> = app
+            .history(1)
+            .entries
+            .into_iter()
+            .map(|each| each.entry.wellbeing.text)
+            .collect();
+
+        assert_eq!(texts, ["Første.", "Anden."]);
     }
 
     #[test]
@@ -131,22 +144,23 @@ mod tests {
         typed.action_points[1].staff = vec![1];
         app.save(1, 1, typed.clone());
 
-        assert_eq!(app.history(1).reviews[0].entry, Some(typed));
+        assert_eq!(app.history(1).entries[0].entry, typed);
     }
 
     #[test]
-    fn each_review_has_the_semester_the_student_was_in_then() {
+    fn each_entry_has_the_semester_the_student_was_in_then() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
-        app.start(date(2025, 12, 1));
-        app.start(date(2026, 3, 10));
-        app.start(TODAY);
+        for (id, day) in [(1, date(2025, 12, 1)), (2, date(2026, 3, 10)), (3, TODAY)] {
+            app.start(day);
+            app.save(id, 1, entry(Some(Green), "", &[]));
+        }
 
         let semesters: Vec<_> = app
             .history(1)
-            .reviews
+            .entries
             .iter()
-            .map(|review| review.semester)
+            .map(|each| each.semester)
             .collect();
 
         assert_eq!(semesters, [Some(1), Some(2), Some(3)]);
@@ -164,15 +178,16 @@ mod tests {
 
         assert!(!history.student.current);
         assert_eq!(history.student.archived_on, Some(TODAY));
-        assert_eq!(history.reviews.len(), 1);
+        assert_eq!(history.entries.len(), 1);
     }
 
     #[test]
-    fn a_student_who_never_took_part_has_no_reviews() {
+    fn a_student_without_entries_has_an_empty_history() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
+        app.start(TODAY);
 
-        assert!(app.history(1).reviews.is_empty());
+        assert!(app.history(1).entries.is_empty());
     }
 
     #[test]
@@ -213,17 +228,14 @@ mod tests {
                     "current": true,
                     "focus": [],
                 },
-                "reviews": [
-                    { "reviewId": 1, "heldOn": "2026-08-12", "semester": 3, "entry": null },
+                "entries": [
                     {
-                        "reviewId": 2,
+                        "id": 1,
                         "heldOn": "2026-12-09",
                         "semester": 3,
-                        "entry": {
-                            "wellbeing": { "colour": "green", "text": "Trives." },
-                            "readiness": { "colour": null, "text": "" },
-                            "actionPoints": [{ "text": "Ring til mor", "staff": [] }],
-                        },
+                        "wellbeing": { "colour": "green", "text": "Trives." },
+                        "readiness": { "colour": null, "text": "" },
+                        "actionPoints": [{ "text": "Ring til mor", "staff": [] }],
                     },
                 ],
                 "today": "2026-12-09",

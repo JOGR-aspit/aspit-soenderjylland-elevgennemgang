@@ -23,30 +23,30 @@ interface HistoryViewProps {
 }
 
 /** The header with the student's Fokus, the full strip of each scale and
- * every entry, newest first (DESIGN.md History). Choosing a swatch in
- * either strip moves to its review's entry. */
+ * every vurdering, newest first (DESIGN.md History). Choosing a swatch in
+ * either strip moves to its vurdering. */
 export function HistoryView({ history, staff }: HistoryViewProps) {
-  const { student, reviews } = history;
+  const { student, entries } = history;
   const focus = chosenStaff(staff, student.focus);
   const nameRef = useFocusOnChange<HTMLHeadingElement>(student.id);
   const entriesRef = useRef<HTMLDivElement>(null);
-  /** The review whose swatch was chosen in the strip. */
+  /** The vurdering whose swatch was chosen in the strip. */
   const [chosen, setChosen] = useState<number | null>(null);
-  const newestFirst = reviews.toReversed();
-  const strip = reviews.map(({ heldOn, entry }) => ({
-    heldOn,
+  const newestFirst = entries.toReversed();
+  const strip = entries.map((entry) => ({
+    heldOn: entry.heldOn,
     colours: coloursOf(entry),
   }));
 
   function showEntry(index: number) {
-    const review = reviews[index];
-    if (!review) return;
-    setChosen(review.reviewId);
-    const entry = entriesRef.current?.querySelector<HTMLElement>(
-      `[data-review="${String(review.reviewId)}"]`,
+    const shown = entries[index];
+    if (!shown) return;
+    setChosen(shown.id);
+    const article = entriesRef.current?.querySelector<HTMLElement>(
+      `[data-entry="${String(shown.id)}"]`,
     );
-    entry?.scrollIntoView({ block: 'start' });
-    entry?.focus({ preventScroll: true });
+    article?.scrollIntoView({ block: 'start' });
+    article?.focus({ preventScroll: true });
   }
 
   return (
@@ -59,42 +59,36 @@ export function HistoryView({ history, staff }: HistoryViewProps) {
           <p className={styles.details}>{detailsText(student)}</p>
           {focus.length > 0 && <FocusChips focus={focus} />}
         </div>
-        {reviews.length > 0 &&
+        {entries.length > 0 &&
           SCALES.map((scale) => (
             <ColourStrip
               key={scale}
               scale={scale}
               strip={strip}
-              reviews="gennemgangene"
+              reviews="vurderingerne"
               onSelect={showEntry}
             />
           ))}
       </div>
-      {reviews.length === 0 ? (
-        <p className={styles.none}>Ingen gennemgange endnu</p>
+      {entries.length === 0 ? (
+        <p className={styles.none}>Ingen vurderinger endnu</p>
       ) : (
         <div ref={entriesRef} className={styles.entries}>
-          {newestFirst.map(({ reviewId, heldOn, entry }) => (
+          {newestFirst.map((entry) => (
             <article
-              key={reviewId}
-              data-review={reviewId}
-              data-chosen={reviewId === chosen || undefined}
+              key={entry.id}
+              data-entry={entry.id}
+              data-chosen={entry.id === chosen || undefined}
               tabIndex={-1}
               className={styles.entry}
             >
-              <EntryDate as="h2" heldOn={heldOn} />
-              {entry ? (
-                <EntryText
-                  entry={entry}
-                  heldOn={heldOn}
-                  headingLevel={3}
-                  responsible={(point) => chosenStaff(staff, point.staff)}
-                />
-              ) : (
-                <p className={styles.none}>
-                  Ingen vurdering i denne gennemgang
-                </p>
-              )}
+              <EntryDate as="h2" heldOn={entry.heldOn} />
+              <EntryText
+                entry={entry}
+                heldOn={entry.heldOn}
+                headingLevel={3}
+                responsible={(point) => chosenStaff(staff, point.staff)}
+              />
             </article>
           ))}
         </div>
@@ -104,7 +98,7 @@ export function HistoryView({ history, staff }: HistoryViewProps) {
 }
 
 /** The staff with Fokus on the student: what holds now, not at any
- * review. */
+ * vurdering. */
 function FocusChips({ focus }: { focus: readonly StaffMember[] }) {
   const labelId = useId();
   return (

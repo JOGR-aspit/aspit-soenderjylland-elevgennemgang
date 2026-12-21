@@ -479,9 +479,7 @@ describe('adding and changing staff', () => {
     });
     vi.mocked(api.studentHistory).mockResolvedValueOnce({
       student: MADS,
-      reviews: [
-        { reviewId: 1, heldOn: '2026-12-09', semester: 3, entry: MADS_ENTRY },
-      ],
+      entries: [{ id: 1, heldOn: '2026-12-09', semester: 3, ...MADS_ENTRY }],
       today: '2026-12-09',
     });
     vi.mocked(api.listStudents).mockResolvedValueOnce(studentList([MADS]));
