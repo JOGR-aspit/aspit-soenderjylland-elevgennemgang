@@ -19,6 +19,16 @@
   height: var(--status-swatch-large);
 }
 
+.point {
+  width: var(--status-point);
+  height: var(--status-point);
+}
+
+.pointLarge {
+  width: var(--status-point-large);
+  height: var(--status-point-large);
+}
+
 .green {
   border-color: var(--status-green);
   background: var(--status-green);

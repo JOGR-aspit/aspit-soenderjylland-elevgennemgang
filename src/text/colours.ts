@@ -2,7 +2,7 @@
 // shown (features/trivsel-and-parathed.md).
 
 import type { Colour, ColourDrop, Scale } from '../api';
-import { longDate } from './dates';
+import { longDate, shortDate } from './dates';
 
 export const COLOUR_NAMES: Record<Colour, string> = {
   green: 'Grøn',
@@ -49,4 +49,25 @@ export function dropText(scale: Scale, { from, to }: ColourDrop): string {
  * de seneste vurderinger". */
 export function stripLabel(scale: Scale, reviews: string): string {
   return `${SCALE_NAMES[scale]} i ${reviews}`;
+}
+
+/** Which vurderinger a colour graph shows: those of the last 12 months, as
+ * on the overview and the review screen, or all of them, as in a history. */
+export type GraphSpan = 'lastYear' | 'wholeHistory';
+
+const GRAPH_SPANS: Record<GraphSpan, string> = {
+  lastYear: 'de seneste 12 måneder',
+  wholeHistory: 'i alle vurderingerne',
+};
+
+/** A colour graph's accessible name, for example "Trivsel de seneste 12
+ * måneder". */
+export function graphLabel(scale: Scale, span: GraphSpan): string {
+  return `${SCALE_NAMES[scale]} ${GRAPH_SPANS[span]}`;
+}
+
+/** The end of a colour graph's time axis: "i dag", or the last day of a
+ * former student's history in the short format. */
+export function graphEndText(end: string, endsToday: boolean): string {
+  return endsToday ? 'i dag' : shortDate(end);
 }

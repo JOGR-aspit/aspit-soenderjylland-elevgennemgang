@@ -1,0 +1,116 @@
+/* Three lanes, Grøn at the top: a graph is a point high plus the two gaps
+   between the lanes' centres. */
+.graph {
+  position: relative;
+  height: calc(var(--point) + 2 * var(--lane-gap));
+  min-width: 0;
+}
+
+/* Fits the overview's row-height. */
+.small {
+  --point: var(--status-point);
+  --lane-gap: var(--stack-md);
+}
+
+.large {
+  --point: var(--status-point-large);
+  --lane-gap: calc(2 * var(--stack-md));
+}
+
+/* A quiet line along each lane, across the whole graph. */
+.lanes {
+  position: absolute;
+  inset: calc(var(--point) / 2 - 0.5px) 0;
+  border-block: 1px solid var(--outline-variant);
+}
+
+.lanes::before {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 0.5px) 0 auto;
+  border-top: 1px solid var(--outline-variant);
+}
+
+/* From the centre of a point at the start on the top lane to the centre
+   of one at the end on the bottom lane, so no point reaches outside the
+   graph. Marks are placed in shares of it: buttons under the lines, the
+   lines under the points. */
+.track {
+  position: absolute;
+  inset: calc(var(--point) / 2);
+  isolation: isolate;
+}
+
+.lines {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Neither line uses a status colour, so the points stay the loudest marks
+   (DESIGN.md principle 1). Square ends close the corners of the steps. */
+.step,
+.tail {
+  stroke: var(--on-surface-variant);
+  stroke-width: 2px;
+}
+
+.step {
+  stroke-linecap: square;
+}
+
+.tail {
+  stroke-dasharray: 0 6px;
+  stroke-linecap: round;
+}
+
+.points {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* In date order, so a later point is drawn over an earlier one. */
+.point {
+  position: absolute;
+  top: calc(var(--lane) * 50%);
+  left: calc(var(--x) * 100%);
+  z-index: 2;
+  display: flex;
+  translate: -50% -50%;
+}
+
+/* The point's button names it; a click on the point reaches the button. */
+.choice ~ .point {
+  pointer-events: none;
+}
+
+/* The graph's full height, halfway to the neighbouring points and at most
+   22 px to each side, so a click chooses the nearest vurdering. */
+.choice {
+  position: absolute;
+  top: calc(var(--point) / -2);
+  right: max(
+    calc((1 - var(--x)) * 100% - 22px),
+    calc((1 - var(--after)) * 100%)
+  );
+  bottom: calc(var(--point) / -2);
+  left: max(calc(var(--x) * 100% - 22px), calc(var(--before) * 100%));
+  z-index: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--rounded-sm);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color var(--transition);
+}
+
+.choice:hover {
+  background: var(--surface-container-high);
+}

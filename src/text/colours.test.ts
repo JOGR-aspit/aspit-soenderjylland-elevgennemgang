@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { dropText, ratingText, stripLabel, swatchLabel } from './colours';
+import {
+  dropText,
+  graphEndText,
+  graphLabel,
+  ratingText,
+  stripLabel,
+  swatchLabel,
+} from './colours';
 
 describe('colour text', () => {
   it('names a swatch by its scale, colour and date', () => {
@@ -30,5 +37,19 @@ describe('colour text', () => {
     expect(stripLabel('readiness', 'vurderingerne')).toBe(
       'Parathed i vurderingerne',
     );
+  });
+
+  it('names a graph by its scale and the vurderinger it shows', () => {
+    expect(graphLabel('wellbeing', 'lastYear')).toBe(
+      'Trivsel de seneste 12 måneder',
+    );
+    expect(graphLabel('readiness', 'wholeHistory')).toBe(
+      'Parathed i alle vurderingerne',
+    );
+  });
+
+  it('ends a graph’s axis today, or on a former student’s last day', () => {
+    expect(graphEndText('2026-12-21', true)).toBe('i dag');
+    expect(graphEndText('2026-11-02', false)).toBe('02-11-2026');
   });
 });
