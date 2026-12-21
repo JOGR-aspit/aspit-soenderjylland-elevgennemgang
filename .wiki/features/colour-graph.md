@@ -25,7 +25,7 @@ None.
 ### User Inputs
 
 - **Choosing a point in a history graph:** a click, or Enter or Space on a focused point. It moves to that vurdering, as choosing a swatch in the strip did.
-- **Hovering or focusing a point:** shows its tooltip.
+- **Hovering a point:** shows its tooltip, as a swatch's title did in the strip. Focusing a point in a history gives screen readers the same text as its name.
 - **The colours chosen in the editor** on the review screen ([review](review.md)), which move the editor's point as they are chosen.
 
 ### Displayed Data
