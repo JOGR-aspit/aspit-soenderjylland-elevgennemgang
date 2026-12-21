@@ -2,7 +2,7 @@
 
 > Authority: This document owns product purpose, users, principles, and boundaries. It does not own the implementation backlog or current architecture.
 
-> Status: Draft, reviewed with the user on 2026-12-09. Trivsel and Parathed added with the user on 2026-12-11. Staff, Fokus and responsible staff added with the user on 2026-12-20. Individual reviews added with the user on 2026-12-21.
+> Status: Draft, reviewed with the user on 2026-12-09. Trivsel and Parathed added with the user on 2026-12-11. Staff, Fokus and responsible staff added with the user on 2026-12-20. Individual reviews added with the user on 2026-12-21. Fokus and action points in the overview added with the user on 2026-12-21.
 
 ---
 
@@ -33,7 +33,7 @@ Every vurdering is stored on its own, for one student, with its own date. A meet
 
 ### 3. Overview and trends across the student body
 
-An overview shows all students at once, grouped by the semester they are in: their colours from their 6 latest vurderinger for Trivsel or Parathed, switched with a toggle, and when their latest vurdering was. Students are reviewed at different times, so 6 vurderinger can span a year for one student and three months for another. The app highlights students whose status has dropped. Long-term improvement shows in the colour history. Staff can then decide which students need extra time at the next review.
+An overview shows all students at once, grouped by the semester they are in: their colours from their 6 latest vurderinger for Trivsel or Parathed, switched with a toggle, and when their latest vurdering was. Students are reviewed at different times, so 6 vurderinger can span a year for one student and three months for another. The app highlights students whose status has dropped. Long-term improvement shows in the colour history. Each student also shows the staff with Fokus on them and what was agreed at their latest vurdering, with who is responsible, so the staff see who is already on a student. Staff can then decide which students need extra time at the next review.
 
 ### 4. Action point overview
 
@@ -88,7 +88,7 @@ Two weeks later, a student has a difficult week. A staff member opens the studen
 - Vurderinger: start a vurdering for one student, dated today, during a meeting or between meetings, and record a Trivsel colour and text, a Parathed colour and text, and action points. A student has at most one vurdering a day.
 - The previous vurdering shown next to the new one while recording.
 - A timeline of colours, texts and action points for each student.
-- An overview of all students with the colours from each student's 6 latest vurderinger for Trivsel or Parathed and the date of their latest, with drops highlighted.
+- An overview of all students with the colours from each student's 6 latest vurderinger for Trivsel or Parathed, the date of their latest, the staff with Fokus on them and the action points of their latest vurdering, with drops highlighted.
 - An overview of the action points from each student's latest vurdering.
 - A list of staff with initials and an optional photo, staff with Fokus on a student, and responsible staff on each action point.
 - Export of all data about one student, for a GDPR access request.

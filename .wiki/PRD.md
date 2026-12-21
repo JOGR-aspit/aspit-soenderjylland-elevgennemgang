@@ -89,7 +89,8 @@ Segments are defined in [CONCEPT.md](./CONCEPT.md#target-audience).
 1. The typist opens the overview before or during a meeting.
 2. The app shows every active student with their current and recent Trivsel colours. The typist can switch to their Parathed colours.
 3. Students whose most recent colour on the scale shown is worse than their colour on that scale before it are marked.
-4. The staff choose which students to spend extra time on.
+4. Each student also shows the staff with Fokus on them and the action points of their latest vurdering with who is responsible for each.
+5. The staff choose which students to spend extra time on.
 
 **Failure paths:** A student with no vurderinger yet shows as having no colour, not as an error.
 
@@ -180,7 +181,7 @@ Segments are defined in [CONCEPT.md](./CONCEPT.md#target-audience).
 | ID | Requirement | Priority | Use case | Feature spec |
 | --- | --- | --- | --- | --- |
 | FR-020 | The system shall show, for one student, the staff with Fokus on them (FR-052), and the date, Trivsel and Parathed colours and texts, and action points with their responsible staff (FR-053) of every vurdering, in date order. | Must | UC-04 | [overview-and-history](features/overview-and-history.md), [trivsel-and-parathed](features/trivsel-and-parathed.md), [staff](features/staff.md), [individual-reviews](features/individual-reviews.md) |
-| FR-021 | The system shall show an overview of all active students, grouped by their semester today, with each student's Trivsel or Parathed colours (FR-026) from their own 6 latest vurderinger, and the date of their latest vurdering. Students are reviewed at different times, so 6 vurderinger can span a year for one student and three months for another. | Must | UC-03 | [overview-and-history](features/overview-and-history.md), [trivsel-and-parathed](features/trivsel-and-parathed.md), [individual-reviews](features/individual-reviews.md) |
+| FR-021 | The system shall show an overview of all active students, grouped by their semester today, with each student's Trivsel or Parathed colours (FR-026) from their own 6 latest vurderinger, the date of their latest vurdering, the staff with Fokus on them (FR-052), and the action points of their latest vurdering with their responsible staff (FR-053). Students are reviewed at different times, so 6 vurderinger can span a year for one student and three months for another. | Must | UC-03 | [overview-and-history](features/overview-and-history.md), [trivsel-and-parathed](features/trivsel-and-parathed.md), [individual-reviews](features/individual-reviews.md), [overview-fokus-and-action-points](features/overview-fokus-and-action-points.md) |
 | FR-022 | The overview shall mark a student whose most recent colour on the scale shown (FR-026) is worse than their colour on that scale before it, comparing the student's two most recent vurderinger that have a colour on that scale. | Must | UC-03 | [overview-and-history](features/overview-and-history.md), [trivsel-and-parathed](features/trivsel-and-parathed.md), [individual-reviews](features/individual-reviews.md) |
 | ~~FR-023~~ | ~~The overview shall mark a student whose latest colour is better than their colour over a longer period.~~ Retired 2026-12-09: staff read improvement from the colour history (FR-020, FR-021) without a flag. | — | UC-03 | — |
 | FR-024 | The user shall be able to open a student's history from the overview and from the review screen. | Must | UC-03, UC-04 | [overview-and-history](features/overview-and-history.md) |
