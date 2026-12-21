@@ -181,7 +181,12 @@ fn print_timings(state: &AppState) {
             staff::list(state).unwrap(),
         )
     });
-    let (_, overview) = timed(|| overview::overview(state, TODAY).unwrap());
+    let (_, overview) = timed(|| {
+        (
+            overview::overview(state, TODAY).unwrap(),
+            staff::list(state).unwrap(),
+        )
+    });
     let students = page.list.students;
     let slowest_history = students
         .iter()
