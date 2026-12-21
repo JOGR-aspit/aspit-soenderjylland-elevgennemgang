@@ -75,16 +75,19 @@
   width: 8.5rem;
 }
 
-.nameHeader {
+/* Each heading starts where its column's content starts. The selectors
+   name the table, so they win over the header row's padding above. */
+.table thead .nameHeader {
   padding-left: var(--stack-lg);
 }
 
 /* "Seneste vurdering" wraps onto two lines, so the column stays narrow. */
 .table thead .latestHeader {
+  padding-left: var(--stack-md);
   white-space: normal;
 }
 
-.actionPointsHeader {
+.table thead .actionPointsHeader {
   padding-right: var(--stack-lg);
 }
 
