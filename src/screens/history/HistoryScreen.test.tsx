@@ -486,7 +486,10 @@ describe('opening a history from the review screen', () => {
 
   it('opens with Alt+H while typing, and keeps what was typed', async () => {
     const user = await showApp(reviewWithMads);
-    vi.mocked(api.saveEntry).mockResolvedValue(reviewWithMads.list);
+    vi.mocked(api.saveEntry).mockResolvedValue({
+      list: reviewWithMads.list,
+      stored: true,
+    });
     await user.type(summary(), 'Trives');
 
     await user.keyboard('{Alt>}h{/Alt}');
@@ -500,6 +503,7 @@ describe('opening a history from the review screen', () => {
     expect(api.saveEntry).toHaveBeenCalledWith(
       3,
       TODAY,
+      true,
       entry('green', 'Trives'),
       TODAY,
     );

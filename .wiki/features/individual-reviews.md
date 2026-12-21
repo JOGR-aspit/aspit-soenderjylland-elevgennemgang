@@ -149,7 +149,7 @@ A migration changes the database file:
 - **IF** a vurdering is started, **THEN** it gets the core's date from when the screen was read.
 - **IF** the user changes the date of the vurdering in the editor, **THEN** the date must not be after today, and must be after the date of the student's vurdering before it. Otherwise the reason shows and nothing changes.
 - **IF** the date changes, **THEN** the vurdering keeps everything in it, and its semester follows the new date.
-- **IF** the vurdering in the editor is not stored yet, **THEN** "Ret dato" is not offered.
+- **IF** the vurdering in the editor is not stored, because nothing is typed in it yet or everything in it was cleared, **THEN** "Ret dato" is not offered.
 
 ### Previous vurdering (FR-013)
 
@@ -198,7 +198,7 @@ A migration changes the database file:
 ### Saving (FR-015)
 
 - Saving works as [review](review.md#saving-fr-015-nfr-02) describes: each change is sent within a second; pending changes are sent before the user changes student, changes screen or closes the window; a failure shows "Ikke gemt" with the banner, and closing the window asks first.
-- **IF** a vurdering is saved, **THEN** the save names the student and the vurdering's date, so a save sent twice leaves the same result.
+- **IF** a vurdering is saved, **THEN** the save names the student, the vurdering's date and whether the screen has it stored, so a save sent twice leaves the same result, and a new vurdering never overwrites one of the same date that a file from before this change holds.
 - **IF** something typed for the student is not saved yet, **THEN** "Start ny vurdering" and "Ret dato" save it first. If that fails, they do not go ahead, and a notice says why.
 
 ### Keyboard (FR-014)

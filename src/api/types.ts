@@ -266,6 +266,14 @@ export interface ReviewList {
   progress: Progress;
 }
 
+/** The answer to a save of a student's vurdering. */
+export interface SaveAnswer {
+  list: ReviewList;
+  /** The vurdering is in the file after the save: false once everything in
+   * it was cleared, or while nothing is typed in a new one. */
+  stored: boolean;
+}
+
 /** The colours of one of a student's vurderinger, with both scales; a
  * strip shows one of them. */
 export interface Swatch {

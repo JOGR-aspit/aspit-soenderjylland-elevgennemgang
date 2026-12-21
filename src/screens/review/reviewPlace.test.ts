@@ -80,6 +80,7 @@ const editing = (typed: Entry | null): Editor => ({
   heldOn: '2026-12-09',
   holds: 'new',
   draft: draftFor(typed),
+  stored: typed !== null,
 });
 
 describe('forgetting a deleted student', () => {

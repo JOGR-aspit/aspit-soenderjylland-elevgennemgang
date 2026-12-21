@@ -13,7 +13,7 @@ import type { ActionPointList, Entry, ReviewPage } from '../../api';
 import { coloursOf } from '../../components/scales';
 import {
   entry,
-  listAfterSave,
+  answerAfterSave,
   point,
   rating,
   reviewPageOf,
@@ -108,10 +108,10 @@ beforeEach(() => {
   vi.mocked(api.reviewPage).mockImplementation(() => Promise.resolve(page()));
   vi.mocked(api.saveEntry).mockReset();
   vi.mocked(api.saveEntry).mockImplementation(
-    (studentId, heldOn, written, on) => {
+    (studentId, heldOn, _stored, written, on) => {
       entries.set(studentId, written);
       return Promise.resolve(
-        listAfterSave(page().list, studentId, heldOn, written, on),
+        answerAfterSave(page().list, studentId, heldOn, written, on),
       );
     },
   );
@@ -305,6 +305,7 @@ describe('the action point list', () => {
       expect(api.saveEntry).toHaveBeenLastCalledWith(
         2,
         '2026-08-12',
+        true,
         entry('red', '', ['Book et møde i morgen']),
         TODAY,
       );

@@ -14,10 +14,16 @@ export interface Editor {
    * beside the editor and how the strip ends. */
   holds: 'new' | 'latest';
   draft: Draft;
+  /** The vurdering is in the file, as the core last said: a new one once
+   * something is typed in it, and no longer once everything in it is
+   * cleared. Only a stored vurdering has a date to correct. */
+  stored: boolean;
   /** For a new vurdering started while the student's latest was open in
    * the editor: the latest as it was typed then, which the page's copy
-   * lacks. It stands beside the new one and ends the strip before it. */
-  latestTyped?: DatedEntry;
+   * lacks, or null when it was cleared, so the one before it is the
+   * student's latest again. It stands beside the new one and ends the
+   * strip before it. */
+  latestTyped?: DatedEntry | null;
 }
 
 /** The key of the saves of a student's vurdering on a date, which a save
@@ -29,12 +35,22 @@ export function editorKey(studentId: number, heldOn: string): string {
 /** A new vurdering, empty and dated `today`, the date the screen was read
  * on. */
 export function newEditor(today: string): Editor {
-  return { heldOn: today, holds: 'new', draft: draftFor(null) };
+  return {
+    heldOn: today,
+    holds: 'new',
+    draft: draftFor(null),
+    stored: false,
+  };
 }
 
 /** The student's latest vurdering in the editor, as stored. */
 export function editorFor(latest: DatedEntry): Editor {
-  return { heldOn: latest.heldOn, holds: 'latest', draft: draftFor(latest) };
+  return {
+    heldOn: latest.heldOn,
+    holds: 'latest',
+    draft: draftFor(latest),
+    stored: true,
+  };
 }
 
 /** The editors open when the screen opens: those it kept while the user was
@@ -58,9 +74,7 @@ export function openEditors(
       const stored = kept.holds === 'new' && latest?.heldOn === kept.heldOn;
       editors.set(
         student.id,
-        stored
-          ? { heldOn: kept.heldOn, holds: 'latest', draft: kept.draft }
-          : kept,
+        stored ? { ...kept, holds: 'latest', stored: true } : kept,
       );
     } else if (latest && (!student.canStart || student.id === chosen)) {
       editors.set(student.id, editorFor(latest));
@@ -78,13 +92,14 @@ export function pastEntryFor(
   editor: Editor | null,
 ): { beside: 'latest' | 'previous'; entry: DatedEntry | null } {
   if (!editor) return { beside: 'latest', entry: entries?.latest ?? null };
-  return {
-    beside: 'previous',
-    entry:
-      (editor.holds === 'new'
-        ? (editor.latestTyped ?? entries?.latest)
-        : entries?.previous) ?? null,
-  };
+  if (editor.holds === 'latest') {
+    return { beside: 'previous', entry: entries?.previous ?? null };
+  }
+  const latest =
+    editor.latestTyped === undefined
+      ? entries?.latest
+      : (editor.latestTyped ?? entries?.previous);
+  return { beside: 'previous', entry: latest ?? null };
 }
 
 /** The student's strip on the review screen: their most recent vurderinger
@@ -99,6 +114,10 @@ export function stripFor(
   const swatch = { heldOn: editor.heldOn, colours: coloursOf(editor.draft) };
   if (editor.holds === 'latest') return [...entries.strip.slice(0, -1), swatch];
   const typed = editor.latestTyped;
+  if (typed === null) {
+    // The latest was cleared: the ones before it come before the new one.
+    return [...entries.strip.slice(0, -1), swatch];
+  }
   const before = typed
     ? [
         ...entries.stripBeforeNew.slice(0, -1),

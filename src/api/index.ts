@@ -15,8 +15,8 @@ import type {
   History,
   Overview,
   PdfDocument,
-  ReviewList,
   ReviewPage,
+  SaveAnswer,
   SaveStaffResult,
   SaveStudentResult,
   SetPhotoResult,
@@ -62,6 +62,7 @@ export type {
   ReviewList,
   ReviewPage,
   ReviewStudent,
+  SaveAnswer,
   SaveStaffResult,
   SaveStudentResult,
   Scale,
@@ -218,15 +219,18 @@ export function reviewPage(): Promise<ReviewPage> {
 }
 
 /** Saves a student's vurdering dated `heldOn` (YYYY-MM-DD) as typed: their
- * latest on that date, or a new one after it. Gives the student list for
- * `today`, the date the review screen was read on. */
+ * latest on that date when the screen has it `stored`, as the last answer
+ * said, or a new one after it. Gives the student list for `today`, the
+ * date the review screen was read on, and whether the vurdering is stored
+ * now. */
 export function saveEntry(
   studentId: number,
   heldOn: string,
+  stored: boolean,
   entry: Entry,
   today: string,
-): Promise<ReviewList> {
-  return call('save_entry', { studentId, heldOn, entry, today });
+): Promise<SaveAnswer> {
+  return call('save_entry', { studentId, heldOn, stored, entry, today });
 }
 
 /** Moves a student's latest vurdering, dated `heldOn`, to `date` (both

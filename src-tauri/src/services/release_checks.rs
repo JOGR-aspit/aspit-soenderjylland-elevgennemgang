@@ -53,10 +53,17 @@ fn saving_process() {
     let config = tempfile::tempdir().unwrap();
     let state = AppState::load(config.path());
     database_file::open(&state, Path::new(&file), OpenMode::Existing, NOW).unwrap();
+    let page = reviews::page(&state, TODAY).unwrap();
+    let mut stored = page.entries[0]
+        .latest
+        .as_ref()
+        .is_some_and(|latest| latest.held_on == TODAY);
     // Killed long before the last number.
     for number in 1..=u32::MAX {
         let typed = entry(Some(Colour::Green), &format!("Gemt {number}"), &[]);
-        reviews::save_entry(&state, 1, TODAY, typed, TODAY, NOW).unwrap();
+        stored = reviews::save_entry(&state, 1, TODAY, stored, typed, TODAY, NOW)
+            .unwrap()
+            .stored;
         println!("{number}");
     }
 }
@@ -190,8 +197,9 @@ fn print_timings(state: &AppState) {
         .max()
         .unwrap();
     let typed = entry(Some(Colour::Yellow), "Skrevet under målingen.", &[]);
-    let (_, saving) =
-        timed(|| reviews::save_entry(state, students[0].id, TODAY, typed, TODAY, NOW).unwrap());
+    let (_, saving) = timed(|| {
+        reviews::save_entry(state, students[0].id, TODAY, false, typed, TODAY, NOW).unwrap()
+    });
     eprintln!("review screen: {reading:?}");
     eprintln!("action points: {action_points:?}");
     eprintln!("overview: {overview:?}");

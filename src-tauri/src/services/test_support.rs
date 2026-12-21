@@ -8,7 +8,8 @@ use chrono::{NaiveDate, NaiveDateTime, NaiveTime};
 use crate::domain::reviews::{ActionPoint, Colour, Entry, Rating};
 use crate::domain::semester::StartTerm;
 use crate::services::database_file;
-use crate::services::reviews::{self, ReviewList};
+use crate::services::history;
+use crate::services::reviews::{self, SaveAnswer};
 use crate::services::students::{self, StudentInput};
 use crate::state::AppState;
 use crate::storage::backups::BackupProblem;
@@ -75,10 +76,21 @@ impl App {
     }
 
     /// Saves the student's entry dated `held_on`, as the review screen does:
-    /// a new entry after their latest, or a change to their latest on its
-    /// date. Entries get IDs from 1 in the order they are first stored.
-    pub fn save(&self, student: i64, held_on: NaiveDate, typed: Entry) -> ReviewList {
-        reviews::save_entry(&self.state, student, held_on, typed, TODAY, NOW).unwrap()
+    /// a change to their latest when it has that date, otherwise a new
+    /// entry. Entries get IDs from 1 in the order they are first stored.
+    pub fn save(&self, student: i64, held_on: NaiveDate, typed: Entry) -> SaveAnswer {
+        let stored = self.latest_on(student) == Some(held_on);
+        reviews::save_entry(&self.state, student, held_on, stored, typed, TODAY, NOW).unwrap()
+    }
+
+    /// The date of the student's latest entry; `None` without one, or
+    /// without the student.
+    pub fn latest_on(&self, student: i64) -> Option<NaiveDate> {
+        history::history(&self.state, student, TODAY)
+            .ok()?
+            .entries
+            .last()
+            .map(|entry| entry.held_on)
     }
 }
 

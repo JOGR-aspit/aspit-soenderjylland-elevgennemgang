@@ -101,6 +101,7 @@ describe('the editors open when the review screen opens', () => {
       heldOn: TODAY,
       holds: 'latest',
       draft: draftFor(entry('red', 'Ikke gemt endnu.')),
+      stored: true,
     };
     const editors = openEditors(
       pageOf([student(1, false)], [entriesOf(1, dated(TODAY, 'Gemt.'))]),
@@ -130,7 +131,11 @@ describe('the editors open when the review screen opens', () => {
       { studentId: 2, index: 0, editors: new Map([[2, started]]) },
     );
 
-    expect(editors.get(2)).toEqual({ ...started, holds: 'latest' });
+    expect(editors.get(2)).toEqual({
+      ...started,
+      holds: 'latest',
+      stored: true,
+    });
   });
 
   it('open the latest vurdering of the student chosen on Handlinger, whatever its date', () => {
@@ -188,11 +193,7 @@ describe('what stands beside the editor', () => {
   });
 
   it('is the one before the latest when the latest is in the editor', () => {
-    const editor: Editor = {
-      heldOn: latest.heldOn,
-      holds: 'latest',
-      draft: draftFor(latest),
-    };
+    const editor = editorFor(latest);
 
     expect(pastEntryFor(entries, editor)).toEqual({
       beside: 'previous',
@@ -215,6 +216,30 @@ describe('the latest vurdering in the editor', () => {
     expect(editor.heldOn).toBe('2026-10-01');
     expect(editor.holds).toBe('latest');
     expect(entryFrom(editor.draft)).toEqual(entry('green', 'Oktober.'));
+  });
+});
+
+describe('a new vurdering started after the latest in the editor was cleared', () => {
+  const latest = dated('2026-10-01', 'Oktober.');
+  const previous = dated('2026-08-12', 'August.');
+  const started = { ...newEditor(TODAY), latestTyped: null };
+
+  it('has the vurdering before the cleared one beside it', () => {
+    expect(pastEntryFor(entriesOf(1, latest, previous), started)).toEqual({
+      beside: 'previous',
+      entry: previous,
+    });
+  });
+
+  it('ends the strip with the ones before the cleared one, then its own', () => {
+    expect(stripFor(entriesOf(1, latest, previous), started)).toEqual([
+      null,
+      null,
+      null,
+      null,
+      swatch('2026-08-12'),
+      { heldOn: TODAY, colours: NO_COLOURS },
+    ]);
   });
 });
 
@@ -263,8 +288,7 @@ describe("the review screen's strip", () => {
 
   it("puts the latest vurdering's colours as they are chosen in its place", () => {
     const editor: Editor = {
-      heldOn: '2026-10-01',
-      holds: 'latest',
+      ...editorFor(dated('2026-10-01', 'Oktober.')),
       draft: draftFor(entry('yellow', 'Oktober.')),
     };
 

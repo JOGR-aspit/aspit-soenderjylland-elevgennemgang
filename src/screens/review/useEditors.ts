@@ -4,6 +4,7 @@ import {
   saveEntry,
   type ReviewList,
   type ReviewPage,
+  type SaveAnswer,
   type StudentEntries,
 } from '../../api';
 import type { Saver } from '../../components/useSaver';
@@ -55,12 +56,36 @@ export function useEditors({
   const [dateChange, setDateChange] = useState<{ unsaved: boolean } | null>(
     null,
   );
+  /** Whether each editor's vurdering is stored, by `editorKey`, as the
+   * latest answer said. A save reads it when it runs, after the answers to
+   * the saves before it, so it never names a stored vurdering new. */
+  const storedNow = useRef(
+    new Map(
+      [...editors].map(([studentId, editor]) => [
+        editorKey(studentId, editor.heldOn),
+        editor.stored,
+      ]),
+    ),
+  );
+
+  /** Takes a save's answer for the student's vurdering dated `heldOn`. */
+  function answered(studentId: number, heldOn: string, answer: SaveAnswer) {
+    storedNow.current.set(editorKey(studentId, heldOn), answer.stored);
+    setEditors((all) => {
+      const editor = all.get(studentId);
+      return editor?.heldOn === heldOn
+        ? new Map(all).set(studentId, { ...editor, stored: answer.stored })
+        : all;
+    });
+    onSaved(answer.list);
+  }
 
   /** Opens the student's latest vurdering in the editor ("Redigér
    * vurdering"). */
   function edit(studentId: number) {
     const latest = entries.find((each) => each.studentId === studentId)?.latest;
     if (latest) {
+      storedNow.current.set(editorKey(studentId, latest.heldOn), true);
       setEditors((all) => new Map(all).set(studentId, editorFor(latest)));
     }
   }
@@ -70,20 +95,24 @@ export function useEditors({
    * it cannot be, nothing starts and `refused` names the student. */
   async function start(studentId: number) {
     const open = editors.get(studentId);
-    if (open && !(await saver.flush(editorKey(studentId, open.heldOn)))) {
+    const openKey = open && editorKey(studentId, open.heldOn);
+    if (openKey && !(await saver.flush(openKey))) {
       setRefused(studentId);
       return;
     }
     setRefused(null);
     const started = newEditor(page.today);
-    const latestTyped = open && {
-      heldOn: open.heldOn,
-      ...entryFrom(open.draft),
-    };
+    storedNow.current.set(editorKey(studentId, started.heldOn), false);
+    // The latest as typed, or null when it was cleared and so deleted.
+    const latestTyped =
+      open &&
+      (storedNow.current.get(openKey ?? '')
+        ? { heldOn: open.heldOn, ...entryFrom(open.draft) }
+        : null);
     setEditors((all) =>
       new Map(all).set(
         studentId,
-        latestTyped ? { ...started, latestTyped } : started,
+        latestTyped === undefined ? started : { ...started, latestTyped },
       ),
     );
   }
@@ -102,12 +131,22 @@ export function useEditors({
     const editor = editors.get(studentId);
     if (!editor) return;
     setEditors((all) => new Map(all).set(studentId, { ...editor, draft }));
+    const { heldOn } = editor;
+    const key = editorKey(studentId, heldOn);
     const write = async () => {
-      onSaved(
-        await saveEntry(studentId, editor.heldOn, entryFrom(draft), page.today),
+      const stored = storedNow.current.get(key) ?? false;
+      answered(
+        studentId,
+        heldOn,
+        await saveEntry(
+          studentId,
+          heldOn,
+          stored,
+          entryFrom(draft),
+          page.today,
+        ),
       );
     };
-    const key = editorKey(studentId, editor.heldOn);
     if (now) void saver.save(write, key);
     else saver.saveSoon(write, key);
   }
@@ -118,11 +157,13 @@ export function useEditors({
   function moved(studentId: number, heldOn: string, shown: StudentEntries) {
     const editor = editors.get(studentId);
     if (!editor) return;
+    storedNow.current.set(editorKey(studentId, heldOn), true);
     setEditors((all) =>
       new Map(all).set(studentId, {
         heldOn,
         holds: 'latest',
         draft: editor.draft,
+        stored: true,
       }),
     );
     setEntries((all) =>

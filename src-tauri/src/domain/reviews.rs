@@ -81,27 +81,37 @@ pub enum SaveTo {
     Latest,
     /// A new entry, which becomes their latest.
     New,
-    /// None: an entry older than their latest is read-only (FR-019), and
-    /// an entry is never dated after today.
+    /// None: an entry older than their latest is read-only (FR-019), a
+    /// student has one entry a day, and an entry is never dated after today.
     Refused,
 }
 
 /// Where a save of a student's entry dated `held_on` goes, given the date
-/// of their latest entry: a student has at most one entry a day, only their
-/// latest can change, and a new one must come after it.
-pub fn save_to(latest_on: Option<NaiveDate>, held_on: NaiveDate, today: NaiveDate) -> SaveTo {
-    match latest_on {
+/// of their latest entry and whether the screen has the entry `stored`:
+/// a stored entry is changed only while it is the student's latest, and a
+/// new one only comes after their latest, so a student has at most one
+/// entry a day. A save that holds a stored entry never makes a new one,
+/// and one that holds a new entry never changes a stored one, even one of
+/// the same date, which only files from before individual reviews can hold.
+pub fn save_to(
+    latest_on: Option<NaiveDate>,
+    held_on: NaiveDate,
+    stored: bool,
+    today: NaiveDate,
+) -> SaveTo {
+    match (stored, latest_on) {
         _ if held_on > today => SaveTo::Refused,
-        Some(latest) if latest == held_on => SaveTo::Latest,
-        Some(latest) if latest > held_on => SaveTo::Refused,
-        _ => SaveTo::New,
+        (true, Some(latest)) if latest == held_on => SaveTo::Latest,
+        (false, Some(latest)) if latest >= held_on => SaveTo::Refused,
+        (false, _) => SaveTo::New,
+        (true, _) => SaveTo::Refused,
     }
 }
 
 /// Whether "Start ny vurdering" is offered to a student whose latest entry
 /// is dated `latest_on`: they have no entry dated today.
 pub fn can_start(latest_on: Option<NaiveDate>, today: NaiveDate) -> bool {
-    save_to(latest_on, today, today) == SaveTo::New
+    save_to(latest_on, today, false, today) == SaveTo::New
 }
 
 /// Why a vurdering cannot have a date.
@@ -369,44 +379,86 @@ mod tests {
     }
 
     #[test]
-    fn a_save_on_the_date_of_the_latest_entry_changes_it() {
+    fn a_save_of_the_stored_latest_entry_changes_it() {
         let today = date(2026, 12, 9);
 
-        assert_eq!(save_to(Some(today), today, today), SaveTo::Latest);
+        assert_eq!(save_to(Some(today), today, true, today), SaveTo::Latest);
         assert_eq!(
-            save_to(Some(date(2026, 8, 12)), date(2026, 8, 12), today),
+            save_to(Some(date(2026, 8, 12)), date(2026, 8, 12), true, today),
             SaveTo::Latest,
             "also an older latest entry"
         );
     }
 
     #[test]
-    fn a_save_after_the_latest_entry_makes_a_new_one() {
+    fn a_save_of_a_new_entry_after_the_latest_makes_a_new_one() {
         let today = date(2026, 12, 9);
 
-        assert_eq!(save_to(None, today, today), SaveTo::New);
-        assert_eq!(save_to(Some(date(2026, 8, 12)), today, today), SaveTo::New);
+        assert_eq!(save_to(None, today, false, today), SaveTo::New);
+        assert_eq!(
+            save_to(Some(date(2026, 8, 12)), today, false, today),
+            SaveTo::New
+        );
         assert_eq!(
             save_to(
                 Some(date(2026, 12, 8)),
                 date(2026, 12, 9),
+                false,
                 date(2026, 12, 10)
             ),
             SaveTo::New,
             "the date the screen was read on, after midnight"
         );
+        assert_eq!(
+            save_to(Some(date(2026, 8, 12)), date(2026, 10, 1), false, today),
+            SaveTo::New,
+            "a cleared latest written again on its date, after the one before it"
+        );
     }
 
     #[test]
-    fn an_entry_older_than_the_latest_or_after_today_is_refused() {
+    fn a_stored_entry_that_is_not_the_latest_is_refused() {
         let today = date(2026, 12, 9);
 
         assert_eq!(
-            save_to(Some(today), date(2026, 8, 12), today),
+            save_to(Some(today), date(2026, 8, 12), true, today),
             SaveTo::Refused,
             "older than the latest"
         );
-        assert_eq!(save_to(None, date(2026, 12, 10), today), SaveTo::Refused);
+        assert_eq!(
+            save_to(None, today, true, today),
+            SaveTo::Refused,
+            "no longer there"
+        );
+    }
+
+    #[test]
+    fn a_new_entry_on_or_before_the_latests_date_is_refused() {
+        let today = date(2026, 12, 9);
+
+        assert_eq!(
+            save_to(Some(today), today, false, today),
+            SaveTo::Refused,
+            "one a day, so the latest of the same date is never overwritten"
+        );
+        assert_eq!(
+            save_to(Some(today), date(2026, 8, 12), false, today),
+            SaveTo::Refused
+        );
+    }
+
+    #[test]
+    fn an_entry_after_today_is_refused() {
+        let today = date(2026, 12, 9);
+
+        assert_eq!(
+            save_to(None, date(2026, 12, 10), false, today),
+            SaveTo::Refused
+        );
+        assert_eq!(
+            save_to(Some(date(2026, 12, 10)), date(2026, 12, 10), true, today),
+            SaveTo::Refused
+        );
     }
 
     #[test]
