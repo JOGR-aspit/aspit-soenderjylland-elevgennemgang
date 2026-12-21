@@ -18,8 +18,8 @@ use crate::domain::reviews::{ActionPoint, ByScale};
 use crate::domain::semester::semester_on;
 use crate::domain::students;
 use crate::error::AppError;
+use crate::services::colour_history::{ColourHistory, Swatch};
 use crate::services::staff;
-use crate::services::strips::{ColourHistory, Swatch};
 use crate::state::AppState;
 
 /// A current student as the overview shows them.
