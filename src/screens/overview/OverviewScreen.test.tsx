@@ -189,6 +189,29 @@ function withoutVurderinger(shown: OverviewStudent): OverviewStudent {
 const fokusIn = (row: HTMLElement) =>
   within(row).queryByRole('list', { name: 'Fokus' });
 
+const actionPointsIn = (row: HTMLElement) =>
+  within(row).queryByRole('list', { name: 'Handlinger' });
+
+/** Each action point in the row with the names of its responsible staff,
+ * as their chips' tooltips give them. */
+const listedIn = (row: HTMLElement) =>
+  within(actionPointsIn(row) as HTMLElement)
+    .getAllByRole('listitem')
+    .filter((item) => item.parentElement === actionPointsIn(row))
+    .map((item) => ({
+      text: item.firstChild?.textContent,
+      staff: [...item.querySelectorAll('ul [title]')].map((chip) =>
+        chip.getAttribute('title'),
+      ),
+    }));
+
+/** A student's latest action points, with responsible staff by ID. */
+const ACTION_POINTS = [
+  { text: 'Ring til forældre om fremmøde', staff: [4, 1] },
+  { text: 'Tal med Søren om praktik', staff: [] },
+  { text: 'Følg op på skemaet', staff: [2] },
+];
+
 beforeEach(() => {
   vi.mocked(api.overview).mockReset();
   vi.mocked(api.listStaff).mockResolvedValue([]);
@@ -217,7 +240,7 @@ describe('the overview', () => {
     ).toBeVisible();
     expect(
       screen.getAllByRole('columnheader').map((header) => header.textContent),
-    ).toEqual(['Elev', 'Fokus', 'Seneste vurdering']);
+    ).toEqual(['Elev', 'Fokus', 'Seneste vurdering', 'Handlinger']);
     expect(
       screen
         .getAllByRole('heading', { level: 2 })
@@ -250,8 +273,9 @@ describe('the overview', () => {
     await showOverview(overviewOf([aase, bo, zenia]));
 
     const cells = [...rowOf('Bo Berg').querySelectorAll('td')];
-    // Fokus, six places, the date of the latest and the drop marker.
-    expect(cells).toHaveLength(PLACES + 3);
+    // Fokus, six places, the date of the latest, the drop marker and the
+    // action points.
+    expect(cells).toHaveLength(PLACES + 4);
     expect(
       cells.slice(1, PLACES + 1).map((cell) => cell.childElementCount),
     ).toEqual([0, 0, 0, 0, 0, 1]);
@@ -364,6 +388,175 @@ describe('Fokus in the overview', () => {
   });
 });
 
+describe('action points in the overview', () => {
+  it('shows the latest action points in a column at the end, each on a line of its own with its responsible staff sorted by name', async () => {
+    vi.mocked(api.listStaff).mockResolvedValue(STAFF);
+    await showOverview(
+      overviewOf([{ ...mads, actionPoints: ACTION_POINTS }, aase]),
+    );
+
+    const cells = rowOf('Mads Hansen').querySelectorAll('td');
+    expect(cells[cells.length - 1]).toContainElement(
+      actionPointsIn(rowOf('Mads Hansen')),
+    );
+    expect(listedIn(rowOf('Mads Hansen'))).toEqual([
+      {
+        text: 'Ring til forældre om fremmøde',
+        staff: ['Karen Søgaard', 'Øste Lund'],
+      },
+      { text: 'Tal med Søren om praktik', staff: [] },
+      { text: 'Følg op på skemaet', staff: ['Bo Ravn'] },
+    ]);
+    const [first] = within(
+      actionPointsIn(rowOf('Mads Hansen')) as HTMLElement,
+    ).getAllByRole('list', { name: 'Ansvarlige' });
+    // Compact chips: Øste Lund's photo alone, Karen Søgaard's initials.
+    expect(first).toHaveTextContent('KASØKaren SøgaardØste Lund');
+    expect(actionPointsIn(rowOf('Åse Bøgh'))).toBeNull();
+    expect(
+      rowOf('Åse Bøgh').querySelectorAll('td')[PLACES + 3],
+    ).toBeEmptyDOMElement();
+  });
+
+  it('shows the action points without chips when the file has no staff', async () => {
+    await showOverview(overviewOf([{ ...mads, actionPoints: ACTION_POINTS }]));
+
+    expect(listedIn(rowOf('Mads Hansen'))).toEqual(
+      ACTION_POINTS.map(({ text }) => ({ text, staff: [] })),
+    );
+    expect(
+      within(rowOf('Mads Hansen')).queryByRole('list', { name: 'Ansvarlige' }),
+    ).toBeNull();
+  });
+
+  it('keeps the column and its heading when no student has action points', async () => {
+    await showOverview(overviewOf([mads, aase]));
+
+    expect(
+      screen.getByRole('columnheader', { name: 'Handlinger' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('list', { name: 'Handlinger' })).toBeNull();
+  });
+
+  it('shows Fokus and action points for a student who has not started', async () => {
+    vi.mocked(api.listStaff).mockResolvedValue(STAFF);
+    await showOverview(
+      overviewOf([
+        mads,
+        {
+          ...zenia,
+          focus: [3],
+          actionPoints: [{ text: 'Send velkomstbrev', staff: [3] }],
+        },
+      ]),
+    );
+
+    const row = rowOf('Zenia Holm');
+    expect(row.closest('tbody')).toHaveTextContent('Starter senere');
+    expect(fokusIn(row)).toHaveTextContent('AHAnne Holm');
+    expect(listedIn(row)).toEqual([
+      { text: 'Send velkomstbrev', staff: ['Anne Holm'] },
+    ]);
+  });
+
+  it('leaves Fokus and the action points as they were when the scale changes', async () => {
+    vi.mocked(api.listStaff).mockResolvedValue(STAFF);
+    const user = await showOverview(
+      overviewOf([{ ...mads, focus: [1, 2], actionPoints: ACTION_POINTS }]),
+    );
+    const before = {
+      fokus: fokusIn(rowOf('Mads Hansen'))?.outerHTML,
+      actionPoints: actionPointsIn(rowOf('Mads Hansen'))?.outerHTML,
+    };
+    expect(before.fokus).toContain('Karen Søgaard');
+    expect(before.actionPoints).toContain('Følg op på skemaet');
+
+    await user.click(
+      within(
+        screen.getByRole('radiogroup', { name: 'Vis farver for' }),
+      ).getByRole('radio', { name: 'Parathed' }),
+    );
+
+    expect(screen.getByRole('table')).toHaveAccessibleName(
+      'Overblik over parathed',
+    );
+    expect({
+      fokus: fokusIn(rowOf('Mads Hansen'))?.outerHTML,
+      actionPoints: actionPointsIn(rowOf('Mads Hansen'))?.outerHTML,
+    }).toEqual(before);
+  });
+
+  it('opens the history from an action point or an avatar, and goes back to the row', async () => {
+    vi.mocked(api.listStaff).mockResolvedValue(STAFF);
+    vi.mocked(api.studentHistory).mockResolvedValue({
+      student: {
+        id: 1,
+        name: 'Mads Hansen',
+        start: { term: 'august', year: 2025 },
+        semester: 3,
+        archivedOn: null,
+        current: true,
+        focus: [],
+      },
+      entries: [],
+      today: '2026-12-09',
+    });
+    const user = await showOverview(
+      overviewOf([{ ...mads, focus: [2], actionPoints: ACTION_POINTS }, aase]),
+    );
+
+    await user.click(
+      within(rowOf('Mads Hansen')).getByText('Følg op på skemaet'),
+    );
+    await screen.findByRole('heading', { level: 1, name: 'Mads Hansen' });
+    await user.click(screen.getByRole('button', { name: 'Tilbage' }));
+    await screen.findByRole('heading', { level: 1, name: 'Overblik' });
+    expect(screen.getByRole('button', { name: 'Mads Hansen' })).toHaveFocus();
+
+    await user.click(
+      within(fokusIn(rowOf('Mads Hansen')) as HTMLElement).getByTitle(
+        'Bo Ravn',
+      ),
+    );
+    await screen.findByRole('heading', { level: 1, name: 'Mads Hansen' });
+    await user.click(screen.getByRole('button', { name: 'Tilbage' }));
+    await screen.findByRole('heading', { level: 1, name: 'Overblik' });
+    expect(screen.getByRole('button', { name: 'Mads Hansen' })).toHaveFocus();
+  });
+
+  it('shows what changed since, the next time the overview opens', async () => {
+    vi.mocked(api.listStaff).mockResolvedValue([karen, boRavn]);
+    const user = await showOverview(overviewOf([{ ...mads, focus: [1, 2] }]));
+    expect(actionPointsIn(rowOf('Mads Hansen'))).toBeNull();
+
+    // On Gennemgang an action point is typed with Karen and Bo responsible;
+    // then Karen is renamed and Bo deleted under Medarbejdere.
+    vi.mocked(api.overview).mockResolvedValue(
+      overviewOf([
+        {
+          ...mads,
+          focus: [1],
+          actionPoints: [{ text: 'Ring hjem', staff: [1] }],
+        },
+      ]),
+    );
+    vi.mocked(api.listStaff).mockResolvedValue([
+      { ...karen, name: 'Karen Holst' },
+    ]);
+    await user.click(screen.getByRole('button', { name: 'Elever' }));
+    await screen.findByRole('heading', { level: 1, name: 'Elever' });
+    await user.click(screen.getByRole('button', { name: 'Overblik' }));
+    await screen.findByRole('heading', { level: 1, name: 'Overblik' });
+
+    expect(await screen.findByText('Ring hjem')).toBeVisible();
+    expect(listedIn(rowOf('Mads Hansen'))).toEqual([
+      { text: 'Ring hjem', staff: ['Karen Holst'] },
+    ]);
+    expect(fokusIn(rowOf('Mads Hansen'))).toHaveTextContent('KASØKaren Holst');
+    expect(api.overview).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('switching the overview between Trivsel and Parathed', () => {
   const toggle = () =>
     screen.getByRole('radiogroup', { name: 'Vis farver for' });
@@ -451,7 +644,7 @@ describe('an overview without reviews or students', () => {
     ).toHaveLength(0);
     expect(
       screen.getAllByRole('columnheader').map((header) => header.textContent),
-    ).toEqual(['Elev', 'Fokus', 'Seneste vurdering']);
+    ).toEqual(['Elev', 'Fokus', 'Seneste vurdering', 'Handlinger']);
     // The toggle is there with the table, with nothing to switch yet.
     expect(
       screen.getByRole('radiogroup', { name: 'Vis farver for' }),
