@@ -7,6 +7,7 @@ import groupStyles from './ActionPointGroups.module.css';
 import styles from './ActionPointsByStaff.module.css';
 import { pointCountText } from './actionPointText';
 import { actionPointsByStaff, type StudentPoint } from './byStaff';
+import { StudentName } from './StudentName';
 
 interface ActionPointsByStaffProps {
   list: ActionPointList;
@@ -76,15 +77,7 @@ function Group({ heading, points, onOpenStudent }: GroupProps) {
       <ul aria-labelledby={headingId} className={styles.points}>
         {points.map(({ student, point, after }, index) => (
           <li key={index} className={styles.point}>
-            <button
-              type="button"
-              className={groupStyles.name}
-              onClick={() => {
-                onOpenStudent(student.id);
-              }}
-            >
-              {student.name}
-            </button>{' '}
+            <StudentName student={student} onOpen={onOpenStudent} />{' '}
             <span>{point.text}</span>
             {after && <> {after}</>}
           </li>

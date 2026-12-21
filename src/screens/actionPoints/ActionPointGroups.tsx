@@ -13,6 +13,7 @@ import { shortDate } from '../../text/dates';
 import { inSemesterOrder } from '../semesterGroups';
 import { chosenStaff } from '../staff/chosenStaff';
 import styles from './ActionPointGroups.module.css';
+import { StudentName } from './StudentName';
 
 interface ActionPointGroupsProps {
   list: ActionPointList;
@@ -36,9 +37,7 @@ export function ActionPointGroups({
           key={student.id}
           student={student}
           staff={staff}
-          onOpen={() => {
-            onOpenStudent(student.id);
-          }}
+          onOpen={onOpenStudent}
         />
       ))}
     </ul>
@@ -48,7 +47,7 @@ export function ActionPointGroups({
 interface StudentGroupProps {
   student: StudentActionPoints;
   staff: readonly StaffMember[];
-  onOpen: () => void;
+  onOpen: (studentId: number) => void;
 }
 
 /** The colours of the student's latest vurdering, Trivsel then Parathed,
@@ -69,14 +68,9 @@ function StudentGroup({ student, staff, onOpen }: StudentGroupProps) {
             />
           ))}
         </span>
-        <button
-          id={nameId}
-          type="button"
-          className={styles.name}
-          onClick={onOpen}
-        >
-          {student.name}
-        </button>
+        <StudentName id={nameId} student={student} onOpen={onOpen} />{' '}
+        {/* The space keeps the name and the date apart when read aloud; the
+            flex gap spaces them on screen. */}
         <span className={styles.date}>{shortDate(student.heldOn)}</span>
       </h2>
       <ul aria-labelledby={nameId} className={styles.points}>
