@@ -1,4 +1,7 @@
+/* Positioned, so the name announced below stays inside the chip and
+   scrolls with the list it is in, instead of lengthening the page. */
 .chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--stack-xs);
