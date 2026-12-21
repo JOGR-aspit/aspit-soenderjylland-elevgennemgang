@@ -4,10 +4,11 @@
   gap: var(--stack-md);
 }
 
+/* Room for the button's focus ring before the shortcut. */
 .action {
   display: inline-flex;
   align-items: center;
-  gap: var(--stack-sm);
+  gap: var(--stack-md);
 }
 
 .shortcut {

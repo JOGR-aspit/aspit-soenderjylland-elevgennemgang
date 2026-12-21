@@ -6,10 +6,11 @@ import { STARTS_LATER } from '../../text/students';
 import { groupBySemester } from '../semesterGroups';
 import { FocusPicker } from '../staff/FocusPicker';
 import { CurrentStudent } from './CurrentStudent';
-import type { CursorStart } from './EntryEditor';
 import { studentToOpen, type ReviewMemory } from './reviewPlace';
+import { ReviewDateDialog } from './ReviewDateDialog';
 import { ReviewStudentList } from './ReviewStudentList';
 import styles from './ReviewView.module.css';
+import { useCursorStart } from './useCursorStart';
 import { useEditors, useKeepOnLeave } from './useEditors';
 import { useReviewShortcuts } from './useReviewShortcuts';
 import { useStudentFocus } from './useStudentFocus';
@@ -53,7 +54,7 @@ export function ReviewView({
   onShowHistory,
 }: ReviewViewProps) {
   const [list, setList] = useState<ReviewList>(page.list);
-  const { editors, edit, start, change } = useEditors({
+  const editing = useEditors({
     page,
     memory,
     chosen: openAt,
@@ -67,32 +68,16 @@ export function ReviewView({
   const [currentId, setCurrentId] = useState(
     () => studentToOpen(ordered, memory, openAt)?.id,
   );
-  /** Where the cursor starts for the student the screen opens at: in the
-   * first action point of the student chosen on Handlinger to correct
-   * them, or nowhere when the shell put focus elsewhere. Every student
-   * opened after that, and every vurdering started, gets it in the Trivsel
-   * text, or on "Start ny vurdering" without the editor. */
-  const [opening, setOpening] = useState<{
-    studentId: number | undefined;
-    cursor: CursorStart;
-  } | null>(() => {
-    if (openAt !== null && openAt === currentId) {
-      return { studentId: openAt, cursor: 'actionPoints' };
-    }
-    return takesFocus ? null : { studentId: currentId, cursor: 'none' };
-  });
+  const cursor = useCursorStart(currentId, openAt, takesFocus);
   const focus = useStudentFocus(page.entries, saver);
-  /** The student for whom "Start ny vurdering" was refused, because what
-   * was typed in their latest vurdering could not be saved. */
-  const [refused, setRefused] = useState<number | null>(null);
 
   const index = ordered.findIndex(({ id }) => id === currentId);
   const current = ordered[index];
-  const editor = current ? (editors.get(current.id) ?? null) : null;
+  const editor = current ? (editing.editors.get(current.id) ?? null) : null;
 
   useKeepOnLeave(
     currentId === undefined ? null : { studentId: currentId, index },
-    editors,
+    editing.editors,
     onLeave,
   );
 
@@ -100,8 +85,8 @@ export function ReviewView({
     if (studentId === undefined || studentId === currentId) return;
     // The student being left is saved now rather than within the second.
     void saver.flush();
-    setOpening(null);
-    setRefused(null);
+    cursor.clear();
+    editing.forgetRefusal();
     setCurrentId(studentId);
   }
 
@@ -109,16 +94,15 @@ export function ReviewView({
    * vurdering dated today and the editor holds no new one. */
   async function startNew() {
     if (!current || !current.canStart || editor?.holds === 'new') return;
-    const studentId = current.id;
     // Before the editor opens, so its Trivsel text takes the cursor.
-    setOpening(null);
-    setRefused((await start(studentId)) ? null : studentId);
+    cursor.clear();
+    await editing.start(current.id);
   }
 
   function editLatest() {
     if (!current) return;
-    setOpening(null);
-    edit(current.id);
+    cursor.clear();
+    editing.edit(current.id);
   }
 
   useReviewShortcuts({
@@ -126,7 +110,7 @@ export function ReviewView({
       if (current && editor) {
         const rating = editor.draft[scale];
         const chosen = rating.colour === colour ? null : colour;
-        change(
+        editing.change(
           current.id,
           { ...editor.draft, [scale]: { ...rating, colour: chosen } },
           true,
@@ -163,29 +147,44 @@ export function ReviewView({
       {current && (
         <CurrentStudent
           student={current}
-          entries={page.entries.find(
+          entries={editing.entries.find(
             ({ studentId }) => studentId === current.id,
           )}
           editor={editor}
           today={page.today}
           limits={page.limits}
-          cursorIn={
-            opening?.studentId === current.id ? opening.cursor : 'wellbeing'
-          }
+          cursorIn={cursor.cursorIn(current.id)}
           staff={staff}
           focus={focus.focusOf(current.id)}
           onChooseFocus={focus.choose}
-          startRefused={refused === current.id}
+          startRefused={editing.refused === current.id}
           onStart={() => {
             void startNew();
           }}
           onEdit={editLatest}
+          onChangeDate={() => {
+            void editing.askToChangeDate(current.id);
+          }}
           onChange={(next, now) => {
-            change(current.id, next, now);
+            editing.change(current.id, next, now);
           }}
           onShowHistory={() => {
             onShowHistory(current.id);
           }}
+        />
+      )}
+      {editing.dateChange && current && editor && (
+        <ReviewDateDialog
+          studentId={current.id}
+          heldOn={editor.heldOn}
+          today={page.today}
+          unsaved={editing.dateChange.unsaved}
+          save={saver.save}
+          onChanged={(result, date) => {
+            setList(result.list);
+            editing.moved(current.id, date, result.entries);
+          }}
+          onClose={editing.closeDateChange}
         />
       )}
       {focus.choosing && current && (

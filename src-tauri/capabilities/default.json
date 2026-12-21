@@ -23,6 +23,7 @@
     "allow-set-focus",
     "allow-review-page",
     "allow-save-entry",
+    "allow-change-entry-date",
     "allow-overview",
     "allow-student-history",
     "allow-action-point-list",

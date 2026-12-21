@@ -30,6 +30,7 @@ None.
 
 - **Start ny vurdering:** per student, the button or Alt+N. Offered when the student has no vurdering dated today. The vurdering gets the date the screen was read on.
 - **Redigér vurdering:** per student, the button on their latest vurdering, whatever its date.
+- **Ret dato:** a calendar date for the vurdering in the editor, once it is stored. It cannot be after today, and it must be after the date of the student's vurdering before it.
 - **Colour:** one of Grøn, Gul and Rød, or none.
 - **Trivsel and Parathed:** for each scale a colour (as above) and a text, free text up to 2,000 characters with line breaks. Parathed may be left out.
 - **Action points:** zero or more lines of free text, each up to 300 characters, in the order typed, each with zero or more responsible staff ("Ansvarlig", [staff](staff.md)), chosen in the staff picker from the Ansvarlig button after the field or with Alt+A in it. The editor always ends with one empty action point field, which is never saved and has no Ansvarlig button, though its place is kept.
@@ -40,7 +41,7 @@ None.
 - **Progress:** "I dag har 18 af 25 elever fået en farve for trivsel" above the student list. When every student in the list has a Trivsel colour today, it reads "I dag har alle 25 elever fået en farve for trivsel". Parathed does not count. This is how a meeting shows as complete; there is no separate finish step.
 - **Current student:** name and semester ("Mads Hansen · 3. semester"), then the staff with Fokus on them on the Fokus button, with its shortcut "Alt+F" ([staff](staff.md)). Fokus is what holds now, not part of a vurdering; each tick in its picker is saved at once.
 - **Without the editor:** "Seneste vurdering", the student's latest vurdering with its date, both colours and texts, and action points, each followed by the chips of its responsible staff, read-only, with "Redigér vurdering"; "Ingen vurderinger endnu" without one. Beside it, "Start ny vurdering" with "Alt+N" and the date the vurdering gets.
-- **With the editor:** "Forrige vurdering", the vurdering before the one in the editor, or "Ingen tidligere vurdering"; and the editor, titled "Ny vurdering" for a vurdering dated today and otherwise "Vurdering fra 12. august 2026", with the vurdering's date under the title. With the latest of an earlier day in it, "Start ny vurdering" and "Alt+N" follow the date.
+- **With the editor:** "Forrige vurdering", the vurdering before the one in the editor, or "Ingen tidligere vurdering"; and the editor, titled "Ny vurdering" for a vurdering dated today and otherwise "Vurdering fra 12. august 2026", with the date of a vurdering dated today and "Ret dato" after the title, on its line. With the latest of an earlier day in it, "Start ny vurdering" and "Alt+N" follow.
 - **Save status:** "Gemt" or "Gemmer …" in the header, as in [DESIGN.md](../DESIGN.md#save-status).
 
 ### Persistent Data
@@ -68,6 +69,13 @@ Deleting a student removes their vurderinger and action points. [ARCHITECTURE.md
 2. **Action:** The user chooses "Redigér vurdering" on it, or chooses the student's name on Handlinger.
 3. **System Response:** The vurdering opens in the editor, with the vurdering before it as "Forrige vurdering" and the cursor in the Trivsel text, or from Handlinger in its first action point.
 4. **Success State:** The correction is saved within the second, and every screen shows it.
+
+### Correct a vurdering's date
+
+1. **Entry Point:** A vurdering was written from notes a few days after the conversation, or got the wrong date.
+2. **Action:** In the editor, the user chooses "Ret dato" and enters the date.
+3. **System Response:** A date after today, or on or before the date of the student's vurdering before it, shows the reason, and nothing changes. Otherwise the date is saved, and the semester the history and the PDF give the vurdering follows it.
+4. **Success State:** The vurdering has the right date. If it no longer has today's date, "Start ny vurdering" is offered for the student again.
 
 ### Record a student
 
@@ -117,6 +125,7 @@ There is no separate finish step. A meeting is done when the staff have been thr
 - **IF** the student's latest vurdering is dated today, **THEN** they always open with it in the editor, and "Start ny vurdering" is not offered.
 - **IF** a vurdering is the student's latest, **THEN** it can be changed, whatever its date: "Redigér vurdering" opens it in the editor.
 - **IF** a vurdering is older than the student's latest, **THEN** it is read-only, and the core refuses a change to it. Changing it is FR-017 in [BACKLOG.md](../BACKLOG.md).
+- **IF** the user changes the date of the vurdering in the editor, **THEN** the date must not be after today, and must be after the date of the student's vurdering before it. The vurdering keeps everything in it. "Ret dato" is not offered before the vurdering is stored, and what was typed is saved first.
 - **IF** the editor holds the student's latest vurdering of an earlier day and the user starts a new one, **THEN** what was typed in the latest is saved first, and the new vurdering opens beside it. If that save fails, nothing starts, and a notice says why. The latest becomes read-only once the new one is stored.
 
 ### Previous vurdering (FR-013)
@@ -158,6 +167,8 @@ There is no separate finish step. A meeting is done when the staff have been thr
 
 - **Save fails:** as in Saving above. The user can keep typing; nothing typed is discarded, and closing the window asks first.
 - **A save to a vurdering that is no longer the student's latest:** only a mistake in the interface can send one. The core refuses it as a failure, which shows as "Ikke gemt".
+- **A refused date:** the date field shows the reason, and the vurdering keeps its date.
+- **Changing a date while what was typed cannot be saved:** the date does not change, and the dialog asks the user to choose "Prøv igen" at the top first.
 - **Starting a new vurdering while what was typed in the latest cannot be saved:** nothing starts. A notice says "Det, du har skrevet om eleven, er ikke gemt endnu. Vælg Prøv igen øverst, før du starter en ny vurdering."
 
 ### Empty States
@@ -201,6 +212,7 @@ Danish. "Start ny vurdering" with "Alt+N"; "Seneste vurdering" without the edito
 - [ ] A student whose latest vurdering is dated today opens with it in the editor, and no second one can be started that day (FR-019)
 - [ ] "Redigér vurdering" opens the latest vurdering of any date in the editor, with the one before it beside it; the core refuses a change to an older one (FR-019)
 - [ ] Starting a new vurdering while what was typed in the latest cannot be saved starts nothing and says why
+- [ ] "Ret dato" moves the vurdering in the editor to a date not after today and after the one before it; any other date shows the reason and changes nothing (FR-010)
 - [ ] For each student, the user can record a Trivsel and a Parathed colour and text and several action points (FR-012)
 - [ ] "Forrige vurdering" is the student's latest stored vurdering beside a new one, and the one before it beside the latest (FR-013, UC-02)
 - [ ] A meeting of 5 test students, including action points and one student skipped, can be done with the keyboard only (FR-014, FR-016, UC-01)

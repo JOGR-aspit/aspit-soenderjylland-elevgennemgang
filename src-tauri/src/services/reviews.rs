@@ -1,7 +1,8 @@
 //! The review screen, Gennemgang (features/review.md,
 //! features/individual-reviews.md): every current student with their latest
-//! entry, and saving a student's entry, which a save names by the student
-//! and the entry's date. Only a student's latest entry can change.
+//! entry, saving a student's entry, which a save names by the student and
+//! the entry's date, and moving it to another date. Only a student's latest
+//! entry can change.
 
 use std::collections::HashMap;
 
@@ -9,7 +10,7 @@ use chrono::{NaiveDate, NaiveDateTime};
 use serde::Serialize;
 
 use crate::domain::reviews::{
-    self, Colours, Entry, MAX_ACTION_POINT_CHARS, MAX_TEXT_CHARS, Progress, SaveTo,
+    self, Colours, DateProblem, Entry, MAX_ACTION_POINT_CHARS, MAX_TEXT_CHARS, Progress, SaveTo,
 };
 use crate::error::AppError;
 use crate::services::strips::{ColourHistory, Strip};
@@ -101,6 +102,29 @@ pub struct ReviewPage {
     pub limits: EntryLimits,
 }
 
+/// The result of moving a student's latest entry to another date. Only
+/// `Changed` changed the file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(
+    tag = "outcome",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum DateOutcome {
+    /// With the student list, and what the screen shows for the student,
+    /// whose entries' order and strips the new date can change. Boxed, as
+    /// it is much larger than a refusal.
+    Changed {
+        list: ReviewList,
+        entries: Box<StudentEntries>,
+    },
+    InvalidDate {
+        problem: DateProblem,
+        /// The date of the student's entry before it, for the message.
+        previous: Option<NaiveDate>,
+    },
+}
+
 pub fn page(state: &AppState, today: NaiveDate) -> Result<ReviewPage, AppError> {
     state.with_database(|database| page_in(database, today))
 }
@@ -154,6 +178,42 @@ pub fn save_entry(
     })
 }
 
+/// Moves the student's latest entry, dated `held_on`, to `date` (FR-010).
+/// Everything in it stays, and its semester follows the new date. Gives
+/// the student list for `today`, the date the screen was read on.
+pub fn change_entry_date(
+    state: &AppState,
+    student_id: i64,
+    held_on: NaiveDate,
+    date: NaiveDate,
+    today: NaiveDate,
+    now: NaiveDateTime,
+) -> Result<DateOutcome, AppError> {
+    backup::change_file(state, now, |database| {
+        database.student(student_id)?;
+        let newest = database.newest_entry_dates(student_id, 2)?;
+        let Some(latest) = newest.first().filter(|latest| latest.held_on == held_on) else {
+            log::warn!("a date change to an entry that is not the latest was refused");
+            return Err(AppError::EntryClosed);
+        };
+        let previous = newest.get(1).map(|entry| entry.held_on);
+        if let Some(problem) = reviews::date_problem(date, now.date(), previous) {
+            return Ok(DateOutcome::InvalidDate { problem, previous });
+        }
+        database.set_entry_date(latest.id, date)?;
+        let colours = ColourHistory::read(database)?;
+        let mut newest_first = database.student_entries(student_id)?;
+        newest_first.reverse();
+        let focus = staff::focus_by_student(database)?
+            .remove(&student_id)
+            .unwrap_or_default();
+        Ok(DateOutcome::Changed {
+            list: list_in(database, today, &colours)?,
+            entries: Box::new(student_entries(student_id, newest_first, &colours, focus)),
+        })
+    })
+}
+
 fn page_in(database: &Database, today: NaiveDate) -> Result<ReviewPage, AppError> {
     let colours = ColourHistory::read(database)?;
     let list = list_in(database, today, &colours)?;
@@ -166,15 +226,12 @@ fn page_in(database: &Database, today: NaiveDate) -> Result<ReviewPage, AppError
         .students
         .iter()
         .map(|student| {
-            let mut newest_first = latest.remove(&student.id).unwrap_or_default().into_iter();
-            StudentEntries {
-                student_id: student.id,
-                latest: newest_first.next().map(dated),
-                previous: newest_first.next().map(dated),
-                strip: colours.strip(student.id),
-                strip_before_new: colours.strip_before_new(student.id),
-                focus: focus.remove(&student.id).unwrap_or_default(),
-            }
+            student_entries(
+                student.id,
+                latest.remove(&student.id).unwrap_or_default(),
+                &colours,
+                focus.remove(&student.id).unwrap_or_default(),
+            )
         })
         .collect();
     Ok(ReviewPage {
@@ -215,6 +272,25 @@ fn list_in(
         .collect();
     let progress = reviews::progress(students.iter().map(|student| student.colours));
     Ok(ReviewList { students, progress })
+}
+
+/// What the screen shows for a student whose entries, newest first, are
+/// `newest_first`.
+fn student_entries(
+    student_id: i64,
+    newest_first: Vec<EntryRecord>,
+    colours: &ColourHistory,
+    focus: Vec<i64>,
+) -> StudentEntries {
+    let mut newest_first = newest_first.into_iter();
+    StudentEntries {
+        student_id,
+        latest: newest_first.next().map(dated),
+        previous: newest_first.next().map(dated),
+        strip: colours.strip(student_id),
+        strip_before_new: colours.strip_before_new(student_id),
+        focus,
+    }
 }
 
 fn dated(record: EntryRecord) -> DatedEntry {
@@ -633,6 +709,139 @@ mod tests {
         let entries = app.entries();
         assert_eq!(text(&entries[&1].latest), "Rettet.");
         assert_eq!(text(&entries[&1].previous), "Første.");
+    }
+
+    fn move_to(app: &App, held_on: NaiveDate, date: NaiveDate) -> DateOutcome {
+        change_entry_date(&app.state, 1, held_on, date, TODAY, NOW).unwrap()
+    }
+
+    #[test]
+    fn the_latest_entry_moves_to_a_date_after_the_one_before_it_and_not_after_today() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.save(
+            1,
+            date(2026, 8, 12),
+            entry(Some(Colour::Red), "August.", &[]),
+        );
+        let typed = entry(Some(Colour::Green), "Skrevet efter samtalen.", &["Følg op"]);
+        app.save_today(1, typed.clone()).unwrap();
+
+        assert_eq!(
+            move_to(&app, TODAY, date(2026, 12, 10)),
+            DateOutcome::InvalidDate {
+                problem: DateProblem::AfterToday,
+                previous: Some(date(2026, 8, 12)),
+            }
+        );
+        assert_eq!(
+            move_to(&app, TODAY, date(2026, 8, 12)),
+            DateOutcome::InvalidDate {
+                problem: DateProblem::NotAfterPrevious,
+                previous: Some(date(2026, 8, 12)),
+            }
+        );
+        assert_eq!(app.entries()[&1].latest, dated_entry(TODAY, typed.clone()));
+
+        let DateOutcome::Changed { list, entries } = move_to(&app, TODAY, date(2026, 12, 4)) else {
+            panic!("expected the date to change");
+        };
+
+        assert_eq!(
+            entries.latest,
+            dated_entry(date(2026, 12, 4), typed.clone())
+        );
+        assert_eq!(
+            entries.previous,
+            dated_entry(date(2026, 8, 12), entry(Some(Colour::Red), "August.", &[]))
+        );
+        assert_eq!(
+            entries.strip[5].map(|swatch| swatch.held_on),
+            Some(date(2026, 12, 4))
+        );
+        assert!(list.students[0].can_start, "it no longer has today's date");
+        assert_eq!(list.students[0].colours, ByScale::default());
+        assert_eq!(app.entries()[&1], *entries);
+    }
+
+    #[test]
+    fn a_moved_entry_has_the_semester_on_its_new_date() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.save(1, date(2026, 8, 12), entry(Some(Colour::Green), "", &[]));
+
+        move_to(&app, date(2026, 8, 12), date(2026, 7, 31));
+
+        let history = crate::services::history::history(&app.state, 1, TODAY).unwrap();
+        assert_eq!(history.entries[0].held_on, date(2026, 7, 31));
+        assert_eq!(history.entries[0].semester, Some(2), "3 on 12 August");
+    }
+
+    #[test]
+    fn only_the_latest_entry_can_move() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.save(1, date(2026, 8, 12), entry(Some(Colour::Red), "", &[]));
+        app.save(1, date(2026, 10, 1), entry(Some(Colour::Red), "", &[]));
+
+        assert_eq!(
+            change_entry_date(
+                &app.state,
+                1,
+                date(2026, 8, 12),
+                date(2026, 8, 13),
+                TODAY,
+                NOW
+            ),
+            Err(AppError::EntryClosed)
+        );
+        assert_eq!(
+            change_entry_date(
+                &app.state,
+                2,
+                date(2026, 8, 12),
+                date(2026, 8, 13),
+                TODAY,
+                NOW
+            ),
+            Err(AppError::StudentNotFound)
+        );
+    }
+
+    #[test]
+    fn a_failed_date_change_is_reported_and_changes_nothing() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.save_today(1, entry(Some(Colour::Red), "", &[]))
+            .unwrap();
+
+        let failing = FailingWrites::start(app.dir.path(), &["entries"]);
+        let result = change_entry_date(&app.state, 1, TODAY, date(2026, 12, 4), TODAY, NOW);
+        drop(failing);
+
+        assert_eq!(result, Err(AppError::CannotWrite));
+        assert_eq!(app.entries()[&1].latest.clone().unwrap().held_on, TODAY);
+    }
+
+    #[test]
+    fn a_date_change_reaches_the_interface_in_the_shape_its_types_describe() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.save_today(1, entry(Some(Colour::Red), "", &[]))
+            .unwrap();
+
+        assert_eq!(
+            json(move_to(&app, TODAY, date(2026, 12, 10))),
+            serde_json::json!({
+                "outcome": "invalidDate",
+                "problem": "afterToday",
+                "previous": null,
+            })
+        );
+        let changed = json(move_to(&app, TODAY, date(2026, 12, 4)));
+        assert_eq!(changed["outcome"], "changed");
+        assert_eq!(changed["list"]["students"][0]["canStart"], true);
+        assert_eq!(changed["entries"]["latest"]["heldOn"], "2026-12-04");
     }
 
     /// An entry whose action points have these responsible staff.

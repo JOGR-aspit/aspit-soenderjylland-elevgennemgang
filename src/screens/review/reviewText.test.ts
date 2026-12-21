@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { limitText, progressText, shortLimitText } from './reviewText';
+import {
+  dateProblemText,
+  limitText,
+  progressText,
+  shortLimitText,
+} from './reviewText';
 
 describe('review text', () => {
   it('says how many students have a Trivsel colour today, and when all have', () => {
@@ -15,6 +20,18 @@ describe('review text', () => {
     );
     expect(progressText({ coloured: 1, total: 1, complete: true })).toBe(
       'I dag har eleven fået en farve for trivsel',
+    );
+  });
+
+  it('explains why a vurdering cannot have a date', () => {
+    expect(dateProblemText('afterToday', null)).toBe(
+      'Datoen kan ikke ligge efter i dag.',
+    );
+    expect(dateProblemText('notAfterPrevious', '2026-08-12')).toBe(
+      'Datoen skal ligge efter 12. august 2026, hvor elevens forrige vurdering er fra.',
+    );
+    expect(dateProblemText('notAfterPrevious', null)).toBe(
+      'Datoen skal ligge efter elevens forrige vurdering.',
     );
   });
 

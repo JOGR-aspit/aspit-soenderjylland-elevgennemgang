@@ -1,0 +1,28 @@
+/* The title and what belongs to it on one line, which wraps in a narrow
+   column. */
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--stack-xs) var(--stack-md);
+}
+
+.title {
+  font: var(--headline-sm);
+}
+
+.date {
+  font: var(--label-lg);
+  color: var(--on-surface-variant);
+}
+
+.start {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--stack-xs);
+}
+
+.shortcut {
+  font: var(--body-sm);
+  color: var(--on-surface-variant);
+}

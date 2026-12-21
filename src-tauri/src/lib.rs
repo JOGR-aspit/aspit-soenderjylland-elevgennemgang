@@ -65,6 +65,7 @@ pub fn run() {
             commands::set_focus,
             commands::review_page,
             commands::save_entry,
+            commands::change_entry_date,
             commands::overview,
             commands::student_history,
             commands::action_point_list,

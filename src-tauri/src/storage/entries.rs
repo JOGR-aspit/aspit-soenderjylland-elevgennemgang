@@ -32,9 +32,9 @@ pub struct EntryColoursRecord {
     pub colours: Colours,
 }
 
-/// Which of a student's entries is their latest, and its date.
+/// One of a student's entries, by its ID and date.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct LatestEntryRecord {
+pub struct EntryDateRecord {
     pub id: i64,
     pub held_on: NaiveDate,
 }
@@ -125,23 +125,49 @@ impl Database {
     }
 
     /// The student's latest entry; `None` without one.
-    pub fn latest_entry_of(&self, student_id: i64) -> Result<Option<LatestEntryRecord>, AppError> {
+    pub fn latest_entry_of(&self, student_id: i64) -> Result<Option<EntryDateRecord>, AppError> {
+        Ok(self.newest_entry_dates(student_id, 1)?.into_iter().next())
+    }
+
+    /// The student's `count` newest entries, newest first.
+    pub fn newest_entry_dates(
+        &self,
+        student_id: i64,
+        count: usize,
+    ) -> Result<Vec<EntryDateRecord>, AppError> {
+        let count = i64::try_from(count).unwrap_or(i64::MAX);
         let mut statement = self
             .conn
             .prepare_cached(&format!(
                 "SELECT id, held_on FROM entries WHERE student_id = ?1
-                 ORDER BY {NEWEST_FIRST} LIMIT 1"
+                 ORDER BY {NEWEST_FIRST} LIMIT ?2"
             ))
             .map_err(on_read)?;
-        let mut rows = statement
-            .query_map([student_id], |row| {
-                Ok(LatestEntryRecord {
+        let rows = statement
+            .query_map(params![student_id, count], |row| {
+                Ok(EntryDateRecord {
                     id: row.get(0)?,
                     held_on: row.get(1)?,
                 })
             })
             .map_err(on_read)?;
-        rows.next().transpose().map_err(on_read)
+        rows.map(|row| row.map_err(on_read)).collect()
+    }
+
+    /// Moves an entry to `held_on`; everything in it stays.
+    pub fn set_entry_date(&mut self, id: i64, held_on: NaiveDate) -> Result<(), AppError> {
+        let changed = self
+            .conn
+            .execute(
+                "UPDATE entries SET held_on = ?2 WHERE id = ?1",
+                params![id, held_on],
+            )
+            .map_err(on_write)?;
+        if changed == 0 {
+            Err(AppError::EntryClosed)
+        } else {
+            Ok(())
+        }
     }
 
     /// Stores a new entry for the student on `held_on`, with its action
@@ -502,10 +528,19 @@ mod tests {
         );
         assert_eq!(
             database.latest_entry_of(1).unwrap(),
-            Some(LatestEntryRecord {
+            Some(EntryDateRecord {
                 id: latest,
                 held_on: date(2026, 12, 9),
             })
+        );
+        assert_eq!(
+            database
+                .newest_entry_dates(1, 2)
+                .unwrap()
+                .iter()
+                .map(|each| each.held_on)
+                .collect::<Vec<_>>(),
+            [date(2026, 12, 9), date(2026, 12, 9)]
         );
         assert_eq!(database.latest_entry_of(3).unwrap(), None);
     }
@@ -562,6 +597,24 @@ mod tests {
         assert_eq!(count(&database, "responsible_staff"), 1);
         database.delete_entry(id).unwrap();
         assert_eq!(count(&database, "responsible_staff"), 0);
+    }
+
+    #[test]
+    fn moves_an_entry_to_another_date_with_everything_in_it() {
+        let (_dir, mut database) = new_database();
+        let kept = entry(Some(Colour::Green), "Trives.", &["Følg op"]);
+        let id = database.insert_entry(1, date(2026, 12, 9), &kept).unwrap();
+
+        database.set_entry_date(id, date(2026, 12, 4)).unwrap();
+
+        assert_eq!(
+            dated(database.student_entries(1).unwrap()),
+            [(1, date(2026, 12, 4), kept)]
+        );
+        assert_eq!(
+            database.set_entry_date(99, date(2026, 12, 4)),
+            Err(AppError::EntryClosed)
+        );
     }
 
     #[test]

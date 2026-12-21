@@ -7,6 +7,7 @@ import { errorKind, toApiError } from './errors';
 
 import type {
   ActionPointList,
+  ChangeDateResult,
   DatabaseInfo,
   DatabaseStatus,
   DatabaseStatusFromCore,
@@ -30,6 +31,7 @@ import type {
 export type {
   ActionPoint,
   ActionPointList,
+  ChangeDateResult,
   BackupFailure,
   BackupProblem,
   ByScale,
@@ -39,6 +41,7 @@ export type {
   DatedEntry,
   DatabaseInfo,
   DatabaseStatus,
+  DateProblem,
   DialogText,
   Entry,
   EntryLimits,
@@ -224,6 +227,18 @@ export function saveEntry(
   today: string,
 ): Promise<ReviewList> {
   return call('save_entry', { studentId, heldOn, entry, today });
+}
+
+/** Moves a student's latest vurdering, dated `heldOn`, to `date` (both
+ * YYYY-MM-DD). Gives the student list for `today`, as `saveEntry` does,
+ * and what the screen shows for the student. */
+export function changeEntryDate(
+  studentId: number,
+  heldOn: string,
+  date: string,
+  today: string,
+): Promise<ChangeDateResult> {
+  return call('change_entry_date', { studentId, heldOn, date, today });
 }
 
 /** Every current student with their recent colours and drops. */

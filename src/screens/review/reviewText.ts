@@ -1,6 +1,7 @@
 // Danish text for the review screen (features/review.md).
 
-import type { Progress } from '../../api';
+import type { DateProblem, Progress } from '../../api';
+import { longDate } from '../../text/dates';
 
 /** Under a student whose vurdering from today has no Trivsel colour.
  * Parathed may be left out, so nothing marks it. */
@@ -18,6 +19,23 @@ export function progressText({ coloured, total, complete }: Progress): string {
   const students = total === 1 ? 'elev' : 'elever';
   return `I dag har ${String(coloured)} af ${String(total)} ${students} fået en farve for trivsel`;
 }
+
+/** Why the vurdering cannot have the date typed in "Ret dato". */
+export function dateProblemText(
+  problem: DateProblem,
+  previous: string | null,
+): string {
+  switch (problem) {
+    case 'afterToday':
+      return 'Datoen kan ikke ligge efter i dag.';
+    case 'notAfterPrevious':
+      return previous
+        ? `Datoen skal ligge efter ${longDate(previous)}, hvor elevens forrige vurdering er fra.`
+        : 'Datoen skal ligge efter elevens forrige vurdering.';
+  }
+}
+
+export const MISSING_DATE = 'Skriv en dato.';
 
 const numbers = new Intl.NumberFormat('da');
 

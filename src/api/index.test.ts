@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   actionPointList,
+  changeEntryDate,
   addStaff,
   addStudent,
   ApiError,
@@ -176,6 +177,14 @@ describe('commands', () => {
 
     await reviewPage();
     expect(invoke).toHaveBeenLastCalledWith('review_page', {});
+
+    await changeEntryDate(5, '2026-12-09', '2026-12-04', '2026-12-09');
+    expect(invoke).toHaveBeenLastCalledWith('change_entry_date', {
+      studentId: 5,
+      heldOn: '2026-12-09',
+      date: '2026-12-04',
+      today: '2026-12-09',
+    });
 
     const entry = {
       wellbeing: { colour: 'yellow', text: 'Trives.' },

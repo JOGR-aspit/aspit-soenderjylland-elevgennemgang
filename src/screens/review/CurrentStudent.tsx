@@ -1,4 +1,4 @@
-import { Pencil, Plus } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { useId } from 'react';
 
 import type {
@@ -9,12 +9,12 @@ import type {
 } from '../../api';
 import { Button } from '../../components/Button';
 import { Notice } from '../../components/Notice';
-import { longDate } from '../../text/dates';
 import { semesterTitle } from '../../text/semesters';
 import { chosenStaff } from '../staff/chosenStaff';
 import { FocusButton } from '../staff/FocusButton';
 import styles from './CurrentStudent.module.css';
 import type { Draft } from './drafts';
+import { EditorHeading } from './EditorHeading';
 import { pastEntryFor, stripFor, type Editor } from './editors';
 import { EntryEditor, type CursorStart } from './EntryEditor';
 import { PastEntryPanel } from './PastEntryPanel';
@@ -45,6 +45,8 @@ interface CurrentStudentProps {
   onStart: () => void;
   /** Opens the latest vurdering in the editor ("Redigér vurdering"). */
   onEdit: () => void;
+  /** Opens "Ret dato" for the vurdering in the editor. */
+  onChangeDate: () => void;
   onChange: (draft: Draft, now: boolean) => void;
   onShowHistory: () => void;
 }
@@ -67,6 +69,7 @@ export function CurrentStudent({
   startRefused,
   onStart,
   onEdit,
+  onChangeDate,
   onChange,
   onShowHistory,
 }: CurrentStudentProps) {
@@ -128,33 +131,18 @@ export function CurrentStudent({
         <section aria-labelledby={panelTitleId} className={styles.newEntry}>
           {editor ? (
             <>
-              <div className={styles.columnHeading}>
-                <h3 id={panelTitleId} className={styles.columnTitle}>
-                  {editor.heldOn === today
-                    ? 'Ny vurdering'
-                    : `Vurdering fra ${longDate(editor.heldOn)}`}
-                </h3>
-                <div className={styles.dateRow}>
-                  <p className={styles.date}>{longDate(editor.heldOn)}</p>
-                  {/* The latest of an earlier day is open: a new one can
-                      still be started, which makes it read-only. */}
-                  {editor.holds === 'latest' && student.canStart && (
-                    <span className={styles.startFromEditor}>
-                      <Button
-                        variant="quiet"
-                        icon={<Plus aria-hidden="true" />}
-                        aria-keyshortcuts="Alt+N"
-                        onClick={onStart}
-                      >
-                        Start ny vurdering
-                      </Button>
-                      <span aria-hidden="true" className={styles.shortcut}>
-                        Alt+N
-                      </span>
-                    </span>
-                  )}
-                </div>
-              </div>
+              <EditorHeading
+                titleId={panelTitleId}
+                heldOn={editor.heldOn}
+                today={today}
+                // Only a stored vurdering has a date to correct.
+                canChangeDate={editor.holds === 'latest' || !student.canStart}
+                // The latest of an earlier day is open: a new one can still
+                // be started, which makes it read-only.
+                canStart={editor.holds === 'latest' && student.canStart}
+                onChangeDate={onChangeDate}
+                onStart={onStart}
+              />
               {startRefused && (
                 <Notice tone="problem">
                   <p>
