@@ -1,6 +1,6 @@
 [package]
 name = "elevgennemgang"
-version = "0.1.0"
+version = "0.2.0"
 description = "Elevgennemgang: elevgennemgange for AspIT Sønderjylland"
 authors = ["AspIT Sønderjylland"]
 edition = "2024"
