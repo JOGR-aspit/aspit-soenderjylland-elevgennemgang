@@ -131,6 +131,66 @@ describe('a colour graph', () => {
   });
 });
 
+describe("a history point's button", () => {
+  /** 2026 without its last day: 364 days, so a day is 1/364 of it. */
+  const YEAR: Period = { start: '2026-01-01', end: '2026-12-31' };
+  const green = (heldOn: string): Swatch => ({
+    heldOn,
+    colours: { wellbeing: 'green', readiness: null },
+  });
+
+  function buttons(swatches: Swatch[]) {
+    render(
+      <ColourGraph
+        period={YEAR}
+        scale="wellbeing"
+        swatches={swatches}
+        span="wholeHistory"
+        size="large"
+        onSelect={vi.fn()}
+      />,
+    );
+    return screen.getAllByRole('button');
+  }
+
+  /** Where a button's area starts and ends, as shares of the graph's
+   * width, before the stylesheet caps it at 22 px from its point. */
+  const reach = (button: HTMLElement) =>
+    ['--before', '--after'].map((name) =>
+      Number(button.style.getPropertyValue(name)),
+    );
+
+  it('reaches halfway to the points beside it, so a click chooses the nearest', () => {
+    const [first, middle, last] = buttons([
+      green('2026-01-01'),
+      green('2026-01-29'),
+      green('2026-07-02'),
+    ]);
+
+    expect(reach(middle as HTMLElement)).toEqual([14 / 364, (28 + 182) / 728]);
+    // Nothing beside the first and the last on one side: only the 22 px cap.
+    expect(reach(first as HTMLElement)[0]).toBeLessThan(0);
+    expect(reach(last as HTMLElement)[1]).toBeGreaterThan(1);
+  });
+
+  it('splits one date between two vurderinger on it, both reached with Tab', async () => {
+    const user = userEvent.setup();
+    const [earlier, later] = buttons([
+      { ...green('2026-07-02') },
+      { heldOn: '2026-07-02', colours: { wellbeing: 'red', readiness: null } },
+    ]);
+
+    expect(reach(earlier as HTMLElement)[1]).toBe(0.5);
+    expect(reach(later as HTMLElement)[0]).toBe(0.5);
+    await user.tab();
+    expect(earlier).toHaveAccessibleName('Trivsel: Grøn, 2. juli 2026');
+    expect(earlier).toHaveFocus();
+    await user.tab();
+    expect(later).toHaveAccessibleName('Trivsel: Rød, 2. juli 2026');
+    expect(later).toHaveFocus();
+  });
+});
+
 describe('the axis of a colour graph', () => {
   afterEach(() => {
     vi.restoreAllMocks();
