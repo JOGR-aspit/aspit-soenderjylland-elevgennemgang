@@ -100,7 +100,12 @@
   font: var(--label-lg);
 }
 
+/* A row is at least `row-height` and grows with its action points or its
+   Fokus. The line above it counts in that height, so `--first-line` is
+   the space under the line, where each cell centres its first line. */
 .row {
+  --first-line: calc(var(--row-height) - 1px);
+
   cursor: pointer;
   transition: background-color var(--transition);
 }
@@ -109,32 +114,32 @@
   background: var(--surface-container);
 }
 
-.row + .row > * {
-  border-top: 1px solid var(--outline-variant);
-}
-
-/* A row is at least `row-height` and grows with its action points or its
-   Fokus. Every cell starts at the top, with its first line centred in the
-   first `row-height`, so the names, swatches, dates and first action
-   points line up across rows. */
+/* Every cell starts at the top, so the names, swatches, dates and first
+   action points line up across rows. The line is transparent on a
+   group's first row, which is then as tall as the others. */
 .row > * {
+  border-top: 1px solid transparent;
   vertical-align: top;
   font: var(--body-md);
 }
 
-/* Cells that wrap: the first line of text centred in `row-height`. */
-.nameCell,
-.actionPointsCell {
-  padding-block: calc((var(--row-height) - 1lh) / 2);
+.row + .row > * {
+  border-top-color: var(--outline-variant);
 }
 
-/* Cells that never wrap: one line `row-height` tall, with the swatch, date
-   or marker centred in it. */
+/* Cells that wrap: the first line of text centred under the line. */
+.nameCell,
+.actionPointsCell {
+  padding-block: calc((var(--first-line) - 1lh) / 2);
+}
+
+/* Cells that never wrap: one line as tall as the space under the line,
+   with the swatch, date or marker centred in it. */
 .swatchCell,
 .latestCell,
 .dropCell {
   padding-block: 0;
-  line-height: var(--row-height);
+  line-height: var(--first-line);
 }
 
 .nameCell {
@@ -155,9 +160,9 @@
   cursor: pointer;
 }
 
-/* The chips' first line centred in `row-height`; more wrap below it. */
+/* The chips' first line centred under the line; more wrap below it. */
 .focusCell {
-  padding: calc((var(--row-height) - var(--avatar)) / 2) var(--stack-sm);
+  padding: calc((var(--first-line) - var(--avatar)) / 2) var(--stack-sm);
 }
 
 .focusCell > ul {
@@ -203,7 +208,12 @@
   overflow-wrap: anywhere;
 }
 
-/* After the action point's text, on its line while there is room. */
-.responsible {
+/* After the action point's text, on its line while there is room, and
+   centred in that line without making it taller: aligned to the middle,
+   the chips reached 1 px below it. The selector outranks the chip list's
+   own alignment. */
+.actionPoints .responsible {
+  margin-top: calc((1lh - var(--avatar)) / 2);
   margin-left: var(--stack-sm);
+  vertical-align: top;
 }
