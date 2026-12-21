@@ -1,8 +1,8 @@
-//! Each student's colours, read once for all students on a screen: the
-//! colour graph's entries in a period (features/colour-graph.md) and the
-//! colour history strip's most recent entries (DESIGN.md). Both carry both
-//! scales, and the interface draws the one it shows
-//! (features/trivsel-and-parathed.md, features/individual-reviews.md).
+//! Each student's colours, read once for all students on a screen: their
+//! entries in a colour graph's period (features/colour-graph.md), the date
+//! of their latest and their drops. An entry carries both scales, and the
+//! interface draws the one it shows (features/trivsel-and-parathed.md,
+//! features/individual-reviews.md).
 
 use std::collections::HashMap;
 
@@ -22,10 +22,6 @@ pub struct Swatch {
     /// `None` on a scale without a colour.
     pub colours: Colours,
 }
-
-/// The places of a strip, oldest first: `None` for a blank place, which
-/// comes before the swatches of a student with few entries.
-pub type Strip = Vec<Option<Swatch>>;
 
 /// Every student's entries, oldest first, with their colours.
 pub struct ColourHistory {
@@ -55,18 +51,6 @@ impl ColourHistory {
             .filter(|swatch| period.contains(swatch.held_on))
             .copied()
             .collect()
-    }
-
-    /// The student's strip on the review screen while it shows their latest
-    /// entry or has it in the editor: their most recent entries.
-    pub fn strip(&self, student_id: i64) -> Strip {
-        history::recent_places(self.swatches(student_id))
-    }
-
-    /// The student's strip on the review screen before a new entry in the
-    /// editor, whose swatch the interface adds.
-    pub fn strip_before_new(&self, student_id: i64) -> Strip {
-        history::recent_places_before_editor(self.swatches(student_id))
     }
 
     /// The date of the student's latest entry; `None` without one.

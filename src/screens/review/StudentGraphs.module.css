@@ -1,0 +1,23 @@
+/* The graphs, then "Se historik" on a row of its own under the axis. The
+   graphs are as high for every student, so the button stays in place. */
+.graphs {
+  display: grid;
+  justify-items: start;
+  gap: var(--stack-sm);
+}
+
+.graphs > :first-child {
+  justify-self: stretch;
+}
+
+.history {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--stack-xs);
+}
+
+/* As beside the colours (DESIGN.md Colour Picker). */
+.shortcut {
+  font: var(--body-sm);
+  color: var(--on-surface-variant);
+}

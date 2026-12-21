@@ -104,6 +104,12 @@ function listOf(students: ReviewStudent[]): ReviewList {
   };
 }
 
+/** The same day a year before `day` (YYYY-MM-DD), as the core starts the
+ * last 12 months; the fixtures' dates are never 29 February. */
+function yearBefore(day: string): string {
+  return `${String(Number(day.slice(0, 4)) - 1)}${day.slice(4)}`;
+}
+
 /** The review screen's page as the core builds it: a student whose latest
  * vurdering is dated `today` has its colours and cannot start another. */
 export function reviewPageOf(
@@ -123,10 +129,10 @@ export function reviewPageOf(
       studentId: id,
       latest: stored[id]?.latest ?? null,
       previous: stored[id]?.previous ?? null,
-      strip: stored[id]?.strip ?? Array<null>(6).fill(null),
-      stripBeforeNew: stored[id]?.stripBeforeNew ?? Array<null>(5).fill(null),
+      swatches: stored[id]?.swatches ?? [],
       focus: stored[id]?.focus ?? [],
     })),
+    period: { start: yearBefore(today), end: today },
     limits: { textMaxChars: 2000, actionPointMaxChars: 300 },
   };
 }

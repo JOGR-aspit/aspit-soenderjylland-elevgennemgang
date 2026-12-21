@@ -14,7 +14,7 @@ import {
   newEditor,
   openEditors,
   pastEntryFor,
-  stripFor,
+  swatchesFor,
   type Editor,
 } from './editors';
 
@@ -51,14 +51,7 @@ function entriesOf(
     studentId,
     latest,
     previous,
-    strip: [null, null, null, null, swatch('2026-08-12'), swatch('2026-10-01')],
-    stripBeforeNew: [
-      null,
-      null,
-      null,
-      swatch('2026-08-12'),
-      swatch('2026-10-01'),
-    ],
+    swatches: [swatch('2026-08-12'), swatch('2026-10-01')],
     focus: [],
   };
 }
@@ -74,6 +67,7 @@ function pageOf(
       progress: { coloured: 0, total: students.length, complete: false },
     },
     entries,
+    period: { start: '2025-12-09', end: TODAY },
     limits: { textMaxChars: 2000, actionPointMaxChars: 300 },
   };
 }
@@ -273,12 +267,8 @@ describe('a new vurdering started after the latest in the editor was cleared', (
     });
   });
 
-  it('ends the strip with the ones before the cleared one, then its own', () => {
-    expect(stripFor(entriesOf(1, latest, previous), started)).toEqual([
-      null,
-      null,
-      null,
-      null,
+  it('has the ones before the cleared one in its graphs, then its own', () => {
+    expect(swatchesFor(entriesOf(1, latest, previous), started)).toEqual([
       swatch('2026-08-12'),
       { heldOn: TODAY, colours: NO_COLOURS },
     ]);
@@ -297,11 +287,8 @@ describe('a new vurdering started while the latest was in the editor', () => {
     });
   });
 
-  it("ends the strip with the latest's typed colours before its own", () => {
-    expect(stripFor(entriesOf(1, stored), started)).toEqual([
-      null,
-      null,
-      null,
+  it("has the latest's typed colours in its graphs before its own", () => {
+    expect(swatchesFor(entriesOf(1, stored), started)).toEqual([
       swatch('2026-08-12'),
       { heldOn: '2026-10-01', colours: colours('red') },
       { heldOn: TODAY, colours: NO_COLOURS },
@@ -309,38 +296,60 @@ describe('a new vurdering started while the latest was in the editor', () => {
   });
 });
 
-describe("the review screen's strip", () => {
+describe("the review screen's graphs", () => {
   const entries = entriesOf(1, dated('2026-10-01', 'Oktober.'));
 
-  it('is the strip the core chose without the editor', () => {
-    expect(stripFor(entries, null)).toBe(entries.strip);
+  it('are the vurderinger the core sent without the editor', () => {
+    expect(swatchesFor(entries, null)).toBe(entries.swatches);
   });
 
-  it("ends with a new vurdering's colours after the five before it", () => {
+  it("end with a new vurdering's colours at its date", () => {
     const editor = {
       ...newEditor(TODAY),
       draft: draftFor(entry('red', '')),
     };
 
-    expect(stripFor(entries, editor)).toEqual([
-      ...entries.stripBeforeNew,
+    expect(swatchesFor(entries, editor)).toEqual([
+      ...entries.swatches,
       { heldOn: TODAY, colours: colours('red') },
     ]);
   });
 
-  it("puts the latest vurdering's colours as they are chosen in its place", () => {
+  it("put the latest vurdering's colours as they are chosen in its place", () => {
     const editor: Editor = {
       ...editorFor(dated('2026-10-01', 'Oktober.')),
       draft: draftFor(entry('yellow', 'Oktober.')),
     };
 
-    expect(stripFor(entries, editor)).toEqual([
-      null,
-      null,
-      null,
-      null,
+    expect(swatchesFor(entries, editor)).toEqual([
       swatch('2026-08-12'),
       { heldOn: '2026-10-01', colours: colours('yellow') },
     ]);
+  });
+
+  describe('for a latest vurdering dated before the period', () => {
+    const before = dated('2025-11-01', 'November.');
+    const outside: StudentEntries = { ...entriesOf(1, before), swatches: [] };
+
+    it('leave it out while it is in the editor', () => {
+      const editor: Editor = {
+        ...editorFor(before),
+        draft: draftFor(entry('yellow', 'November.')),
+      };
+
+      expect(swatchesFor(outside, editor)).toEqual([]);
+    });
+
+    it('show only a new vurdering after it, also after it was typed in', () => {
+      const typed = { heldOn: '2025-11-01', ...entry('red', 'Rettet.') };
+      const started = { ...newEditor(TODAY), latestTyped: typed };
+
+      expect(swatchesFor(outside, started)).toEqual([
+        { heldOn: TODAY, colours: NO_COLOURS },
+      ]);
+      expect(swatchesFor(outside, { ...started, latestTyped: null })).toEqual([
+        { heldOn: TODAY, colours: NO_COLOURS },
+      ]);
+    });
   });
 });

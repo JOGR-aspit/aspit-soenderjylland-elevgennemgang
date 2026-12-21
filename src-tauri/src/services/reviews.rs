@@ -9,11 +9,12 @@ use std::collections::HashMap;
 use chrono::{NaiveDate, NaiveDateTime};
 use serde::Serialize;
 
+use crate::domain::history::Period;
 use crate::domain::reviews::{
     self, Colours, DateProblem, Entry, MAX_ACTION_POINT_CHARS, MAX_TEXT_CHARS, Progress, SaveTo,
 };
 use crate::error::AppError;
-use crate::services::strips::{ColourHistory, Strip};
+use crate::services::strips::{ColourHistory, Swatch};
 use crate::services::{backup, staff};
 use crate::state::AppState;
 use crate::storage::database::Database;
@@ -77,13 +78,10 @@ pub struct StudentEntries {
     pub latest: Option<DatedEntry>,
     /// The entry before the latest, beside the latest in the editor.
     pub previous: Option<DatedEntry>,
-    /// Their most recent entries, the latest last: the strip without the
-    /// editor, or with the latest in it, whose place follows the colours as
-    /// they are chosen.
-    pub strip: Strip,
-    /// Their most recent entries before a new entry in the editor, whose
-    /// swatch the interface adds.
-    pub strip_before_new: Strip,
+    /// Their entries in the page's period, oldest first: the points of
+    /// their colour graphs, to which the interface adds the entry in the
+    /// editor.
+    pub swatches: Vec<Swatch>,
     /// The staff with Fokus on the student, by ID. The interface keeps its
     /// own copy as it is changed.
     pub focus: Vec<i64>,
@@ -109,6 +107,9 @@ pub struct ReviewPage {
     pub list: ReviewList,
     /// One per student in the list, in its order.
     pub entries: Vec<StudentEntries>,
+    /// The last 12 months up to `today`, the period of every student's
+    /// colour graphs (FR-021).
+    pub period: Period,
     pub limits: EntryLimits,
 }
 
@@ -122,7 +123,7 @@ pub struct ReviewPage {
 )]
 pub enum DateOutcome {
     /// With the student list, and what the screen shows for the student,
-    /// whose entries' order and strips the new date can change. Boxed, as
+    /// whose latest entry and graphs the new date can change. Boxed, as
     /// it is much larger than a refusal.
     Changed {
         list: ReviewList,
@@ -234,7 +235,13 @@ pub fn change_entry_date(
             .unwrap_or_default();
         Ok(DateOutcome::Changed {
             list: list_in(database, today, &colours)?,
-            entries: Box::new(student_entries(student_id, newest_first, &colours, focus)),
+            entries: Box::new(student_entries(
+                student_id,
+                newest_first,
+                &colours,
+                Period::last_year(today),
+                focus,
+            )),
         })
     })
 }
@@ -242,6 +249,7 @@ pub fn change_entry_date(
 fn page_in(database: &Database, today: NaiveDate) -> Result<ReviewPage, AppError> {
     let colours = ColourHistory::read(database)?;
     let list = list_in(database, today, &colours)?;
+    let period = Period::last_year(today);
     let mut latest: HashMap<i64, Vec<EntryRecord>> = HashMap::new();
     for record in database.latest_entries(2)? {
         latest.entry(record.student_id).or_default().push(record);
@@ -255,6 +263,7 @@ fn page_in(database: &Database, today: NaiveDate) -> Result<ReviewPage, AppError
                 student.id,
                 latest.remove(&student.id).unwrap_or_default(),
                 &colours,
+                period,
                 focus.remove(&student.id).unwrap_or_default(),
             )
         })
@@ -263,6 +272,7 @@ fn page_in(database: &Database, today: NaiveDate) -> Result<ReviewPage, AppError
         today,
         list,
         entries,
+        period,
         limits: EntryLimits {
             text_max_chars: MAX_TEXT_CHARS,
             action_point_max_chars: MAX_ACTION_POINT_CHARS,
@@ -300,11 +310,12 @@ fn list_in(
 }
 
 /// What the screen shows for a student whose entries, newest first, are
-/// `newest_first`.
+/// `newest_first`, with their graphs over `period`.
 fn student_entries(
     student_id: i64,
     newest_first: Vec<EntryRecord>,
     colours: &ColourHistory,
+    period: Period,
     focus: Vec<i64>,
 ) -> StudentEntries {
     let mut newest_first = newest_first.into_iter();
@@ -312,8 +323,7 @@ fn student_entries(
         student_id,
         latest: newest_first.next().map(dated),
         previous: newest_first.next().map(dated),
-        strip: colours.strip(student_id),
-        strip_before_new: colours.strip_before_new(student_id),
+        swatches: colours.swatches_in(student_id, period),
         focus,
     }
 }
@@ -331,7 +341,6 @@ mod tests {
     use crate::domain::reviews::{ByScale, Colour};
     use crate::domain::semester::test_terms::{august, january};
     use crate::services::database_file;
-    use crate::services::strips::Swatch;
     use crate::services::students::{self, StudentInput};
     use crate::services::test_support::{
         self, App, FailingWrites, NOW, TODAY, app_with_new_file, coloured, date, entry, rating,
@@ -775,35 +784,46 @@ mod tests {
         assert!(app.page().list.students[0].can_start, "nothing today");
     }
 
+    /// Swatches with a green Trivsel colour, dated `days`.
+    fn green_swatches(days: &[NaiveDate]) -> Vec<Swatch> {
+        days.iter()
+            .map(|&held_on| Swatch {
+                held_on,
+                colours: ByScale {
+                    wellbeing: Some(Colour::Green),
+                    readiness: None,
+                },
+            })
+            .collect()
+    }
+
     #[test]
-    fn each_student_has_their_six_most_recent_entries_and_five_before_a_new_one() {
+    fn each_student_has_their_entries_of_the_last_twelve_months() {
         let app = app_with_new_file();
-        app.add_student("Mads Hansen", august(2025));
+        app.add_student("Mads Hansen", august(2024));
         app.add_student("Åse Bøgh", august(2026));
-        let held_on: Vec<_> = (1..=7).map(|month| date(2026, month, 10)).collect();
-        for &day in &held_on {
+        let held_on = [date(2025, 12, 8), date(2025, 12, 9), date(2026, 6, 10)];
+        for day in held_on {
             app.save(1, day, entry(Some(Colour::Green), "", &[]));
         }
-        let swatches = |days: &[NaiveDate]| -> Strip {
-            days.iter()
-                .map(|&held_on| {
-                    Some(Swatch {
-                        held_on,
-                        colours: ByScale {
-                            wellbeing: Some(Colour::Green),
-                            readiness: None,
-                        },
-                    })
-                })
-                .collect()
-        };
 
+        let page = app.page();
+
+        assert_eq!(
+            page.period,
+            Period {
+                start: date(2025, 12, 9),
+                end: TODAY,
+            },
+            "the same day a year before today, up to today"
+        );
         let entries = app.entries();
-
-        assert_eq!(entries[&1].strip, swatches(&held_on[1..]));
-        assert_eq!(entries[&1].strip_before_new, swatches(&held_on[2..]));
-        assert_eq!(entries[&2].strip, [None; 6]);
-        assert_eq!(entries[&2].strip_before_new, [None; 5]);
+        assert_eq!(
+            entries[&1].swatches,
+            green_swatches(&held_on[1..]),
+            "not the entry a day before the period"
+        );
+        assert!(entries[&2].swatches.is_empty(), "no entries yet");
     }
 
     #[test]
@@ -877,12 +897,32 @@ mod tests {
             dated_entry(date(2026, 8, 12), entry(Some(Colour::Red), "August.", &[]))
         );
         assert_eq!(
-            entries.strip[5].map(|swatch| swatch.held_on),
+            entries.swatches.last().map(|swatch| swatch.held_on),
             Some(date(2026, 12, 4))
         );
         assert!(list.students[0].can_start, "it no longer has today's date");
         assert_eq!(list.students[0].colours, ByScale::default());
         assert_eq!(app.entries()[&1], *entries);
+    }
+
+    #[test]
+    fn an_entry_moved_to_before_the_period_leaves_the_students_entries_in_it() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2024));
+        app.save(1, date(2025, 6, 10), entry(Some(Colour::Red), "", &[]));
+        app.save_today(1, entry(Some(Colour::Green), "", &[]))
+            .unwrap();
+        assert_eq!(app.entries()[&1].swatches, green_swatches(&[TODAY]));
+
+        let DateOutcome::Changed { entries, .. } = move_to(&app, TODAY, date(2025, 11, 1)) else {
+            panic!("expected the date to change");
+        };
+
+        assert_eq!(
+            entries.latest.map(|latest| latest.held_on),
+            Some(date(2025, 11, 1))
+        );
+        assert!(entries.swatches.is_empty());
     }
 
     #[test]
@@ -1125,7 +1165,6 @@ mod tests {
             ..entry(Some(Colour::Red), "August.", &["Følg op"])
         };
         app.save(1, date(2026, 8, 12), typed);
-        let blank = serde_json::Value::Null;
         let august_swatch = serde_json::json!({
             "heldOn": "2026-08-12",
             "colours": { "wellbeing": "red", "readiness": "green" },
@@ -1157,10 +1196,10 @@ mod tests {
                         "actionPoints": [{ "text": "Følg op", "staff": [] }],
                     },
                     "previous": null,
-                    "strip": [blank, blank, blank, blank, blank, august_swatch],
-                    "stripBeforeNew": [blank, blank, blank, blank, august_swatch],
+                    "swatches": [august_swatch],
                     "focus": [],
                 }],
+                "period": { "start": "2025-12-09", "end": "2026-12-09" },
                 "limits": { "textMaxChars": 2000, "actionPointMaxChars": 300 },
             })
         );

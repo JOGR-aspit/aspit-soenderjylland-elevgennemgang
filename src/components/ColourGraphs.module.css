@@ -1,0 +1,25 @@
+/* The two graphs apart enough to read as two, and the axis close under
+   them. */
+.graphs {
+  display: grid;
+  gap: var(--stack-xs);
+}
+
+.scales {
+  display: grid;
+  gap: var(--stack-lg);
+}
+
+/* The scale's name in a column of its own, so both graphs and the axis
+   start in line and fill the rest of the width. */
+.row {
+  display: grid;
+  grid-template-columns: var(--scale-name-width) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--stack-md);
+}
+
+.scale {
+  font: var(--label-md);
+  color: var(--on-surface-variant);
+}

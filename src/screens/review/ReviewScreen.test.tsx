@@ -211,7 +211,7 @@ describe('the review screen', () => {
     expect(startButton()).toHaveFocus();
   });
 
-  it("shows a student's latest vurdering read-only, with their strips and Fokus, and stores nothing", async () => {
+  it("shows a student's latest vurdering read-only, with their graphs and Fokus, and stores nothing", async () => {
     vi.mocked(api.listStaff).mockResolvedValueOnce([
       { id: 1, name: 'Karen Søgaard', initials: 'KASØ', photo: null },
     ]);
@@ -226,12 +226,7 @@ describe('the review screen', () => {
               rating('green', 'Klar til praktik.'),
             ),
           ),
-          strip: [
-            null,
-            null,
-            null,
-            null,
-            null,
+          swatches: [
             { heldOn: '2026-08-12', colours: colours('yellow', 'green') },
           ],
           focus: [1],
@@ -247,7 +242,7 @@ describe('the review screen', () => {
     expect(within(latest).getByText('Klar til praktik.')).toBeVisible();
     expect(within(latest).getByText('Ring til mor')).toBeVisible();
     expect(
-      screen.getByRole('list', { name: 'Trivsel i de seneste vurderinger' }),
+      screen.getByRole('list', { name: 'Trivsel de seneste 12 måneder' }),
     ).toBeVisible();
     expect(
       screen.getByRole('button', { name: /^Fokus:/ }),
@@ -1147,30 +1142,28 @@ describe('a save that fails', () => {
   });
 });
 
-describe('the colour history strips', () => {
-  const strip = (scale: 'Trivsel' | 'Parathed') =>
-    screen.getByRole('list', { name: `${scale} i de seneste vurderinger` });
+describe('the colour graphs', () => {
+  const graph = (scale: 'Trivsel' | 'Parathed') =>
+    screen.getByRole('list', { name: `${scale} de seneste 12 måneder` });
   const swatches = (scale: 'Trivsel' | 'Parathed') =>
-    within(strip(scale))
+    within(graph(scale))
       .getAllByRole('img')
       .map((swatch) => swatch.getAttribute('aria-label'));
-  const places = (scale: 'Trivsel' | 'Parathed') =>
-    within(strip(scale)).getAllByRole('listitem', { hidden: true });
 
   const march = { heldOn: '2026-03-10', colours: colours('green', 'red') };
   const augustSwatch = { heldOn: '2026-08-12', colours: NO_COLOURS };
 
-  it("shows the student's six most recent vurderinger without the editor", async () => {
+  it("shows the student's vurderinger of the last 12 months over one axis without the editor", async () => {
     await showReview(
       pageWith([mads], {
         1: {
           latest: august(entry(null, 'August.')),
-          strip: [null, null, null, null, march, augustSwatch],
+          swatches: [march, augustSwatch],
         },
       }),
     );
 
-    expect(places('Trivsel')).toHaveLength(6);
+    expect(screen.getAllByText('i dag')).toHaveLength(1);
     expect(swatches('Trivsel')).toEqual([
       'Trivsel: Grøn, 10. marts 2026',
       'Trivsel: Ingen farve, 12. august 2026',
@@ -1186,15 +1179,13 @@ describe('the colour history strips', () => {
       pageWith([mads], {
         1: {
           latest: august(entry(null, 'August.')),
-          strip: [null, null, null, null, march, augustSwatch],
-          stripBeforeNew: [null, null, null, march, augustSwatch],
+          swatches: [march, augustSwatch],
         },
       }),
     );
 
     await user.keyboard(alt('n'));
 
-    expect(places('Trivsel')).toHaveLength(6);
     expect(swatches('Trivsel')).toEqual([
       'Trivsel: Grøn, 10. marts 2026',
       'Trivsel: Ingen farve, 12. august 2026',
@@ -1219,10 +1210,7 @@ describe('the colour history strips', () => {
       pageWith([mads], {
         1: {
           latest: today(entry('red', 'I dag.')),
-          strip: [
-            null,
-            null,
-            null,
+          swatches: [
             march,
             augustSwatch,
             { heldOn: TODAY, colours: colours('red') },
@@ -1238,6 +1226,12 @@ describe('the colour history strips', () => {
       'Trivsel: Ingen farve, 12. august 2026',
       'Trivsel: Grøn, 9. december 2026',
     ]);
+
+    await user.keyboard(alt('1'));
+
+    expect(swatches('Trivsel').at(-1)).toBe(
+      'Trivsel: Ingen farve, 9. december 2026',
+    );
   });
 
   it('lets the overview count a colour only once it is saved', async () => {
