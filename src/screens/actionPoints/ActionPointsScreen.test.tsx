@@ -286,12 +286,36 @@ describe('the action point list', () => {
     ]);
   });
 
-  it('puts the cursor where a student starts once another student opens, and does not go back to the chosen one', async () => {
+  it("opens a student's latest vurdering of an earlier day in the editor at its first action point", async () => {
+    const user = await showApp();
+    await openList(user);
+
+    await user.click(screen.getByRole('button', { name: 'Anna Berg' }));
+
+    await reviewTitle();
+    expect(currentStudent()).toHaveTextContent('Anna Berg');
+    expect(
+      screen.getByRole('region', { name: 'Vurdering fra 12. august 2026' }),
+    ).toBeVisible();
+    const first = screen.getByRole('textbox', { name: 'Handling 1' });
+    expect(first).toHaveFocus();
+    expect(first).toHaveValue('Book et møde');
+    await user.type(first, ' i morgen');
+    await waitFor(() => {
+      expect(api.saveEntry).toHaveBeenLastCalledWith(
+        2,
+        '2026-08-12',
+        entry('red', '', ['Book et møde i morgen']),
+        TODAY,
+      );
+    });
+  });
+
+  it('puts the cursor in the Trivsel text as usual once another student opens, and does not go back to the chosen one', async () => {
     const user = await showApp();
     await openList(user);
     await user.click(screen.getByRole('button', { name: 'Anna Berg' }));
     await reviewTitle();
-    expect(currentStudent()).toHaveTextContent('Anna Berg');
 
     await user.keyboard(alt('{ArrowDown}'));
     expect(currentStudent()).toHaveTextContent('Mads Hansen');
@@ -301,7 +325,7 @@ describe('the action point list', () => {
     await user.keyboard(alt('{ArrowUp}'));
     expect(currentStudent()).toHaveTextContent('Anna Berg');
     expect(
-      screen.getByRole('button', { name: 'Start ny vurdering' }),
+      screen.getByRole('textbox', { name: 'Opsummering af trivsel' }),
     ).toHaveFocus();
 
     await user.keyboard(alt('{ArrowDown}'));

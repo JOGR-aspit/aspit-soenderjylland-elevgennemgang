@@ -195,6 +195,28 @@ describe('useSaver with typed changes', () => {
     expect(saved).toBe(false);
   });
 
+  it('tells on flush whether the writes with one key are saved', async () => {
+    const { result } = renderHook(() => useSaver());
+    await act(() => result.current.save(failing(), 'peter'));
+
+    act(() => {
+      result.current.saveSoon(ok(), 'mads');
+    });
+    let saved: boolean | undefined;
+    await act(async () => {
+      saved = await result.current.flush('mads');
+    });
+    expect(saved).toBe(true);
+
+    act(() => {
+      result.current.saveSoon(failing(), 'mads');
+    });
+    await act(async () => {
+      saved = await result.current.flush('mads');
+    });
+    expect(saved).toBe(false);
+  });
+
   it('keeps a failure until a write with the same key is saved', async () => {
     const { result } = renderHook(() => useSaver());
 

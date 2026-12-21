@@ -52,7 +52,7 @@ None. The list is read from the database each time it is shown.
 
 1. **Entry Point:** While reading the list, the staff spot a mistake.
 2. **Action:** The user selects the student's name in the list.
-3. **System Response:** The review screen opens at that student, with focus in the first action point.
+3. **System Response:** The review screen opens at that student, with their latest vurdering in the editor, whatever its date, and the cursor in its first action point.
 4. **Action:** The user corrects the action point and selects "Handlinger" again.
 5. **Success State:** The list shows the corrected action point.
 
@@ -61,7 +61,7 @@ None. The list is read from the database each time it is shown.
 - **IF** Handlinger is shown, **THEN** it lists the action points of each current student's latest vurdering, whatever its date, also one still being written (FR-030).
 - **IF** a student's latest vurdering has no action points, **THEN** they are not in the list, even if an older vurdering has some.
 - **IF** a student is archived, **THEN** they are not in the list.
-- **IF** the user selects a student, **THEN** the review screen opens at that student. The latest review can always be changed ([review](review.md#4-logical-constraints-the-rules-of-the-road)), so this never leads to a read-only review.
+- **IF** the user selects a student, **THEN** the review screen opens at that student with their latest vurdering in the editor and the cursor in its first action point. A student's latest vurdering can always be changed ([review](review.md#4-logical-constraints-the-rules-of-the-road)), so this never leads to a read-only vurdering.
 
 ## 5. Negative Paths & Edge Cases (The "What-Ifs")
 

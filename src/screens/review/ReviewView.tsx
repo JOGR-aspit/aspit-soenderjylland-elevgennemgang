@@ -36,7 +36,8 @@ interface ReviewViewProps {
 }
 
 /** Every current student, one at a time (features/individual-reviews.md):
- * their latest vurdering, or the editor for a new one or for their latest.
+ * their latest vurdering, or the editor for a new one or for their latest,
+ * which "Redigér vurdering" opens whatever its date.
  * The open editors and what was typed live here while the screen is open;
  * each change goes to the core within the second, and the core's answer
  * updates the student list. */
@@ -52,9 +53,10 @@ export function ReviewView({
   onShowHistory,
 }: ReviewViewProps) {
   const [list, setList] = useState<ReviewList>(page.list);
-  const { editors, start, change } = useEditors({
+  const { editors, edit, start, change } = useEditors({
     page,
     memory,
+    chosen: openAt,
     saver,
     onSaved: setList,
   });
@@ -80,6 +82,9 @@ export function ReviewView({
     return takesFocus ? null : { studentId: currentId, cursor: 'none' };
   });
   const focus = useStudentFocus(page.entries, saver);
+  /** The student for whom "Start ny vurdering" was refused, because what
+   * was typed in their latest vurdering could not be saved. */
+  const [refused, setRefused] = useState<number | null>(null);
 
   const index = ordered.findIndex(({ id }) => id === currentId);
   const current = ordered[index];
@@ -96,13 +101,24 @@ export function ReviewView({
     // The student being left is saved now rather than within the second.
     void saver.flush();
     setOpening(null);
+    setRefused(null);
     setCurrentId(studentId);
   }
 
-  function startNew() {
-    if (!current || editor || !current.canStart) return;
+  /** "Start ny vurdering", when it is offered: the student has no
+   * vurdering dated today and the editor holds no new one. */
+  async function startNew() {
+    if (!current || !current.canStart || editor?.holds === 'new') return;
+    const studentId = current.id;
+    // Before the editor opens, so its Trivsel text takes the cursor.
     setOpening(null);
-    start(current.id);
+    setRefused((await start(studentId)) ? null : studentId);
+  }
+
+  function editLatest() {
+    if (!current) return;
+    setOpening(null);
+    edit(current.id);
   }
 
   useReviewShortcuts({
@@ -123,7 +139,9 @@ export function ReviewView({
     onPrevious: () => {
       open(index > 0 ? ordered[index - 1]?.id : undefined);
     },
-    onStart: startNew,
+    onStart: () => {
+      void startNew();
+    },
     onHistory: () => {
       if (current) onShowHistory(current.id);
     },
@@ -157,7 +175,11 @@ export function ReviewView({
           staff={staff}
           focus={focus.focusOf(current.id)}
           onChooseFocus={focus.choose}
-          onStart={startNew}
+          startRefused={refused === current.id}
+          onStart={() => {
+            void startNew();
+          }}
+          onEdit={editLatest}
           onChange={(next, now) => {
             change(current.id, next, now);
           }}

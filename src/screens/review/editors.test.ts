@@ -10,6 +10,7 @@ import type {
 import { colours, entry, NO_COLOURS } from '../../test/fixtures';
 import { draftFor, entryFrom } from './drafts';
 import {
+  editorFor,
   newEditor,
   openEditors,
   pastEntryFor,
@@ -132,6 +133,30 @@ describe('the editors open when the review screen opens', () => {
     expect(editors.get(2)).toEqual({ ...started, holds: 'latest' });
   });
 
+  it('open the latest vurdering of the student chosen on Handlinger, whatever its date', () => {
+    const october = dated('2026-10-01', 'Oktober.');
+    const editors = openEditors(
+      pageOf([student(1), student(2)], [entriesOf(1, october), entriesOf(2)]),
+      null,
+      1,
+    );
+
+    expect(editors.get(1)?.heldOn).toBe('2026-10-01');
+    expect(editors.get(1)?.holds).toBe('latest');
+    expect(editors.has(2)).toBe(false);
+  });
+
+  it('keep an editor already open for the student chosen on Handlinger', () => {
+    const started = newEditor(TODAY);
+    const editors = openEditors(
+      pageOf([student(1)], [entriesOf(1, dated('2026-10-01', 'Oktober.'))]),
+      { studentId: 1, index: 0, editors: new Map([[1, started]]) },
+      1,
+    );
+
+    expect(editors.get(1)).toBe(started);
+  });
+
   it('forget an editor kept for a student no longer on the screen', () => {
     const editors = openEditors(pageOf([student(1)], [entriesOf(1)]), {
       studentId: 9,
@@ -178,6 +203,42 @@ describe('what stands beside the editor', () => {
   it('is nothing for a student without vurderinger', () => {
     expect(pastEntryFor(entriesOf(2), newEditor(TODAY)).entry).toBeNull();
     expect(pastEntryFor(entriesOf(2), null).entry).toBeNull();
+  });
+});
+
+describe('the latest vurdering in the editor', () => {
+  it('holds the latest with its date and what it says', () => {
+    const latest = dated('2026-10-01', 'Oktober.');
+
+    const editor = editorFor(latest);
+
+    expect(editor.heldOn).toBe('2026-10-01');
+    expect(editor.holds).toBe('latest');
+    expect(entryFrom(editor.draft)).toEqual(entry('green', 'Oktober.'));
+  });
+});
+
+describe('a new vurdering started while the latest was in the editor', () => {
+  const stored = dated('2026-10-01', 'Oktober.');
+  const typed = { heldOn: '2026-10-01', ...entry('red', 'Rettet.') };
+  const started = { ...newEditor(TODAY), latestTyped: typed };
+
+  it('has the latest as it was typed beside it', () => {
+    expect(pastEntryFor(entriesOf(1, stored), started)).toEqual({
+      beside: 'previous',
+      entry: typed,
+    });
+  });
+
+  it("ends the strip with the latest's typed colours before its own", () => {
+    expect(stripFor(entriesOf(1, stored), started)).toEqual([
+      null,
+      null,
+      null,
+      swatch('2026-08-12'),
+      { heldOn: '2026-10-01', colours: colours('red') },
+      { heldOn: TODAY, colours: NO_COLOURS },
+    ]);
   });
 });
 
