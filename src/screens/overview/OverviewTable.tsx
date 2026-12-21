@@ -18,9 +18,10 @@ interface OverviewTableProps {
   onShowHistory: (studentId: number) => void;
 }
 
-/** The students under their semester, one dated column per recent review,
- * oldest left, with the colours and drops of one scale (DESIGN.md
- * Overview). The whole row opens the student's history. */
+/** The students under their semester, each with the colours of their own
+ * most recent vurderinger, newest right, the date of their latest and the
+ * drop marker, on one scale (DESIGN.md Overview). The whole row opens the
+ * student's history. */
 export function OverviewTable({
   overview,
   scale,
@@ -29,11 +30,16 @@ export function OverviewTable({
 }: OverviewTableProps) {
   const tableRef = useRef<HTMLTableElement>(null);
   const groups = groupBySemester(overview.students, STARTS_LATER);
-  // One column for the name, one per review, one for the drop marker.
-  const columns = overview.dates.length + 2;
+  // Every strip from the core has the same number of places.
+  const places = overview.students[0]?.strip.length ?? 0;
+  // The name, the places, the latest date and the drop marker.
+  const columns = places + 3;
   const name = SCALE_NAMES[scale].toLowerCase();
+  const noVurderinger = overview.students.every(
+    ({ latestOn }) => latestOn === null,
+  );
   const noColours =
-    overview.dates.length > 0 &&
+    !noVurderinger &&
     overview.students.every(({ strip }) =>
       strip.every((place) => place?.colours[scale] == null),
     );
@@ -50,12 +56,12 @@ export function OverviewTable({
 
   return (
     <div className={styles.view}>
-      {overview.dates.length === 0 && (
-        <p className={styles.noReviews}>Der er ingen gennemgange endnu.</p>
+      {noVurderinger && (
+        <p className={styles.noReviews}>Ingen vurderinger endnu.</p>
       )}
       {noColours && (
         <p className={styles.noReviews}>
-          Ingen elever har fået en farve for {name} i disse gennemgange.
+          Ingen elever har fået en farve for {name} i deres seneste vurderinger.
         </p>
       )}
       <div className={styles.panel}>
@@ -69,11 +75,10 @@ export function OverviewTable({
               <th scope="col" className={styles.nameHeader}>
                 Elev
               </th>
-              {overview.dates.map((date, index) => (
-                <th key={index} scope="col" className={styles.dateHeader}>
-                  {shortDate(date)}
-                </th>
-              ))}
+              <td colSpan={places} />
+              <th scope="col" className={styles.latestHeader}>
+                Seneste vurdering
+              </th>
               <td />
             </tr>
           </thead>
@@ -133,6 +138,9 @@ function StudentRow({ student, scale, onShowHistory }: StudentRowProps) {
           )}
         </td>
       ))}
+      <td className={styles.latestCell}>
+        {student.latestOn && shortDate(student.latestOn)}
+      </td>
       <td className={styles.dropCell}>
         {dropped && <DropMarker scale={scale} dropped={dropped} />}
       </td>

@@ -12,6 +12,8 @@ None.
 
 **Two scales:** since [trivsel-and-parathed](trivsel-and-parathed.md), every colour here is a colour on one of two scales, Trivsel and Parathed. The overview shows one scale at a time with a toggle, Trivsel by default, and marks drops on the scale shown; the review screen and a history show a strip for each scale; an entry shows each scale's colour and text. The rules below hold for each scale on its own.
 
+**Individual reviews:** since [individual-reviews](individual-reviews.md), each vurdering belongs to one student with its own date. The overview shows each student's own most recent vurderinger and the date of their latest, so its columns no longer stand for one review.
+
 **Non-Goals:**
 
 - Marking long-term improvement. The user decided against it; FR-023 is retired in [PRD.md](../PRD.md).
@@ -29,16 +31,16 @@ None beyond navigation: choosing a student, choosing a swatch in a history, and 
 
 ### Displayed Data
 
-- **Overview columns:** the 6 most recent reviews in the database, oldest left, newest right, with each review's date above its column. Fewer columns if fewer reviews exist.
-- **Overview rows:** every active student, grouped by their semester today (semester 1 first), sorted by name with Danish rules, then a "Starter senere" group for students who have not started. Each row has the name, one swatch per column and the drop marker if it applies.
-- **Swatch per review and student:**
-  - the entry's colour, if the student has an entry with a colour in that review;
-  - the empty swatch, if the student took part in the review but has no colour there (no entry, or an entry without a colour on that scale);
-  - nothing, leaving the space blank, if the student did not take part (for example before they started).
+- **Overview columns:** 6 places for each student's own most recent vurderinger, oldest left, newest in the last column, with no dates above them, because the columns no longer stand for one date. A student with fewer than 6 has blank places first. After the places, "Seneste vurdering": the date of the student's latest vurdering, in the short format (09-12-2026), or nothing without one.
+- **Overview rows:** every active student, grouped by their semester today (semester 1 first), sorted by name with Danish rules, then a "Starter senere" group for students who have not started. Each row has the name, the 6 places, the date of the latest vurdering and the drop marker if it applies.
+- **Swatch per vurdering:**
+  - the vurdering's colour on the scale shown, if it has one;
+  - the empty swatch, if it has no colour on that scale;
+  - a place without a vurdering is blank.
 - **History header:** the student's name and start term. A current student also gets their semester today ("Starter senere" if not started); an archived student gets the archive date instead, because their semester today would keep counting after they left and mean nothing. After it, "Fokus" and the chips of the staff with Fokus on the student now, sorted by name, or nothing when no one has ([staff](staff.md)). Fokus has no history, so the earlier reviews show today's Fokus too.
 - **History strip:** one swatch for every review the student took part in, oldest left, newest right, with the same three cases as above.
 - **History entries:** every review the student took part in, newest first: the review date, each scale's swatch, colour and text, and the action points. A review where the student had no entry shows "Ingen vurdering i denne gennemgang".
-- **Review screen strip:** under the current student's name, above the previous entry, the student's swatches for the same 6 most recent reviews as the overview, including the review in progress. The swatch for the review in progress changes as soon as the user picks a colour.
+- **Review screen strip:** in the left column, above the previous entry, 6 places: the student's own 5 most recent vurderinger before the review in progress, with blank places first for a student with fewer, and then the review in progress. Its swatch changes as soon as the user picks a colour.
 
 ### Persistent Data
 
@@ -51,7 +53,7 @@ None. This feature only reads data that [students](students.md) and [review](rev
 ### Choose who needs extra time
 
 1. **Entry Point:** The user selects "Overblik" in the header, before or during a review.
-2. **System Response:** The overview shows all active students with their swatches for the last 6 reviews and the drop markers.
+2. **System Response:** The overview shows all active students with the swatches of their own last 6 vurderinger, the date of their latest and the drop markers.
 3. **Action:** The staff read the overview and agree which students to spend extra time on.
 4. **Success State:** The user goes back to "Gennemgang" and the review continues where it was.
 
@@ -76,14 +78,14 @@ The rule is a pure function in the Rust domain module ([ARCHITECTURE.md](../ARCH
 
 - **IF** a student's most recent entry with a colour on the scale shown is worse than their entry with a colour on that scale before it, **THEN** the overview marks the student "Faldet". Green to yellow, green to red and yellow to red all count.
 - **IF** the student has fewer than two entries with a colour, **THEN** there is no marker.
-- **IF** the student had no colour in the latest review, **THEN** the rule still compares their two most recent coloured entries. An unaddressed drop stays visible until a later colour replaces it. The two entries compared can therefore lie before the 6 visible columns; the student's history shows them.
+- **IF** the student's latest vurdering has no colour, **THEN** the rule still compares their two most recent coloured vurderinger. An unaddressed drop stays visible until a later colour replaces it. The two vurderinger compared can therefore lie before the 6 visible places; the student's history shows them.
 - **IF** a review is in progress, **THEN** a colour recorded in it counts as the most recent entry, so a drop shows in the overview as soon as it is recorded.
 
 ### Which students the overview shows (FR-021)
 
 - **IF** a student is archived, **THEN** they are not in the overview. Their history can still be opened from the archived section of the "Elever" list.
 - This feature adds the action "Se historik" to every row in the "Elever" list, active and archived, next to the actions from [students](students.md).
-- **IF** a student has not started, **THEN** they appear under "Starter senere" with blank columns.
+- **IF** a student has not started, **THEN** they appear under "Starter senere", with their vurderinger if their start term was moved to after today.
 
 ### Navigation (FR-024)
 
@@ -98,16 +100,16 @@ The rule is a pure function in the Rust domain module ([ARCHITECTURE.md](../ARCH
 
 ### Empty States
 
-- **No reviews yet:** the overview lists the students with no columns and the text "Der er ingen gennemgange endnu."
+- **No vurderinger yet:** the overview lists the students with blank places and the text "Ingen vurderinger endnu."
 - **No active students and no archived students:** "Ingen elever endnu" with a link to "Elever".
 - **No active students, but archived students exist:** "Ingen nuværende elever" with a link to "Elever", where the archived students and their histories are.
 - **A student who has never taken part in a review:** the history shows the header and "Ingen gennemgange endnu".
 
 ### Boundary Cases
 
-- **More than 6 reviews:** the overview and the review screen strip show only the 6 most recent. The history shows all.
-- **A student who joined after some of the 6 reviews:** blank spaces for the reviews before they took part, so columns stay aligned across students.
-- **Two reviews on the same date:** both get a column, in the order they were started.
+- **More than 6 vurderinger:** the overview and the review screen strip show only the student's 6 most recent. The history shows all.
+- **Fewer than 6 vurderinger:** blank places first, so the newest colours line up across students and "Se historik" stays in place.
+- **Two vurderinger of one student on one date:** only a file from before [individual-reviews](individual-reviews.md) can hold them. Both get a place, and the one from the review started later is the newer.
 - **50 students and 30 reviews:** the overview and a history each open in under 200 ms (NFR-01).
 
 ### Interruptions
@@ -118,12 +120,12 @@ Not applicable. The feature changes no data, so an interruption loses nothing.
 
 ### Visual Style
 
-Follows [DESIGN.md](../DESIGN.md): the colour history strip, the status swatch with its empty variant, the drop marker, list rows, semester headings, and the empty and error states. Each swatch's accessible name gives the scale, the status and the review date, for example "Trivsel: Gul, 9. december 2026", or "Parathed: Ingen farve, 9. december 2026" for the empty swatch, as on the review screen. Not "Ingen vurdering": a student whose entry has text but no colour has a vurdering.
+Follows [DESIGN.md](../DESIGN.md): the colour history strip, the status swatch with its empty variant, the drop marker, list rows, semester headings, and the empty and error states. Each swatch's accessible name and tooltip give the scale, the status and the vurdering's date, for example "Trivsel: Gul, 9. december 2026", or "Parathed: Ingen farve, 9. december 2026" for the empty swatch, as on the review screen. Not "Ingen vurdering": a student whose entry has text but no colour has a vurdering.
 
 ### Layout
 
 - **Header navigation:** "Gennemgang", "Overblik", "Elever".
-- **Overview:** a table with the date headers above the swatch columns, sticky while scrolling. Each row: name, swatches, drop marker at the end. The whole row is the link to the history.
+- **Overview:** a table with a header row that stays in view while scrolling: "Elev", the swatch columns without dates, and "Seneste vurdering". Each row: name, swatches, the date of the latest vurdering, drop marker at the end. The whole row is the link to the history.
 - **History:** a "Tilbage" button and the header with the Fokus chips at the top, then the full strip, then the entries as a single column, newest first. Each entry uses the same layout as the previous entry panel in [DESIGN.md](../DESIGN.md#previous-entry).
 - **Review screen:** the strip under the student's name, above the previous entry, with "Se historik" beside it.
 
@@ -134,8 +136,8 @@ Danish. The drop marker reads "Faldet", as [DESIGN.md](../DESIGN.md#drop-marker)
 ## 7. Acceptance Criteria (The "Mission Accomplished" Checklist)
 
 - [ ] The history shows every review the student took part in, newest first, with date, both scales' colours and texts, and action points, and "Ingen vurdering i denne gennemgang" where they had no entry (FR-020, UC-04)
-- [ ] The overview lists all active students grouped by semester, with swatches for the 6 most recent reviews in aligned, dated columns (FR-021, UC-03)
-- [ ] A student who was not part of a review has a blank space in that column, and a student who took part without a colour has the empty swatch
+- [ ] The overview lists all active students grouped by semester, each with the swatches of their own 6 most recent vurderinger, newest in the last column, and the date of their latest (FR-021, UC-03)
+- [ ] A student with fewer than 6 vurderinger has blank places first, and a vurdering without a colour on the scale shown has the empty swatch
 - [ ] Unit tests in Rust cover the drop rule: green to yellow, yellow to red, green to red, no change, an improvement, fewer than two coloured entries, and a skipped latest review (FR-022)
 - [ ] A drop recorded in the review in progress shows in the overview straight away (FR-022)
 - [ ] A history opens from an overview row, from the review screen with "Se historik" or Alt+H, and from the "Elever" list, including for an archived student (FR-024)

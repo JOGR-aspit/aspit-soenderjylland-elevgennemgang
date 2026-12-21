@@ -29,13 +29,14 @@ pub struct PreviousEntryRecord {
     pub entry: Entry,
 }
 
-/// A student took part in a review, with these colours.
+/// The colours of one student's entry, with the date it is from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ParticipationRecord {
-    pub review_id: i64,
+pub struct EntryColoursRecord {
     pub student_id: i64,
-    /// `None` on a scale without an entry, or with an entry that has no
-    /// colour on that scale.
+    /// The review the entry is in.
+    pub review_id: i64,
+    pub held_on: NaiveDate,
+    /// `None` on a scale without a colour.
     pub colours: Colours,
 }
 
@@ -180,25 +181,27 @@ impl Database {
         .collect()
     }
 
-    /// Who took part in each review, with their colours there.
-    pub fn participations(&self) -> Result<Vec<ParticipationRecord>, AppError> {
+    /// The colours of every entry with its date, oldest first: by date, and
+    /// for entries on the same date by the review created first.
+    pub fn entry_colours(&self) -> Result<Vec<EntryColoursRecord>, AppError> {
         let mut statement = self
             .conn
             .prepare(
-                "SELECT p.review_id, p.student_id, e.wellbeing_colour, e.readiness_colour
-                 FROM review_participants p
-                 LEFT JOIN entries e
-                     ON e.review_id = p.review_id AND e.student_id = p.student_id",
+                "SELECT e.student_id, e.review_id, r.held_on,
+                        e.wellbeing_colour, e.readiness_colour
+                 FROM entries e JOIN reviews r ON r.id = e.review_id
+                 ORDER BY r.held_on, r.id, e.id",
             )
             .map_err(on_read)?;
         let rows = statement
             .query_map([], |row| {
-                Ok(ParticipationRecord {
-                    review_id: row.get(0)?,
-                    student_id: row.get(1)?,
+                Ok(EntryColoursRecord {
+                    student_id: row.get(0)?,
+                    review_id: row.get(1)?,
+                    held_on: row.get(2)?,
                     colours: ByScale {
-                        wellbeing: row.get(2)?,
-                        readiness: row.get(3)?,
+                        wellbeing: row.get(3)?,
+                        readiness: row.get(4)?,
                     },
                 })
             })
@@ -491,42 +494,60 @@ mod tests {
     }
 
     #[test]
-    fn lists_who_took_part_in_each_review_with_their_colours() {
-        let (_dir, mut database, first) = database_with_review();
+    fn lists_the_colours_of_every_entry_with_its_date_oldest_first() {
+        let (_dir, mut database, latest) = database_with_review();
         database.insert_student("Åse Bøgh", august(2026)).unwrap();
-        let second = database.insert_review(date(2026, 12, 9), &[1, 3]).unwrap();
+        let earlier = database.insert_review(date(2026, 8, 12), &[1, 3]).unwrap();
+        let same_day = database.insert_review(date(2026, 8, 12), &[1]).unwrap();
         database
-            .save_entry(first, 1, Some(&entry(Some(Colour::Green), "", &[])))
+            .save_entry(latest, 1, Some(&entry(Some(Colour::Green), "", &[])))
             .unwrap();
         database
-            .save_entry(first, 2, Some(&entry(None, "Trives.", &[])))
+            .save_entry(latest, 2, Some(&entry(None, "Trives.", &[])))
             .unwrap();
         let both = Entry {
             readiness: readiness(Some(Colour::Yellow), ""),
             ..entry(Some(Colour::Red), "", &[])
         };
-        database.save_entry(second, 3, Some(&both)).unwrap();
+        database.save_entry(same_day, 1, Some(&both)).unwrap();
+        database.save_entry(earlier, 3, Some(&both)).unwrap();
 
-        let mut taken_part: Vec<_> = database
-            .participations()
+        let listed: Vec<_> = database
+            .entry_colours()
             .unwrap()
             .into_iter()
-            .map(|p| (p.review_id, p.student_id, p.colours))
+            .map(|each| (each.student_id, each.review_id, each.held_on, each.colours))
             .collect();
-        taken_part.sort_unstable_by_key(|&(review, student, _)| (review, student));
 
         let colours = |wellbeing, readiness| ByScale {
             wellbeing,
             readiness,
         };
+        let august = date(2026, 8, 12);
         assert_eq!(
-            taken_part,
+            listed,
             [
-                (first, 1, colours(Some(Colour::Green), None)),
-                (first, 2, colours(None, None)),
-                (second, 1, colours(None, None)),
-                (second, 3, colours(Some(Colour::Red), Some(Colour::Yellow))),
-            ]
+                (
+                    3,
+                    earlier,
+                    august,
+                    colours(Some(Colour::Red), Some(Colour::Yellow))
+                ),
+                (
+                    1,
+                    same_day,
+                    august,
+                    colours(Some(Colour::Red), Some(Colour::Yellow))
+                ),
+                (
+                    1,
+                    latest,
+                    date(2026, 12, 9),
+                    colours(Some(Colour::Green), None)
+                ),
+                (2, latest, date(2026, 12, 9), colours(None, None)),
+            ],
+            "a participant without an entry is not listed"
         );
     }
 

@@ -6,7 +6,6 @@ use std::collections::HashMap;
 use chrono::{NaiveDate, NaiveDateTime};
 use serde::Serialize;
 
-use crate::domain::history;
 use crate::domain::reviews::{
     self, Colours, DateProblem, Entry, MAX_ACTION_POINT_CHARS, MAX_TEXT_CHARS, Progress,
 };
@@ -66,8 +65,8 @@ pub struct StudentEntries {
     /// This review's entry, if one has been made.
     pub entry: Option<Entry>,
     pub previous: Option<PreviousEntry>,
-    /// The student's colours in the most recent reviews before this one;
-    /// the interface adds this review's colours as they are chosen.
+    /// The student's colours in their most recent entries before this
+    /// review; the interface adds this review's colours as they are chosen.
     pub strip: Strip,
     /// The staff with Fokus on the student, by ID: what holds now, not at
     /// the review. The interface keeps its own copy as it is changed.
@@ -305,7 +304,6 @@ fn latest_review_in(
         })
         .collect();
     let colours = ColourHistory::read(database)?;
-    let earlier = history::most_recent_before_latest(&colours.reviews);
     let mut focus = staff::focus_by_student(database)?;
     let entries = review
         .students
@@ -314,7 +312,7 @@ fn latest_review_in(
             student_id: student.id,
             entry: entries.remove(&student.id),
             previous: previous.remove(&student.id),
-            strip: colours.strip(student.id, earlier),
+            strip: colours.strip_before_review(student.id, latest.id),
             focus: focus.remove(&student.id).unwrap_or_default(),
         })
         .collect();
@@ -787,6 +785,15 @@ mod tests {
             .collect();
         assert_eq!(strips[&1], earlier, "the five before this one");
         assert_eq!(strips[&2], [None; 5], "joined with this review");
+
+        app.save(7, 1, entry(Some(Colour::Red), "", &[]));
+        app.save(7, 2, entry(Some(Colour::Red), "", &[]));
+        let entries = app.entries();
+        assert_eq!(
+            entries[&1].strip, earlier,
+            "this review's entry is left out"
+        );
+        assert_eq!(entries[&2].strip, [None; 5]);
     }
 
     #[test]
@@ -996,7 +1003,7 @@ mod tests {
                                 "readiness": { "colour": "green", "text": "Klar." },
                                 "actionPoints": [{ "text": "Følg op", "staff": [] }],
                             },
-                            "strip": [{
+                            "strip": [null, null, null, null, {
                                 "heldOn": "2026-08-12",
                                 "colours": { "wellbeing": "red", "readiness": "green" },
                             }],

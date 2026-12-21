@@ -46,7 +46,7 @@ None.
 - **Progress:** counts the students with a Trivsel colour and says that it counts Trivsel, for example "18 af 25 elever har en farve for trivsel".
 - **Current student:** under the name, above the previous entry, two colour history strips labelled "Trivsel" and "Parathed", each for the same 6 most recent reviews. The last swatch of each follows the colour being chosen.
 - **Previous entry:** the review date, then Trivsel with its colour and text, then Parathed with its colour and text, then the action points. A scale without a colour says "Ingen farve"; an empty text shows nothing.
-- **Overview:** the swatches and drop markers of the chosen scale. When none of the reviews shown has a Parathed colour, the Parathed view says so above the table.
+- **Overview:** the swatches and drop markers of the chosen scale. When none of the vurderinger shown has a Parathed colour, the Parathed view says so above the table.
 - **History:** two full strips, labelled "Trivsel" and "Parathed". Every entry is laid out as the previous entry.
 - **Action point list:** both swatches before each student's name, Trivsel first.
 - **PDF:** for every review, both colours as words, each with its text, then the action points.
@@ -120,8 +120,8 @@ The database file, through a new numbered migration:
 
 ### Overview and drops (FR-021, FR-022)
 
-- **IF** the overview shows a scale, **THEN** each swatch is the student's colour on that scale, the empty swatch if they took part without one, or a blank space if they did not take part.
-- **IF** a student's most recent colour on the scale shown is worse than their colour on that scale before it, **THEN** the overview marks them "Faldet". The rule is the existing drop rule in the Rust domain module, applied to each scale on its own. Reviews without a colour on that scale are skipped.
+- **IF** the overview shows a scale, **THEN** each swatch is the vurdering's colour on that scale, or the empty swatch if it has none. A place without a vurdering is blank.
+- **IF** a student's most recent colour on the scale shown is worse than their colour on that scale before it, **THEN** the overview marks them "Faldet". The rule is the existing drop rule in the Rust domain module, applied to each scale on its own. Vurderinger without a colour on that scale are skipped.
 - **IF** a student dropped on the other scale only, **THEN** the scale shown has no marker for them.
 
 ## 5. Negative Paths & Edge Cases (The "What-Ifs")
