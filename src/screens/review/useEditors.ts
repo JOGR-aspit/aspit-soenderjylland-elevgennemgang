@@ -117,14 +117,20 @@ export function useEditors({
     );
   }
 
+  /** Saves what was typed in the student's editor, and tells whether it is
+   * saved. */
+  function saveTyped(studentId: number): Promise<boolean> {
+    const open = editors.get(studentId);
+    return open
+      ? saver.flush(editorKey(studentId, open.heldOn))
+      : Promise.resolve(true);
+  }
+
   /** Opens "Ret dato" for the vurdering in the student's editor once what
    * was typed is saved, so the date only moves a vurdering the file has as
    * typed. */
   async function askToChangeDate(studentId: number) {
-    const open = editors.get(studentId);
-    if (!open) return;
-    const saved = await saver.flush(editorKey(studentId, open.heldOn));
-    setDateChange({ unsaved: !saved });
+    setDateChange({ unsaved: !(await saveTyped(studentId)) });
   }
 
   function change(studentId: number, draft: Draft, now: boolean) {
@@ -184,6 +190,7 @@ export function useEditors({
     change,
     moved,
     askToChangeDate,
+    saveTyped,
     /** Forgets a refused start, when another student opens. */
     forgetRefusal: () => {
       setRefused(null);

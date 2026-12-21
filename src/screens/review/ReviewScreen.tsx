@@ -13,7 +13,7 @@ const CANNOT_READ =
   'Elevgennemgang kan ikke læse eleverne og deres vurderinger fra filen. Filen er ikke ændret. Prøv igen, eller brug en anden fil.';
 
 interface ReviewScreenProps {
-  saver: Pick<Saver, 'save' | 'saveSoon' | 'flush'>;
+  saver: Pick<Saver, 'save' | 'saveSoon' | 'saveOnce' | 'flush'>;
   /** What the screen kept when the user last left it. */
   memory: ReviewMemory | null;
   /** The student chosen on Handlinger, to open with the cursor in their

@@ -5,7 +5,7 @@ import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { Notice } from '../../components/Notice';
 import { TextField } from '../../components/TextField';
-import type { Save } from '../../components/useSaver';
+import type { Saver } from '../../components/useSaver';
 import styles from './ReviewDateDialog.module.css';
 import { dateProblemText, MISSING_DATE } from './reviewText';
 
@@ -21,7 +21,10 @@ interface ReviewDateDialogProps {
   /** What was typed for the student could not be saved when the dialog
    * opened, so the date cannot change yet. */
   unsaved: boolean;
-  save: Save;
+  /** Saves what was typed for the student, and tells whether it is saved. */
+  saveTyped: () => Promise<boolean>;
+  /** Runs the date change in order with the other writes (`useSaver`). */
+  saveOnce: Saver['saveOnce'];
   onChanged: (
     result: Extract<ChangeDateResult, { outcome: 'changed' }>,
     date: string,
@@ -37,34 +40,47 @@ export function ReviewDateDialog({
   heldOn,
   today,
   unsaved,
-  save,
+  saveTyped,
+  saveOnce,
   onChanged,
   onClose,
 }: ReviewDateDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [date, setDate] = useState(heldOn);
   const [problem, setProblem] = useState<string | null>(null);
+  const [typedUnsaved, setTypedUnsaved] = useState(unsaved);
   const [failed, setFailed] = useState(false);
   const saving = useRef(false);
 
   async function submit() {
-    if (saving.current || unsaved) return;
+    if (saving.current || typedUnsaved) return;
     if (!date) {
       setProblem(MISSING_DATE);
       return;
     }
     saving.current = true;
-    const saved = await save(async () => {
-      const result = await changeEntryDate(studentId, heldOn, date, today);
+    setFailed(false);
+    try {
+      // Again, for what was typed while the dialog opened: it is saved under
+      // the date it was typed with, before that date changes.
+      if (!(await saveTyped())) {
+        setTypedUnsaved(true);
+        return;
+      }
+      const result = await saveOnce(() =>
+        changeEntryDate(studentId, heldOn, date, today),
+      );
       if (result.outcome === 'changed') {
         dialogRef.current?.close();
         onChanged(result, date);
       } else {
         setProblem(dateProblemText(result.problem, result.previous));
       }
-    });
-    setFailed(!saved);
-    saving.current = false;
+    } catch {
+      setFailed(true);
+    } finally {
+      saving.current = false;
+    }
   }
 
   return (
@@ -94,7 +110,7 @@ export function ReviewDateDialog({
           Det, I har skrevet, bliver i vurderingen. Dens semester følger den nye
           dato.
         </p>
-        {unsaved && (
+        {typedUnsaved && (
           <Notice tone="problem">
             <p>
               Det, du har skrevet om eleven, er ikke gemt endnu. Vælg Annuller
@@ -108,7 +124,7 @@ export function ReviewDateDialog({
           </Notice>
         )}
         <div className={styles.buttons}>
-          <Button type="submit" variant="primary" disabled={unsaved}>
+          <Button type="submit" variant="primary" disabled={typedUnsaved}>
             Gem dato
           </Button>
           <Button

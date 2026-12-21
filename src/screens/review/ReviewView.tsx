@@ -22,7 +22,7 @@ interface ReviewViewProps {
   page: ReviewPage;
   /** Every staff member, for the chips of each student's Fokus. */
   staff: readonly StaffMember[];
-  saver: Pick<Saver, 'save' | 'saveSoon' | 'flush'>;
+  saver: Pick<Saver, 'save' | 'saveSoon' | 'saveOnce' | 'flush'>;
   /** What the screen kept when the user last left it. */
   memory: ReviewMemory | null;
   /** The student chosen on Handlinger, to open with the cursor in their
@@ -179,7 +179,8 @@ export function ReviewView({
           heldOn={editor.heldOn}
           today={page.today}
           unsaved={editing.dateChange.unsaved}
-          save={saver.save}
+          saveTyped={() => editing.saveTyped(current.id)}
+          saveOnce={saver.saveOnce}
           onChanged={(result, date) => {
             setList(result.list);
             editing.moved(current.id, date, result.entries);
