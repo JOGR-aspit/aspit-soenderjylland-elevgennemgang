@@ -14,7 +14,7 @@ import { useLoaded } from '../../components/useLoaded';
 import type { Saver } from '../../components/useSaver';
 import { sortByName, sortByNameOf } from '../byName';
 import styles from './DeleteStaffDialog.module.css';
-import { latestLossText, otherLossText } from './staffText';
+import { otherLossText } from './staffText';
 
 const CANNOT_READ =
   'Elevgennemgang kan ikke læse, hvad medarbejderen er knyttet til. Medarbejderen er ikke slettet. Vælg Annuller, og prøv igen.';
@@ -75,9 +75,9 @@ interface DeleteStaffDialogProps {
 }
 
 /** The question before a staff member is deleted (features/staff.md,
- * FR-051): it says which current students lose them as Fokus, which of
- * the latest review's action points lose them as responsible, and how
- * many others do. "Annuller" comes first, as in the delete student
+ * FR-051): it says which current students lose them as Fokus, which action
+ * points in the students' latest vurderinger lose them as responsible, and
+ * how many others do. "Annuller" comes first, as in the delete student
  * dialog, so the safe choice is the first one reached. */
 function DeleteStaffDialog({
   member,
@@ -183,9 +183,12 @@ function Losses({ name, warning }: LossesProps) {
           </ul>
         </div>
       )}
-      {warning.latestHeldOn !== null && latest.length > 0 && (
+      {latest.length > 0 && (
         <div className={styles.loss}>
-          <p id={latestId}>{latestLossText(name, warning.latestHeldOn)}</p>
+          <p id={latestId}>
+            {name} er ansvarlig for disse handlinger fra elevernes seneste
+            vurderinger:
+          </p>
           <ul aria-labelledby={latestId} className={styles.list}>
             {latest.map((point, index) => (
               <li key={index}>

@@ -8,7 +8,7 @@ import { useLoaded } from '../../components/useLoaded';
 import { ActionPointGroups } from './ActionPointGroups';
 import { ActionPointsByStaff } from './ActionPointsByStaff';
 import styles from './ActionPointsScreen.module.css';
-import { countText, TITLE, titleText } from './actionPointText';
+import { countText } from './actionPointText';
 
 /** How Handlinger lists the action points: by student or by staff
  * member. */
@@ -36,11 +36,11 @@ interface ActionPointsScreenProps {
   filePath: string;
 }
 
-/** "Handlinger": every action point from the latest review, grouped by
- * student or by staff member, to read aloud at the end of a meeting
- * (features/action-points.md, features/staff.md). It is read after waiting
- * changes are saved, so an action point just typed or corrected is in it,
- * and with the staff list for the responsible staff. */
+/** "Handlinger": the action points of each current student's latest
+ * vurdering, grouped by student or by staff member, to read aloud at the
+ * end of a meeting (features/action-points.md, features/staff.md). It is
+ * read after waiting changes are saved, so an action point just typed or
+ * corrected is in it, and with the staff list for the responsible staff. */
 export function ActionPointsScreen({
   flush,
   by,
@@ -58,48 +58,17 @@ export function ActionPointsScreen({
   );
   const headingRef = useRef<HTMLHeadingElement>(null);
   const loaded = useLoaded(read, headingRef);
+  const list = loaded.state === 'loaded' ? loaded.data.list : null;
+  const listed = list !== null && list.students.length > 0;
 
-  // The title names the review, so it waits for the read.
-  if (loaded.state === 'loading') return null;
-  if (loaded.state === 'failed') {
-    return (
-      <div className={styles.screen}>
-        <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
-          {TITLE}
-        </h1>
-        <ReadProblem
-          path={filePath}
-          message={CANNOT_READ}
-          failures={loaded.failures}
-          onRetry={loaded.reload}
-          onUseAnotherFile={onUseAnotherFile}
-        />
-      </div>
-    );
-  }
-
-  const { list, staff } = loaded.data;
-  if (list === null) {
-    return (
-      <div className={styles.screen}>
-        <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
-          {TITLE}
-        </h1>
-        <EmptyState
-          title="Ingen gennemgange endnu"
-          hint="Når I har holdt en gennemgang, står dens handlinger her."
-        />
-      </div>
-    );
-  }
   return (
     <div className={styles.screen}>
       <div className={styles.header}>
         <div className={styles.titleRow}>
           <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
-            {titleText(list.heldOn)}
+            Handlinger
           </h1>
-          {list.students.length > 0 && (
+          {listed && (
             <SegmentedControl
               label="Vis efter"
               options={BY_OPTIONS}
@@ -108,25 +77,43 @@ export function ActionPointsScreen({
             />
           )}
         </div>
-        {list.students.length > 0 && (
-          <p className={styles.count}>{countText(list.students)}</p>
+        {listed && (
+          <div className={styles.lines}>
+            <p className={styles.count}>{countText(list.students)}</p>
+            <p className={styles.source}>Fra hver elevs seneste vurdering</p>
+          </div>
         )}
       </div>
-      {list.students.length > 0 ? (
-        <ListBy
-          by={by}
-          list={list}
-          staff={staff}
-          onOpenStudent={(studentId) => {
-            onOpenStudent(list.reviewId, studentId);
-          }}
-        />
-      ) : (
-        <EmptyState
-          title="Ingen handlinger i denne gennemgang"
-          hint="Handlingerne skrives for hver elev under Gennemgang."
+      {loaded.state === 'failed' && (
+        <ReadProblem
+          path={filePath}
+          message={CANNOT_READ}
+          failures={loaded.failures}
+          onRetry={loaded.reload}
+          onUseAnotherFile={onUseAnotherFile}
         />
       )}
+      {loaded.state === 'loaded' &&
+        (list === null ? (
+          <EmptyState
+            title="Ingen vurderinger endnu"
+            hint="Når I har skrevet vurderinger under Gennemgang, står deres handlinger her."
+          />
+        ) : listed ? (
+          <ListBy
+            by={by}
+            list={list}
+            staff={loaded.data.staff}
+            onOpenStudent={(studentId) => {
+              onOpenStudent(list.reviewId, studentId);
+            }}
+          />
+        ) : (
+          <EmptyState
+            title="Ingen handlinger"
+            hint="Handlingerne skrives for hver elev under Gennemgang."
+          />
+        ))}
     </div>
   );
 }

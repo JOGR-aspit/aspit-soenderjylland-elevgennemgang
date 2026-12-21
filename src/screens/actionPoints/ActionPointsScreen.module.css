@@ -25,7 +25,17 @@
   font: var(--headline-md);
 }
 
+.lines {
+  display: grid;
+  gap: var(--stack-xs);
+}
+
 .count {
   font: var(--body-lg);
+  color: var(--on-surface-variant);
+}
+
+.source {
+  font: var(--body-md);
   color: var(--on-surface-variant);
 }

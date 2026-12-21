@@ -24,12 +24,18 @@ function student(
   semester: number,
   ...actionPoints: ReturnType<typeof point>[]
 ): StudentActionPoints {
-  return { id, name, semester, colours: NO_COLOURS, actionPoints };
+  return {
+    id,
+    name,
+    semester,
+    heldOn: '2026-12-09',
+    colours: NO_COLOURS,
+    actionPoints,
+  };
 }
 
 const list = (...students: StudentActionPoints[]): ActionPointList => ({
   reviewId: 1,
-  heldOn: '2026-12-09',
   students,
 });
 

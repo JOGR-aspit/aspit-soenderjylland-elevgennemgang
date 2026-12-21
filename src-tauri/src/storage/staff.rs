@@ -31,7 +31,7 @@ pub struct FocusTieRecord {
 /// An action point a staff member is responsible for, as stored.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResponsibilityRecord {
-    pub review_id: i64,
+    pub entry_id: i64,
     pub student_id: i64,
     pub student_name: String,
     pub archived_on: Option<NaiveDate>,
@@ -147,19 +147,19 @@ impl Database {
         let mut statement = self
             .conn
             .prepare(
-                "SELECT e.review_id, s.id, s.name, s.archived_on, a.text
+                "SELECT e.id, s.id, s.name, s.archived_on, a.text
                  FROM responsible_staff r
                  JOIN action_points a ON a.entry_id = r.entry_id AND a.position = r.position
                  JOIN entries e ON e.id = r.entry_id
                  JOIN students s ON s.id = e.student_id
                  WHERE r.staff_id = ?1
-                 ORDER BY e.review_id, s.id, a.position",
+                 ORDER BY s.id, e.id, a.position",
             )
             .map_err(on_read)?;
         let responsibilities = statement
             .query_map([staff_id], |row| {
                 Ok(ResponsibilityRecord {
-                    review_id: row.get(0)?,
+                    entry_id: row.get(0)?,
                     student_id: row.get(1)?,
                     student_name: row.get(2)?,
                     archived_on: row.get(3)?,

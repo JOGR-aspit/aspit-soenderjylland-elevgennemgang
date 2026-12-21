@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { countText, pointCountText, titleText } from './actionPointText';
+import { countText, pointCountText } from './actionPointText';
 
 const withPoints = (...counts: number[]) =>
   counts.map((count) => ({
@@ -11,12 +11,6 @@ const withPoints = (...counts: number[]) =>
   }));
 
 describe('the action point list text', () => {
-  it('names the review by its date', () => {
-    expect(titleText('2026-12-09')).toBe(
-      'Handlinger fra gennemgangen 9. december 2026',
-    );
-  });
-
   it('counts the action points and the students they belong to', () => {
     expect(countText(withPoints(1))).toBe('1 handling for 1 elev');
     expect(countText(withPoints(2))).toBe('2 handlinger for 1 elev');

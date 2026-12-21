@@ -183,7 +183,7 @@ pub fn student_history(state: State<'_, AppState>, student_id: i64) -> Result<Hi
 
 #[tauri::command(async)]
 pub fn action_point_list(state: State<'_, AppState>) -> Result<Option<ActionPointList>, AppError> {
-    action_points::action_point_list(&state)
+    action_points::action_point_list(&state, today())
 }
 
 #[tauri::command(async)]

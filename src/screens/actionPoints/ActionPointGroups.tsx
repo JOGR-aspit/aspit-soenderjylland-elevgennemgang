@@ -9,6 +9,7 @@ import { SCALES } from '../../components/scales';
 import { StaffChipList } from '../../components/StaffChipList';
 import { StatusSwatch } from '../../components/StatusSwatch';
 import { swatchLabel } from '../../text/colours';
+import { shortDate } from '../../text/dates';
 import { inSemesterOrder } from '../semesterGroups';
 import { chosenStaff } from '../staff/chosenStaff';
 import styles from './ActionPointGroups.module.css';
@@ -20,7 +21,7 @@ interface ActionPointGroupsProps {
   onOpenStudent: (studentId: number) => void;
 }
 
-/** One group per student, in the review's order but without its semester
+/** One group per student, in Gennemgang's order but without its semester
  * headings, because the list is read aloud as one sequence (DESIGN.md
  * Action Point List). */
 export function ActionPointGroups({
@@ -35,7 +36,6 @@ export function ActionPointGroups({
           key={student.id}
           student={student}
           staff={staff}
-          heldOn={list.heldOn}
           onOpen={() => {
             onOpenStudent(student.id);
           }}
@@ -48,14 +48,14 @@ export function ActionPointGroups({
 interface StudentGroupProps {
   student: StudentActionPoints;
   staff: readonly StaffMember[];
-  heldOn: string;
   onOpen: () => void;
 }
 
-/** The student's colours, Trivsel then Parathed, and name, which opens them
- * on the review screen, then their action points in the order they were
- * typed, each with its responsible staff. */
-function StudentGroup({ student, staff, heldOn, onOpen }: StudentGroupProps) {
+/** The colours of the student's latest vurdering, Trivsel then Parathed,
+ * their name, which opens them on the review screen, and the vurdering's
+ * date, then its action points in the order they were typed, each with its
+ * responsible staff. */
+function StudentGroup({ student, staff, onOpen }: StudentGroupProps) {
   const nameId = useId();
   return (
     <li className={styles.group}>
@@ -65,7 +65,7 @@ function StudentGroup({ student, staff, heldOn, onOpen }: StudentGroupProps) {
             <StatusSwatch
               key={scale}
               colour={student.colours[scale]}
-              label={swatchLabel(scale, student.colours[scale], heldOn)}
+              label={swatchLabel(scale, student.colours[scale], student.heldOn)}
             />
           ))}
         </span>
@@ -77,6 +77,7 @@ function StudentGroup({ student, staff, heldOn, onOpen }: StudentGroupProps) {
         >
           {student.name}
         </button>
+        <span className={styles.date}>{shortDate(student.heldOn)}</span>
       </h2>
       <ul aria-labelledby={nameId} className={styles.points}>
         {student.actionPoints.map((point, index) => (

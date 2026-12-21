@@ -6,14 +6,16 @@ None.
 
 ## 1. Executive Summary
 
-**High-Level Goal:** Show every action point from the latest review in one list, grouped by student, so the staff can read through what was agreed at the end of a meeting.
+**High-Level Goal:** Show the action points of each current student's latest vurdering in one list, grouped by student, so the staff can read through what was agreed at the end of a meeting.
 
 **Context:** Milestone 5 in [TODO.md](../TODO.md) and pillar 4 in [CONCEPT.md](../CONCEPT.md#4-action-point-overview). It reads the action points that [review](review.md) records. It stores nothing of its own.
+
+**Individual reviews:** since [individual-reviews](individual-reviews.md), each vurdering belongs to one student with its own date, so the list takes each current student's latest vurdering, whatever its date. After a meeting, that is the meeting's action points, plus the older ones of students the meeting skipped, each group with its date.
 
 **Non-Goals:**
 
 - Deadlines or checking off action points ([CONCEPT.md](../CONCEPT.md#out-of-scope-mvp)). The responsible staff on each action point, and the list per staff member, come from [staff](staff.md).
-- Choosing an earlier review (FR-031, in [BACKLOG.md](../BACKLOG.md)).
+- Choosing a date. FR-031, choosing an earlier review, was retired on 2026-12-21.
 - Editing action points in the list. They are edited on the review screen, which the list links to.
 - Printing or exporting the list.
 
@@ -27,9 +29,9 @@ Choosing a student in the list, and "Vis efter: Elev | Medarbejder" ([staff](sta
 
 ### Displayed Data
 
-- **Heading:** the latest review's date, for example "Handlinger fra gennemgangen 9. december 2026", and a count, for example "12 handlinger for 8 elever".
-- **Student groups:** one group per student who has at least one action point in the latest review, in the same order as the review's student list: by semester on the review date, then by name with Danish rules. Each group shows the student's two colour swatches in this review, Trivsel then Parathed ([trivsel-and-parathed](trivsel-and-parathed.md); the empty swatch without a colour), their name and their action points as a list, in the order they were typed, each followed by the chips of its responsible staff.
-- **Staff groups:** with "Vis efter: Medarbejder", one group per staff member responsible for an action point in the latest review, sorted by name, with their avatar, full name and number of action points; each action point after the student's name, in the review's order, and "sammen med" the other responsible staff. An action point with several responsible staff is in each of their groups. The action points no one is responsible for come last, under "Uden ansvarlig". The heading and count stay as by student ([staff](staff.md)).
+- **Heading:** "Handlinger", a count, for example "12 handlinger for 8 elever", and the line "Fra hver elevs seneste vurdering".
+- **Student groups:** one group per current student whose latest vurdering has at least one action point, in the same order as Gennemgang's student list: by semester today, then by name with Danish rules. Each group shows the two colour swatches of that vurdering, Trivsel then Parathed ([trivsel-and-parathed](trivsel-and-parathed.md); the empty swatch without a colour), the student's name, the vurdering's date, and its action points as a list, in the order they were typed, each followed by the chips of its responsible staff.
+- **Staff groups:** with "Vis efter: Medarbejder", one group per staff member responsible for an action point in a current student's latest vurdering, sorted by name, with their avatar, full name and number of action points; each action point after the student's name, in Gennemgang's order, and "sammen med" the other responsible staff. An action point with several responsible staff is in each of their groups. The action points no one is responsible for come last, under "Uden ansvarlig". The heading and count stay as by student ([staff](staff.md)).
 
 ### Persistent Data
 
@@ -42,7 +44,7 @@ None. The list is read from the database each time it is shown.
 ### Review the action points
 
 1. **Entry Point:** At the end of a review, the user selects "Handlinger" in the header.
-2. **System Response:** Any pending change on the review screen is saved, then the list shows every action point from the latest review, grouped by student.
+2. **System Response:** Any pending change on the review screen is saved, then the list shows the action points of each current student's latest vurdering, grouped by student, each group with its date.
 3. **Action:** The typist reads the list aloud, and the staff confirm who does what.
 4. **Success State:** The staff agree the list is right.
 
@@ -56,9 +58,9 @@ None. The list is read from the database each time it is shown.
 
 ## 4. Logical Constraints (The "Rules of the Road")
 
-- **IF** a review exists, **THEN** the list shows the latest review, including a review still in progress.
-- **IF** a student has no action points in the latest review, **THEN** they are not in the list.
-- **IF** a student with action points has been archived since the review started, **THEN** they are still in the list, because they took part in the review.
+- **IF** Handlinger is shown, **THEN** it lists the action points of each current student's latest vurdering, whatever its date, also one still being written (FR-030).
+- **IF** a student's latest vurdering has no action points, **THEN** they are not in the list, even if an older vurdering has some.
+- **IF** a student is archived, **THEN** they are not in the list.
 - **IF** the user selects a student, **THEN** the review screen opens at that student. The latest review can always be changed ([review](review.md#4-logical-constraints-the-rules-of-the-road)), so this never leads to a read-only review.
 
 ## 5. Negative Paths & Edge Cases (The "What-Ifs")
@@ -69,8 +71,8 @@ None. The list is read from the database each time it is shown.
 
 ### Empty States
 
-- **No reviews yet:** "Der er ingen gennemgange endnu."
-- **The latest review has no action points:** "Ingen handlinger i denne gennemgang."
+- **No vurderinger yet:** "Ingen vurderinger endnu".
+- **No action points in any current student's latest vurdering:** "Ingen handlinger", with the hint that action points are written for each student under Gennemgang.
 
 ### Boundary Cases
 
@@ -91,7 +93,7 @@ Follows [DESIGN.md](../DESIGN.md): the status swatches at list size, names in `l
 ### Layout
 
 - **Header navigation:** "Gennemgang", "Overblik", "Handlinger", "Elever", as [DESIGN.md](../DESIGN.md#layout--spacing) lists.
-- **List:** the heading and count at the top, then one group per student in a single column, separated by `stack-lg`. The student's name is a link to the review screen.
+- **List:** the heading, the count and "Fra hver elevs seneste vurdering" at the top, then one group per student in a single column, separated by `stack-lg`. The student's name is a link to the review screen, and the vurdering's date follows it in `body-sm` `on-surface-variant`.
 
 ### Copywriting
 
@@ -99,8 +101,8 @@ Danish, following [DESIGN.md](../DESIGN.md#words-and-tone). Wording is not other
 
 ## 7. Acceptance Criteria (The "Mission Accomplished" Checklist)
 
-- [ ] The list shows every action point from the latest review, grouped by student in the review's order, with the review date and a count (FR-030, UC-05)
-- [ ] Students without action points in the latest review are not listed
-- [ ] A review still in progress is shown with the action points recorded so far
+- [ ] The list shows the action points of each current student's latest vurdering, grouped by student in Gennemgang's order, each group with the vurdering's date and swatches, and a count (FR-030, UC-05)
+- [ ] Students whose latest vurdering has no action points, and former students, are not listed
+- [ ] A vurdering still being written is shown with the action points recorded so far
 - [ ] Selecting a student opens the review screen at that student, and a corrected action point shows in the list on return
-- [ ] With no reviews, or no action points in the latest review, the list says so
+- [ ] With no vurderinger, or no action points in any current student's latest vurdering, the list says so
