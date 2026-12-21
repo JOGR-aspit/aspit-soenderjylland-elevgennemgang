@@ -3,16 +3,21 @@
 //! latest, and a mark on those who dropped (features/individual-reviews.md).
 //! It carries both scales, so the interface switches between them without
 //! reading again (features/trivsel-and-parathed.md). Drops are worked out
-//! each time, never stored.
+//! each time, never stored. Each student also comes with their Fokus and
+//! the action points of their latest entry, with staff by ID
+//! (features/overview-fokus-and-action-points.md).
+
+use std::collections::HashMap;
 
 use chrono::NaiveDate;
 use serde::Serialize;
 
 use crate::domain::history::ColourDrop;
-use crate::domain::reviews::ByScale;
+use crate::domain::reviews::{ActionPoint, ByScale};
 use crate::domain::semester::semester_on;
 use crate::domain::students;
 use crate::error::AppError;
+use crate::services::staff;
 use crate::services::strips::{ColourHistory, Strip};
 use crate::state::AppState;
 
@@ -31,6 +36,13 @@ pub struct OverviewStudent {
     /// On each scale, their most recent colour is worse than the one
     /// before it (FR-022).
     pub dropped: ByScale<Option<ColourDrop>>,
+    /// The staff with Fokus on the student, by ID; the interface sorts
+    /// them by name.
+    pub focus: Vec<i64>,
+    /// The action points of their latest entry, whatever its date, in the
+    /// order typed, each with its responsible staff by ID (FR-021); none
+    /// without an entry.
+    pub action_points: Vec<ActionPoint>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -47,6 +59,12 @@ pub struct Overview {
 pub fn overview(state: &AppState, today: NaiveDate) -> Result<Overview, AppError> {
     state.with_database(|database| {
         let colours = ColourHistory::read(database)?;
+        let mut focus = staff::focus_by_student(database)?;
+        let mut latest: HashMap<i64, Vec<ActionPoint>> = database
+            .latest_entries(1)?
+            .into_iter()
+            .map(|record| (record.student_id, record.entry.action_points))
+            .collect();
         let (current, former): (Vec<_>, Vec<_>) = database
             .students()?
             .into_iter()
@@ -58,6 +76,8 @@ pub fn overview(state: &AppState, today: NaiveDate) -> Result<Overview, AppError
                 strip: colours.strip(student.id),
                 latest_on: colours.latest_on(student.id),
                 dropped: colours.colour_drops(student.id),
+                focus: focus.remove(&student.id).unwrap_or_default(),
+                action_points: latest.remove(&student.id).unwrap_or_default(),
                 id: student.id,
                 name: student.name,
             })
@@ -73,7 +93,9 @@ pub fn overview(state: &AppState, today: NaiveDate) -> Result<Overview, AppError
 mod tests {
     use super::*;
     use crate::domain::reviews::Colour::{self, Green, Red, Yellow};
+    use crate::domain::reviews::{ActionPoint, Entry};
     use crate::domain::semester::test_terms::{august, january};
+    use crate::services::staff::{self, StaffInput};
     use crate::services::strips::Swatch;
     use crate::services::students;
     use crate::services::test_support::{
@@ -83,6 +105,16 @@ mod tests {
     impl App {
         fn overview(&self) -> Overview {
             overview(&self.state, TODAY).unwrap()
+        }
+
+        /// Adds a staff member; IDs count from 1 in the order they are
+        /// added.
+        fn add_staff(&self, name: &str, initials: &str) {
+            let input = StaffInput {
+                name: name.into(),
+                initials: initials.into(),
+            };
+            staff::add(&self.state, &input, NOW).unwrap();
         }
 
         /// Gives the student an entry on `held_on` with a Trivsel colour.
@@ -300,6 +332,93 @@ mod tests {
         );
     }
 
+    /// An action point with its responsible staff.
+    fn point(text: &str, staff: &[i64]) -> ActionPoint {
+        ActionPoint {
+            text: text.into(),
+            staff: staff.to_vec(),
+        }
+    }
+
+    /// An entry with only action points.
+    fn with_points(points: &[ActionPoint]) -> Entry {
+        Entry {
+            action_points: points.to_vec(),
+            ..entry(None, "", &[])
+        }
+    }
+
+    #[test]
+    fn each_student_has_the_staff_with_fokus_on_them() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.add_student("Åse Bøgh", august(2025));
+        app.add_staff("Karen Søgaard", "KASØ");
+        app.add_staff("Bo Ravn", "BR");
+        staff::set_focus(&app.state, 1, &[2, 1], NOW).unwrap();
+
+        let overview = app.overview();
+
+        let mut focus = overview.students[0].focus.clone();
+        focus.sort_unstable();
+        assert_eq!(focus, [1, 2]);
+        assert!(overview.students[1].focus.is_empty(), "no one has Fokus");
+    }
+
+    #[test]
+    fn each_student_has_the_action_points_of_their_latest_entry() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.add_student("Åse Bøgh", august(2025));
+        app.add_student("Peter Jensen", august(2025));
+        app.add_student("Bo Berg", august(2025));
+        app.add_staff("Karen Søgaard", "KASØ");
+        app.add_staff("Bo Ravn", "BR");
+        let august = date(2026, 8, 12);
+        app.save(1, august, with_points(&[point("Fra sidst", &[1])]));
+        let today = [
+            point("Ring til forældre om fremmøde", &[1, 2]),
+            point("Tal med Søren", &[]),
+        ];
+        app.save(1, TODAY, with_points(&today));
+        app.save(2, august, with_points(&[point("Ring hjem", &[2])]));
+        app.save(3, august, with_points(&[point("Fra sidst", &[1])]));
+        app.save(3, TODAY, entry(Some(Green), "Trives.", &[]));
+
+        let overview = app.overview();
+
+        assert_eq!(
+            overview.students[0].action_points, today,
+            "today's entry, still being written, in the order typed"
+        );
+        assert_eq!(
+            overview.students[1].action_points,
+            [point("Ring hjem", &[2])],
+            "an older latest entry"
+        );
+        assert!(
+            overview.students[2].action_points.is_empty(),
+            "the older entry's action points are not shown"
+        );
+        assert!(overview.students[3].action_points.is_empty(), "no entries");
+    }
+
+    #[test]
+    fn a_deleted_staff_member_is_gone_and_the_action_points_stay() {
+        let app = app_with_new_file();
+        app.add_student("Mads Hansen", august(2025));
+        app.add_staff("Karen Søgaard", "KASØ");
+        app.add_staff("Bo Ravn", "BR");
+        staff::set_focus(&app.state, 1, &[1, 2], NOW).unwrap();
+        app.save(1, TODAY, with_points(&[point("Ring hjem", &[1, 2])]));
+
+        staff::delete(&app.state, 1, NOW).unwrap();
+
+        let student = &app.overview().students[0];
+        assert_eq!(student.focus, [2]);
+        assert_eq!(student.action_points, [point("Ring hjem", &[2])]);
+    }
+
     #[test]
     fn without_an_open_file_nothing_is_shown() {
         let dir = tempfile::tempdir().unwrap();
@@ -314,7 +433,16 @@ mod tests {
         app.add_student("Mads Hansen", august(2025));
         app.colour(1, date(2026, 8, 12), Some(Green));
         app.add_student("Åse Bøgh", august(2026));
-        app.save(1, TODAY, coloured(Some(Red), Some(Green)));
+        app.add_staff("Karen Søgaard", "KASØ");
+        app.save(
+            1,
+            TODAY,
+            Entry {
+                action_points: vec![point("Ring til mor", &[1])],
+                ..coloured(Some(Red), Some(Green))
+            },
+        );
+        staff::set_focus(&app.state, 1, &[1], NOW).unwrap();
 
         let blank = serde_json::Value::Null;
         assert_eq!(
@@ -341,6 +469,8 @@ mod tests {
                             "wellbeing": { "from": "green", "to": "red" },
                             "readiness": null,
                         },
+                        "focus": [1],
+                        "actionPoints": [{ "text": "Ring til mor", "staff": [1] }],
                     },
                     {
                         "id": 2,
@@ -349,6 +479,8 @@ mod tests {
                         "strip": [blank, blank, blank, blank, blank, blank],
                         "latestOn": null,
                         "dropped": { "wellbeing": null, "readiness": null },
+                        "focus": [],
+                        "actionPoints": [],
                     },
                 ],
                 "anyFormer": false,

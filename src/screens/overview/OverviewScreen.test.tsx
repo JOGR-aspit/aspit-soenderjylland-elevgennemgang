@@ -88,6 +88,8 @@ function student(
     strip: places,
     latestOn: latest ? latest.heldOn : null,
     dropped: { wellbeing: null, readiness: null, ...dropped },
+    focus: [],
+    actionPoints: [],
   };
 }
 

@@ -154,6 +154,8 @@ beforeEach(() => {
           wellbeing: { from: 'green', to: 'yellow' },
           readiness: null,
         },
+        focus: [],
+        actionPoints: [],
       },
     ],
     anyFormer: true,

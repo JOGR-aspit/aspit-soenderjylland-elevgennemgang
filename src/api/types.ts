@@ -362,6 +362,12 @@ export interface OverviewStudent {
   latestOn: string | null;
   /** On each scale on its own. */
   dropped: ByScale<ColourDrop | null>;
+  /** The staff with Fokus on the student, by ID, unsorted
+   * (features/overview-fokus-and-action-points.md). */
+  focus: number[];
+  /** The action points of their latest vurdering, whatever its date, in
+   * the order typed; none without one. */
+  actionPoints: ActionPoint[];
 }
 
 export interface Overview {
