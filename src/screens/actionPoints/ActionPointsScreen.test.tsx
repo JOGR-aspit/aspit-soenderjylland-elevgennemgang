@@ -163,7 +163,7 @@ async function openList(user: ReturnType<typeof userEvent.setup>) {
 const listedNames = () =>
   screen
     .getAllByRole('heading', { level: 2 })
-    .map((heading) => within(heading).getByRole('button').textContent);
+    .map((heading) => heading.textContent.replace(/ \d{2}-\d{2}-\d{4}$/, ''));
 
 const pointsOf = (name: string) =>
   within(screen.getByRole('list', { name }))
@@ -328,6 +328,21 @@ describe('the action point list', () => {
       screen.getByRole('region', { name: 'Vurdering fra 12. august 2026' }),
     ).toBeVisible();
     expect(screen.getByRole('textbox', { name: 'Handling 1' })).toHaveFocus();
+  });
+
+  it('shows the name of a student who has not started as text, since Gennemgang does not show them', async () => {
+    const user = await showApp();
+    await openList(user);
+
+    expect(
+      within(headingOf('Ny Elev')).queryByRole('button'),
+    ).not.toBeInTheDocument();
+    expect(within(headingOf('Ny Elev')).getByText('Ny Elev')).toBeVisible();
+    expect(
+      within(headingOf('Mads Hansen')).getByRole('button', {
+        name: 'Mads Hansen',
+      }),
+    ).toBeVisible();
   });
 
   it('puts the cursor in the Trivsel text as usual once another student opens, and does not go back to the chosen one', async () => {
@@ -495,6 +510,10 @@ describe('responsible staff on Handlinger', () => {
       'Mads Hansen Tal med Søren om praktik',
       'Ny Elev Byd velkommen',
     ]);
+    // Ny Elev has not started, so Gennemgang does not show them.
+    expect(
+      screen.queryByRole('button', { name: 'Ny Elev' }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole('heading', { level: 1, name: 'Handlinger' }),
     ).toBeVisible();

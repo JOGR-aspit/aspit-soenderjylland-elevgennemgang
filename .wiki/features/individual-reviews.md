@@ -230,7 +230,7 @@ A migration changes the database file:
 - **Two vurderinger of one student on one date:** only in a file from before this change. Both show in the history, and the one stored later counts as the newer everywhere.
 - **The window is open past midnight:** Gennemgang keeps the date it read until it is read again, for example after the user visits another screen. A new vurdering gets the date the screen shows; one with nothing typed in it is forgotten once the screen is read on a later day.
 - **A student archived during a meeting:** the student leaves Gennemgang's list and Handlinger the next time they are read. Their vurderinger stay in their history.
-- **A start term moved to after today:** the student leaves Gennemgang's list until they start, and the overview shows them under "Starter senere" with their vurderinger.
+- **A start term moved to after today:** the student leaves Gennemgang's list until they start, and the overview shows them under "Starter senere" with their vurderinger. On Handlinger their name is plain text, because Gennemgang cannot open them.
 - **Fewer than 6 vurderinger:** blank places first, so the newest colours line up across students and "Se historik" stays in place.
 - **A student or staff member deleted while the screen remembers typing:** the window forgets them, as today.
 - **50 students with 30 meetings' worth of vurderinger and individual vurderinger between meetings:** each screen opens, and switching student takes, under 200 ms (NFR-01).

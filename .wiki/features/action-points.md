@@ -61,7 +61,7 @@ None. The list is read from the database each time it is shown.
 - **IF** Handlinger is shown, **THEN** it lists the action points of each current student's latest vurdering, whatever its date, also one still being written (FR-030).
 - **IF** a student's latest vurdering has no action points, **THEN** they are not in the list, even if an older vurdering has some.
 - **IF** a student is archived, **THEN** they are not in the list.
-- **IF** the user selects a student, **THEN** the review screen opens at that student with their latest vurdering in the editor and the cursor in its first action point. A student's latest vurdering can always be changed ([review](review.md#4-logical-constraints-the-rules-of-the-road)), so this never leads to a read-only vurdering.
+- **IF** the user selects a student, **THEN** the review screen opens at that student with their latest vurdering in the editor and the cursor in its first action point. A student's latest vurdering can always be changed ([review](review.md#4-logical-constraints-the-rules-of-the-road)), so this never leads to a read-only vurdering. A student whose start term was moved to after today is not on the review screen, so their name is plain text.
 
 ## 5. Negative Paths & Edge Cases (The "What-Ifs")
 

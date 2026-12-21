@@ -54,6 +54,13 @@
   color: var(--primary-strong);
 }
 
+/* The name of a student who is not on the review screen. */
+.plainName {
+  font: var(--label-lg);
+  color: var(--on-surface);
+  overflow-wrap: anywhere;
+}
+
 /* The date of the vurdering the action points are from. */
 .date {
   font: var(--body-sm);
