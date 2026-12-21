@@ -9,15 +9,17 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as api from '../../api';
-import type {
-  ActionPointList,
-  Entry,
-  Review,
-  ReviewPage,
-  ReviewStudent,
-} from '../../api';
+import type { ActionPointList, Entry, ReviewPage } from '../../api';
 import { coloursOf } from '../../components/scales';
-import { entry, NO_COLOURS, point, rating } from '../../test/fixtures';
+import {
+  entry,
+  listAfterSave,
+  point,
+  rating,
+  reviewPageOf,
+  reviewStudent,
+  type StoredFor,
+} from '../../test/fixtures';
 import { MainShell } from '../MainShell';
 
 vi.mock('../../api', async (importOriginal) => {
@@ -35,82 +37,40 @@ vi.mock('../../api', async (importOriginal) => {
 });
 
 const TODAY = '2026-12-09';
-const REVIEW_ID = 3;
-
-function participant(
-  id: number,
-  name: string,
-  semester: number | null,
-): ReviewStudent {
-  return {
-    id,
-    name,
-    semester,
-    colours: NO_COLOURS,
-    lacksWellbeing: false,
-    rated: false,
-  };
-}
-
 /** In the order they were added, as the core sends them. */
-const participants = [
-  participant(1, 'Mads Hansen', 3),
-  participant(2, 'Anna Berg', 3),
-  participant(3, 'Peter Jensen', 3),
-  participant(4, 'Åse Bøgh', 1),
-  participant(5, 'Ny Elev', null),
+const students = [
+  { id: 1, name: 'Mads Hansen', semester: 3 },
+  { id: 2, name: 'Anna Berg', semester: 3 },
+  { id: 3, name: 'Peter Jensen', semester: 3 },
+  { id: 4, name: 'Åse Bøgh', semester: 1 },
+  { id: 5, name: 'Ny Elev', semester: null },
 ];
 
-/** What the fake core holds for the latest review, by student. */
+/** What the fake core holds as each student's latest vurdering. */
 let entries: Map<number, Entry>;
 
 /** The date of each student's latest vurdering: today, except Anna's,
  * whose latest is from August. */
 const latestOn = (id: number) => (id === 2 ? '2026-08-12' : TODAY);
 
-function review(): Review {
-  const students = participants.map((student) => ({
-    ...student,
-    colours: coloursOf(entries.get(student.id) ?? null),
-    rated: entries.get(student.id)?.wellbeing.colour != null,
-  }));
-  const coloured = students.filter(
-    ({ colours }) => colours.wellbeing !== null,
-  ).length;
-  return {
-    id: REVIEW_ID,
-    heldOn: TODAY,
-    earliestDate: null,
-    students,
-    progress: { coloured, total: students.length, complete: false },
-  };
-}
-
+/** The review screen, where the students who have started are: those with
+ * a vurdering dated today open in the editor. */
 function page(): ReviewPage {
-  return {
-    today: TODAY,
-    canStart: true,
-    earliestStartDate: TODAY,
-    limits: { textMaxChars: 2000, actionPointMaxChars: 300 },
-    latest: {
-      review: review(),
-      entries: participants.map(({ id }) => ({
-        studentId: id,
-        entry: entries.get(id) ?? null,
-        previous: null,
-        strip: [],
-        focus: [],
-      })),
-    },
-  };
+  const started = students.flatMap(({ id, name, semester }) =>
+    semester === null ? [] : [reviewStudent(id, name, semester)],
+  );
+  const stored: Record<number, StoredFor> = {};
+  for (const [id, written] of entries) {
+    stored[id] = { latest: { heldOn: latestOn(id), ...written } };
+  }
+  return reviewPageOf(started, stored, TODAY);
 }
 
 /** The list as the core builds it: only students whose latest vurdering
  * has action points. */
 function list(): ActionPointList {
   return {
-    reviewId: REVIEW_ID,
-    students: participants.flatMap(({ id, name, semester }) => {
+    students: students.flatMap(({ id, name, semester }) => {
       const entry = entries.get(id);
       return entry && entry.actionPoints.length > 0
         ? [
@@ -147,10 +107,14 @@ beforeEach(() => {
   vi.mocked(api.reviewPage).mockReset();
   vi.mocked(api.reviewPage).mockImplementation(() => Promise.resolve(page()));
   vi.mocked(api.saveEntry).mockReset();
-  vi.mocked(api.saveEntry).mockImplementation((_review, studentId, entry) => {
-    entries.set(studentId, entry);
-    return Promise.resolve(review());
-  });
+  vi.mocked(api.saveEntry).mockImplementation(
+    (studentId, heldOn, written, on) => {
+      entries.set(studentId, written);
+      return Promise.resolve(
+        listAfterSave(page().list, studentId, heldOn, written, on),
+      );
+    },
+  );
   vi.mocked(api.actionPointList).mockReset();
   vi.mocked(api.actionPointList).mockImplementation(() =>
     Promise.resolve(list()),
@@ -159,7 +123,7 @@ beforeEach(() => {
     Promise.resolve({
       student: {
         id,
-        name: participants.find((each) => each.id === id)?.name ?? '',
+        name: students.find((each) => each.id === id)?.name ?? '',
         start: { term: 'august', year: 2025 },
         semester: 3,
         archivedOn: null,
@@ -220,7 +184,7 @@ const currentStudent = () =>
     .find((heading) => heading.closest('section[aria-labelledby]'));
 
 const reviewTitle = () =>
-  screen.findByRole('heading', { level: 1, name: /^Gennemgang 9/ });
+  screen.findByRole('heading', { level: 1, name: 'Gennemgang' });
 
 const alt = (key: string) => `{Alt>}${key}{/Alt}`;
 
@@ -322,11 +286,12 @@ describe('the action point list', () => {
     ]);
   });
 
-  it('puts the cursor in the Trivsel text as usual once another student opens, and does not go back to the chosen one', async () => {
+  it('puts the cursor where a student starts once another student opens, and does not go back to the chosen one', async () => {
     const user = await showApp();
     await openList(user);
     await user.click(screen.getByRole('button', { name: 'Anna Berg' }));
     await reviewTitle();
+    expect(currentStudent()).toHaveTextContent('Anna Berg');
 
     await user.keyboard(alt('{ArrowDown}'));
     expect(currentStudent()).toHaveTextContent('Mads Hansen');
@@ -336,7 +301,7 @@ describe('the action point list', () => {
     await user.keyboard(alt('{ArrowUp}'));
     expect(currentStudent()).toHaveTextContent('Anna Berg');
     expect(
-      screen.getByRole('textbox', { name: 'Opsummering af trivsel' }),
+      screen.getByRole('button', { name: 'Start ny vurdering' }),
     ).toHaveFocus();
 
     await user.keyboard(alt('{ArrowDown}'));
@@ -352,7 +317,7 @@ describe('the action point list', () => {
   });
 
   it('says so when there are no vurderinger yet', async () => {
-    vi.mocked(api.reviewPage).mockResolvedValue({ ...page(), latest: null });
+    vi.mocked(api.reviewPage).mockResolvedValue(reviewPageOf([]));
     vi.mocked(api.actionPointList).mockResolvedValue(null);
     const user = await showApp();
 
@@ -368,10 +333,7 @@ describe('the action point list', () => {
   });
 
   it("says so when no student's latest vurdering has action points", async () => {
-    vi.mocked(api.actionPointList).mockResolvedValue({
-      reviewId: REVIEW_ID,
-      students: [],
-    });
+    vi.mocked(api.actionPointList).mockResolvedValue({ students: [] });
     const user = await showApp();
 
     const title = await openList(user);

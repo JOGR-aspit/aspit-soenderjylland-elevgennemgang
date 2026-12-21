@@ -10,7 +10,13 @@ import type {
   Student,
   StudentList,
 } from '../../api';
-import { colours, entry, NO_COLOURS, rating } from '../../test/fixtures';
+import {
+  colours,
+  entry,
+  rating,
+  reviewPageOf,
+  reviewStudent,
+} from '../../test/fixtures';
 import { MainShell } from '../MainShell';
 
 vi.mock('../../api', async (importOriginal) => {
@@ -73,54 +79,16 @@ function historyOf(shown: Student, of: HistoryEntry[] = entries): History {
   return { student: shown, entries: of, today: TODAY };
 }
 
-const noReview: ReviewPage = {
-  today: TODAY,
-  latest: null,
-  earliestStartDate: null,
-  canStart: true,
-  limits: { textMaxChars: 2000, actionPointMaxChars: 300 },
-};
+const noReview: ReviewPage = reviewPageOf([]);
 
-const reviewWithMads: ReviewPage = {
-  ...noReview,
-  earliestStartDate: TODAY,
-  latest: {
-    review: {
-      id: 3,
-      heldOn: TODAY,
-      earliestDate: '2026-08-12',
-      students: [
-        {
-          id: 1,
-          name: 'Mads Hansen',
-          semester: 3,
-          colours: NO_COLOURS,
-          lacksWellbeing: false,
-          rated: false,
-        },
-        {
-          id: 3,
-          name: 'Bo Berg',
-          semester: 3,
-          colours: NO_COLOURS,
-          lacksWellbeing: false,
-          rated: false,
-        },
-      ],
-      progress: { coloured: 0, total: 2, complete: false },
-    },
-    entries: [1, 3].map((studentId) => ({
-      studentId,
-      entry: null,
-      previous: null,
-      strip: [
-        { heldOn: '2026-03-10', colours: colours('green') },
-        { heldOn: '2026-08-12', colours: NO_COLOURS },
-      ],
-      focus: [],
-    })),
+/** Mads and Bo, each with a vurdering dated today, open in the editor. */
+const reviewWithMads: ReviewPage = reviewPageOf(
+  [reviewStudent(1, 'Mads Hansen'), reviewStudent(3, 'Bo Berg')],
+  {
+    1: { latest: { heldOn: TODAY, ...entry('green', '') } },
+    3: { latest: { heldOn: TODAY, ...entry('green', '') } },
   },
-};
+);
 
 function studentList(current: Student[], former: Student[]): StudentList {
   return {
@@ -518,9 +486,7 @@ describe('opening a history from the review screen', () => {
 
   it('opens with Alt+H while typing, and keeps what was typed', async () => {
     const user = await showApp(reviewWithMads);
-    if (reviewWithMads.latest) {
-      vi.mocked(api.saveEntry).mockResolvedValue(reviewWithMads.latest.review);
-    }
+    vi.mocked(api.saveEntry).mockResolvedValue(reviewWithMads.list);
     await user.type(summary(), 'Trives');
 
     await user.keyboard('{Alt>}h{/Alt}');
@@ -531,6 +497,11 @@ describe('opening a history from the review screen', () => {
       await screen.findByRole('textbox', { name: 'Opsummering af trivsel' }),
     ).toHaveValue('Trives');
     expect(summary()).toHaveFocus();
-    expect(api.saveEntry).toHaveBeenCalledWith(3, 3, entry(null, 'Trives'));
+    expect(api.saveEntry).toHaveBeenCalledWith(
+      3,
+      TODAY,
+      entry('green', 'Trives'),
+      TODAY,
+    );
   });
 });

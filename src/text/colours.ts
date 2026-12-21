@@ -30,7 +30,7 @@ export function ratingText(scale: Scale, colour: Colour | null): string {
 }
 
 /** The accessible name of a status swatch: the scale, the colour and the
- * date of the review it is from (DESIGN.md Accessibility of Colour). */
+ * date of the vurdering it is from (DESIGN.md Accessibility of Colour). */
 export function swatchLabel(
   scale: Scale,
   colour: Colour | null,
@@ -46,7 +46,7 @@ export function dropText(scale: Scale, { from, to }: ColourDrop): string {
 }
 
 /** The strip of a scale, for its accessible name, for example "Trivsel i
- * de seneste gennemgange". */
+ * de seneste vurderinger". */
 export function stripLabel(scale: Scale, reviews: string): string {
   return `${SCALE_NAMES[scale]} i ${reviews}`;
 }

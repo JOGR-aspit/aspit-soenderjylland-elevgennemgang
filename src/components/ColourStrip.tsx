@@ -7,17 +7,17 @@ interface ColourStripProps {
   /** Carries both scales; the strip shows this one. */
   scale: Scale;
   strip: Strip;
-  /** Which reviews the strip covers, for its accessible name, for example
-   * "de seneste gennemgange". */
+  /** Which vurderinger the strip covers, for its accessible name, for
+   * example "de seneste vurderinger". */
   reviews: string;
   /** Makes each swatch a button, as in a history, where it leads to the
-   * review's entry. Gives the swatch's place in the strip. */
+   * vurdering. Gives the swatch's place in the strip. */
   onSelect?: (index: number) => void;
 }
 
 /** A student's swatches on one scale, oldest left, after the scale's name
- * (DESIGN.md Colour History Strip). A review the student was not in leaves
- * a blank place, so strips line up. */
+ * (DESIGN.md Colour History Strip). A blank place comes first for a student
+ * with fewer vurderinger than places, so strips line up. */
 export function ColourStrip({
   scale,
   strip,

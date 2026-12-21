@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { ScreenName } from '../components/MainNav';
-import type { StudentInReview } from './review/reviewPlace';
 
 /** A screen opened in place of the current one, which the navigation still
  * marks (ARCHITECTURE.md, "A sub-screen replaces its screen"): a student's
@@ -26,7 +25,7 @@ export function useShellPlace(flush: () => Promise<boolean>) {
    * user left it. */
   const [returnTo, setReturnTo] = useState<ReturnTo | null>(null);
   /** The student chosen on Handlinger, whom the review screen opens at. */
-  const [reviewAt, setReviewAt] = useState<StudentInReview | null>(null);
+  const [reviewAt, setReviewAt] = useState<number | null>(null);
   /** Elever opens after a student was deleted, and says so. */
   const [studentDeleted, setStudentDeleted] = useState(false);
   /** The settings button, which stays in the header while the screens
@@ -48,9 +47,9 @@ export function useShellPlace(flush: () => Promise<boolean>) {
     setScreen(next);
   }
 
-  function showReviewAt(reviewId: number, studentId: number) {
+  function showReviewAt(studentId: number) {
     showScreen('review');
-    setReviewAt({ reviewId, studentId });
+    setReviewAt(studentId);
   }
 
   function showSubScreen(next: SubScreen) {

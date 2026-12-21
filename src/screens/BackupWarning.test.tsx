@@ -14,9 +14,11 @@ vi.mock('../api', async (importOriginal) => {
     reviewPage: vi.fn(() =>
       Promise.resolve({
         today: '2026-12-09',
-        latest: null,
-        earliestStartDate: null,
-        canStart: false,
+        list: {
+          students: [],
+          progress: { coloured: 0, total: 0, complete: false },
+        },
+        entries: [],
         limits: { textMaxChars: 2000, actionPointMaxChars: 300 },
       }),
     ),

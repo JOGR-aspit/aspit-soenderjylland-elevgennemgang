@@ -10,7 +10,7 @@ import type {
   Student,
   StudentList,
 } from '../../api';
-import { colours } from '../../test/fixtures';
+import { reviewPageOf, reviewStudent } from '../../test/fixtures';
 import { MainShell } from '../MainShell';
 
 vi.mock('../../api', async (importOriginal) => {
@@ -46,41 +46,13 @@ function studentList(current: Student[]): StudentList {
   };
 }
 
-const NO_REVIEW: ReviewPage = {
-  today: '2026-12-09',
-  latest: null,
-  earliestStartDate: null,
-  canStart: true,
-  limits: { textMaxChars: 2000, actionPointMaxChars: 300 },
-};
+const NO_REVIEW: ReviewPage = reviewPageOf([]);
 
-/** A review of Mads and Åse, neither with an entry yet. */
-const REVIEW: ReviewPage = {
-  ...NO_REVIEW,
-  latest: {
-    review: {
-      id: 1,
-      heldOn: '2026-12-09',
-      earliestDate: null,
-      students: [1, 2].map((id) => ({
-        id,
-        name: id === 1 ? 'Mads Hansen' : 'Åse Bøgh',
-        semester: 3,
-        colours: colours(null),
-        lacksWellbeing: false,
-        rated: false,
-      })),
-      progress: { coloured: 0, total: 2, complete: false },
-    },
-    entries: [1, 2].map((studentId) => ({
-      studentId,
-      entry: null,
-      previous: null,
-      strip: [],
-      focus: [],
-    })),
-  },
-};
+/** Mads and Åse on the review screen, neither with a vurdering yet. */
+const REVIEW: ReviewPage = reviewPageOf([
+  reviewStudent(1, 'Mads Hansen'),
+  reviewStudent(2, 'Åse Bøgh'),
+]);
 
 function member(
   id: number,
@@ -100,9 +72,7 @@ const bo = member(2, 'Bo Berg', 'BB');
 async function showApp(staff: StaffMember[] = [], page = NO_REVIEW) {
   vi.mocked(api.reviewPage).mockResolvedValue(page);
   vi.mocked(api.listStaff).mockResolvedValue(staff);
-  vi.mocked(api.saveEntry).mockImplementation(() =>
-    Promise.resolve(REVIEW.latest?.review ?? Promise.reject(new Error())),
-  );
+  vi.mocked(api.saveEntry).mockResolvedValue(REVIEW.list);
   const user = userEvent.setup();
   render(
     <MainShell
@@ -187,17 +157,20 @@ const MADS_ENTRY: Entry = {
   actionPoints: [{ text: 'Ring til mor', staff: [1] }],
 };
 
-/** The review, with Karen as Mads's Fokus and responsible for his action
- * point. */
-const WITH_KAREN: ReviewPage = {
-  ...REVIEW,
-  latest: REVIEW.latest && {
-    ...REVIEW.latest,
-    entries: REVIEW.latest.entries.map((each) =>
-      each.studentId === 1 ? { ...each, entry: MADS_ENTRY, focus: [1] } : each,
-    ),
-  },
+/** Åse's vurdering of today, so the review screen opens at Mads. */
+const AASE_TODAY = {
+  latest: { heldOn: '2026-12-09', ...MADS_ENTRY, actionPoints: [] },
 };
+
+/** Karen as Mads's Fokus and responsible for the action point in his
+ * vurdering of today, which is open in the editor. */
+const WITH_KAREN: ReviewPage = reviewPageOf(
+  [reviewStudent(1, 'Mads Hansen'), reviewStudent(2, 'Åse Bøgh')],
+  {
+    1: { latest: { heldOn: '2026-12-09', ...MADS_ENTRY }, focus: [1] },
+    2: AASE_TODAY,
+  },
+);
 
 /** The avatar's picture in a row, if it shows a photo. */
 const photoIn = (row: HTMLElement) => row.querySelector('img');
@@ -246,15 +219,17 @@ describe('the staff list', () => {
   it('saves what was typed first, and the review comes back at the same student with it', async () => {
     const user = await showApp([karen], REVIEW);
     await user.click(screen.getByRole('button', { name: /^Åse Bøgh/ }));
+    await user.keyboard('{Alt>}n{/Alt}');
     await user.keyboard('Trives.');
 
     await openStaff(user);
     expect(api.saveEntry).toHaveBeenCalledWith(
-      1,
       2,
+      '2026-12-09',
       expect.objectContaining({
         wellbeing: { colour: null, text: 'Trives.' },
       }),
+      '2026-12-09',
     );
     await user.click(screen.getByRole('button', { name: 'Tilbage' }));
 
@@ -268,39 +243,18 @@ describe('the staff list', () => {
     expect(settingsButton()).toHaveFocus();
   });
 
-  it('puts the cursor in the Trivsel text of a review started after coming back', async () => {
+  it('puts the cursor in the Trivsel text of a vurdering started after coming back', async () => {
     const user = await showApp([karen], REVIEW);
     await openStaff(user);
     await user.click(screen.getByRole('button', { name: 'Tilbage' }));
     await screen.findByRole('heading', { level: 2, name: 'Mads Hansen' });
     expect(settingsButton()).toHaveFocus();
-    const next: ReviewPage = {
-      ...REVIEW,
-      latest: REVIEW.latest && {
-        ...REVIEW.latest,
-        review: { ...REVIEW.latest.review, id: 2 },
-      },
-    };
-    vi.mocked(api.startReview).mockResolvedValueOnce({
-      outcome: 'started',
-      page: next,
-    });
 
-    await user.click(
-      screen.getByRole('button', { name: 'Start ny gennemgang' }),
-    );
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Start ny gennemgang',
-    });
-    await user.click(
-      within(dialog).getByRole('button', { name: 'Start gennemgangen' }),
-    );
+    await user.keyboard('{Alt>}n{/Alt}');
 
-    await waitFor(() => {
-      expect(
-        screen.getByRole('textbox', { name: 'Opsummering af trivsel' }),
-      ).toHaveFocus();
-    });
+    expect(
+      screen.getByRole('textbox', { name: 'Opsummering af trivsel' }),
+    ).toHaveFocus();
   });
 
   it('lists the staff by name the Danish way, with their initials', async () => {
@@ -861,24 +815,20 @@ describe('deleting a staff member', () => {
   });
 
   it('forgets the staff member in what the review screen remembers, so a later save does not send them', async () => {
-    const withKaren: ReviewPage = {
-      ...REVIEW,
-      latest: REVIEW.latest && {
-        ...REVIEW.latest,
-        entries: REVIEW.latest.entries.map((each) =>
-          each.studentId === 1
-            ? {
-                ...each,
-                entry: {
-                  wellbeing: { colour: 'green', text: '' },
-                  readiness: { colour: null, text: '' },
-                  actionPoints: [{ text: 'Ring til mor', staff: [1, 2] }],
-                },
-              }
-            : each,
-        ),
+    const withKaren: ReviewPage = reviewPageOf(
+      [reviewStudent(1, 'Mads Hansen'), reviewStudent(2, 'Åse Bøgh')],
+      {
+        1: {
+          latest: {
+            heldOn: '2026-12-09',
+            wellbeing: { colour: 'green', text: '' },
+            readiness: { colour: null, text: '' },
+            actionPoints: [{ text: 'Ring til mor', staff: [1, 2] }],
+          },
+        },
+        2: AASE_TODAY,
       },
-    };
+    );
     vi.mocked(api.staffDeletionWarning).mockResolvedValue(warning());
     vi.mocked(api.deleteStaff).mockResolvedValue([bo]);
     const user = await showApp([karen, bo], withKaren);
@@ -901,10 +851,11 @@ describe('deleting a staff member', () => {
     await waitFor(() => {
       expect(api.saveEntry).toHaveBeenLastCalledWith(
         1,
-        1,
+        '2026-12-09',
         expect.objectContaining({
           actionPoints: [{ text: 'Ring til mor', staff: [2] }],
         }),
+        '2026-12-09',
       );
     });
   });

@@ -44,7 +44,7 @@ None.
 
 - **Review screen student list:** two small swatches per student, Trivsel then Parathed, each the empty swatch when not chosen. "Mangler trivsel" under the name when the entry has content but no Trivsel colour.
 - **Progress:** counts the students with a Trivsel colour and says that it counts Trivsel, for example "18 af 25 elever har en farve for trivsel".
-- **Current student:** under the name, above the previous entry, two colour history strips labelled "Trivsel" and "Parathed", each for the same 6 most recent reviews. The last swatch of each follows the colour being chosen.
+- **Current student:** above the stored vurdering, two colour history strips labelled "Trivsel" and "Parathed", each for the student's own 6 most recent vurderinger. With the editor open, the last swatch of each follows the colour being chosen.
 - **Previous entry:** the review date, then Trivsel with its colour and text, then Parathed with its colour and text, then the action points. A scale without a colour says "Ingen farve"; an empty text shows nothing.
 - **Overview:** the swatches and drop markers of the chosen scale. When none of the vurderinger shown has a Parathed colour, the Parathed view says so above the table.
 - **History:** two full strips, labelled "Trivsel" and "Parathed". Every entry is laid out as the previous entry.
@@ -105,8 +105,8 @@ The database file, through a new numbered migration:
 - **IF** an entry has no colours, no texts and no action points, **THEN** it is deleted, or never created (FR-016).
 - **IF** an entry has any content but no Trivsel colour, **THEN** the student list marks it "Mangler trivsel", and the overview and history treat its Trivsel as no colour.
 - **IF** an entry has no Parathed colour, **THEN** nothing marks it, also when it has a Parathed text, and its Parathed swatch is the empty swatch.
-- **IF** every student in the review has a Trivsel colour, **THEN** the review shows as done, whatever their Parathed.
-- **IF** the user reopens the app during a review, **THEN** the review screen opens at the first student without a Trivsel colour.
+- **IF** every student on Gennemgang has a Trivsel colour today, **THEN** the progress line says so, whatever their Parathed ([individual-reviews](individual-reviews.md)).
+- **IF** the user reopens the app, **THEN** the review screen opens at the first student without a Trivsel colour today.
 
 ### Keyboard and focus (FR-014)
 

@@ -7,13 +7,13 @@ import { SCALES } from '../../components/scales';
 import styles from './StudentStrip.module.css';
 
 interface StudentStripProps {
-  /** The most recent reviews, this one last. */
+  /** The student's most recent vurderinger, the one in the editor last. */
   strip: Strip;
   onShowHistory: () => void;
 }
 
-/** The current student's colours in the most recent reviews, a strip for
- * each scale, with the way to their full history
+/** The current student's colours in their most recent vurderinger, a
+ * strip for each scale, with the way to their full history
  * (features/overview-and-history.md, features/trivsel-and-parathed.md). */
 export function StudentStrip({ strip, onShowHistory }: StudentStripProps) {
   return (
@@ -23,7 +23,7 @@ export function StudentStrip({ strip, onShowHistory }: StudentStripProps) {
           key={scale}
           scale={scale}
           strip={strip}
-          reviews="de seneste gennemgange"
+          reviews="de seneste vurderinger"
         />
       ))}
       <span className={styles.history}>

@@ -27,8 +27,8 @@ describe('colour text', () => {
   });
 
   it('names a strip by its scale', () => {
-    expect(stripLabel('readiness', 'gennemgangene')).toBe(
-      'Parathed i gennemgangene',
+    expect(stripLabel('readiness', 'vurderingerne')).toBe(
+      'Parathed i vurderingerne',
     );
   });
 });

@@ -34,8 +34,6 @@ pub struct StudentActionPoints {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActionPointList {
-    /// The latest review, which choosing a student opens.
-    pub review_id: i64,
     /// Only the current students whose latest entry has action points, in
     /// the order they were added; the interface sorts names for display.
     pub students: Vec<StudentActionPoints>,
@@ -50,14 +48,13 @@ pub fn action_point_list(
 ) -> Result<Option<ActionPointList>, AppError> {
     state.with_database(|database| {
         let mut latest: HashMap<i64, _> = database
-            .latest_entries()?
+            .latest_entries(1)?
             .into_iter()
             .map(|record| (record.student_id, record))
             .collect();
-        let review = database.reviews()?.last().copied();
-        let Some(review) = review.filter(|_| !latest.is_empty()) else {
+        if latest.is_empty() {
             return Ok(None);
-        };
+        }
         let students = database
             .students()?
             .into_iter()
@@ -76,10 +73,7 @@ pub fn action_point_list(
                 })
             })
             .collect();
-        Ok(Some(ActionPointList {
-            review_id: review.id,
-            students,
-        }))
+        Ok(Some(ActionPointList { students }))
     })
 }
 
@@ -132,23 +126,21 @@ mod tests {
         app.add_student("Mads Hansen", august(2025));
         app.add_student("Åse Bøgh", august(2026));
         app.add_student("Peter Jensen", august(2025));
-        app.start(date(2026, 8, 12));
-        app.save(1, 1, entry(Some(Green), "", &["Fra sidst"]));
-        app.save(1, 2, entry(Some(Red), "", &["Ring hjem"]));
-        app.start(TODAY);
+        let august = date(2026, 8, 12);
+        app.save(1, august, entry(Some(Green), "", &["Fra sidst"]));
+        app.save(2, august, entry(Some(Red), "", &["Ring hjem"]));
         app.save(
-            2,
             1,
+            TODAY,
             Entry {
                 readiness: rating(Some(Red), ""),
                 ..entry(Some(Green), "Trives.", &["Ring til mor", "Tal med Søren"])
             },
         );
-        app.save(2, 3, entry(Some(Red), "Sover dårligt.", &[]));
+        app.save(3, TODAY, entry(Some(Red), "Sover dårligt.", &[]));
 
         let list = app.action_points().unwrap();
 
-        assert_eq!(list.review_id, 2);
         assert_eq!(
             listed(list),
             [
@@ -175,10 +167,8 @@ mod tests {
     fn a_student_whose_latest_entry_has_no_action_points_is_left_out() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
-        app.start(date(2026, 8, 12));
-        app.save(1, 1, entry(None, "", &["Fra sidst"]));
-        app.start(TODAY);
-        app.save(2, 1, entry(Some(Green), "Trives.", &[]));
+        app.save(1, date(2026, 8, 12), entry(None, "", &["Fra sidst"]));
+        app.save(1, TODAY, entry(Some(Green), "Trives.", &[]));
 
         let list = app.action_points().unwrap();
 
@@ -189,8 +179,7 @@ mod tests {
     fn semesters_are_those_of_today() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
-        app.start(date(2026, 7, 1));
-        app.save(1, 1, entry(None, "", &["Følg op"]));
+        app.save(1, date(2026, 7, 1), entry(None, "", &["Følg op"]));
         let moved = StudentInput {
             name: "Mads Hansen".into(),
             start: january(2027),
@@ -209,8 +198,7 @@ mod tests {
     fn a_former_student_is_left_out() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
-        app.start(TODAY);
-        app.save(1, 1, entry(None, "", &["Følg op"]));
+        app.save(1, TODAY, entry(None, "", &["Følg op"]));
         students::archive(&app.state, 1, NOW).unwrap();
 
         let list = app.action_points().unwrap();
@@ -224,8 +212,8 @@ mod tests {
         app.add_student("Mads Hansen", august(2025));
         assert_eq!(app.action_points(), None);
 
-        app.start(TODAY);
-        assert_eq!(app.action_points(), None, "a review without entries");
+        app.save(1, TODAY, entry(None, "", &[""]));
+        assert_eq!(app.action_points(), None, "an empty entry is not kept");
     }
 
     #[test]
@@ -240,13 +228,11 @@ mod tests {
     fn the_interface_gets_the_shape_its_types_describe() {
         let app = app_with_new_file();
         app.add_student("Mads Hansen", august(2025));
-        app.start(TODAY);
-        app.save(1, 1, entry(Some(Green), "Trives.", &["Ring til mor"]));
+        app.save(1, TODAY, entry(Some(Green), "Trives.", &["Ring til mor"]));
 
         assert_eq!(
             serde_json::to_value(app.action_points()).unwrap(),
             serde_json::json!({
-                "reviewId": 1,
                 "students": [
                     {
                         "id": 1,

@@ -20,7 +20,7 @@ const CHOOSE_AGAIN = {
 const FILE_PROBLEMS: Record<FileErrorKind, ProblemText> = {
   notFound: {
     message:
-      'Elevgennemgang kan ikke finde filen med jeres elever og gennemgange. Den kan være flyttet, omdøbt eller ligge på et USB-stik, der ikke er sat i.',
+      'Elevgennemgang kan ikke finde filen med jeres elever og vurderinger. Den kan være flyttet, omdøbt eller ligge på et USB-stik, der ikke er sat i.',
     actions: [RETRY, FIND_FILE],
   },
   notElevgennemgang: {
@@ -34,7 +34,7 @@ const FILE_PROBLEMS: Record<FileErrorKind, ProblemText> = {
   },
   migrationFailed: {
     message:
-      'Filen kunne ikke gøres klar til denne udgave af Elevgennemgang. Jeres elever og gennemgange er ikke ændret.',
+      'Filen kunne ikke gøres klar til denne udgave af Elevgennemgang. Jeres elever og vurderinger er ikke ændret.',
     actions: [RETRY, CHOOSE_AGAIN],
   },
   cannotWrite: {

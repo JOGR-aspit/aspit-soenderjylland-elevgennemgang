@@ -62,19 +62,25 @@ mod tests {
         fn with_mads_and_ase(&self) -> PathBuf {
             self.add_student(NAME, august(2025));
             self.add_student("Åse Jensen", august(2025));
-            self.start(date(2026, 8, 12));
-            self.save(1, 1, entry(Some(Green), "Trives.", &["Ros arbejdet"]));
-            self.save(1, 2, entry(Some(Green), "Godt i gang.", &[]));
-            self.start(TODAY);
+            self.save(
+                1,
+                date(2026, 8, 12),
+                entry(Some(Green), "Trives.", &["Ros arbejdet"]),
+            );
             self.save(
                 2,
+                date(2026, 8, 12),
+                entry(Some(Green), "Godt i gang.", &[]),
+            );
+            self.save(
                 1,
+                TODAY,
                 Entry {
                     readiness: rating(Some(Yellow), READINESS),
                     ..entry(Some(Red), SUMMARY, &[ACTION_POINT])
                 },
             );
-            self.save(2, 2, entry(None, "Ny i klassen.", &["Følg op"]));
+            self.save(2, TODAY, entry(None, "Ny i klassen.", &["Følg op"]));
             self.database_file()
         }
 
@@ -115,7 +121,7 @@ mod tests {
     }
 
     #[test]
-    fn deletes_the_student_from_every_list_and_review() {
+    fn deletes_the_student_from_every_list() {
         let app = app_with_new_file();
         app.with_mads_and_ase();
 
@@ -124,9 +130,9 @@ mod tests {
         let list = students::list(&app.state, TODAY).unwrap();
         assert_eq!(list.current.len(), 1);
         assert_eq!(list.current[0].name, "Åse Jensen");
-        let latest = reviews::page(&app.state, TODAY).unwrap().latest.unwrap();
-        assert_eq!(latest.review.students.len(), 1, "gone from the open review");
-        assert_eq!(latest.review.progress.total, 1);
+        let page = reviews::page(&app.state, TODAY).unwrap();
+        assert_eq!(page.list.students.len(), 1, "gone from the review screen");
+        assert_eq!(page.list.progress.total, 1);
         assert_eq!(
             history::history(&app.state, 1, TODAY),
             Err(AppError::StudentNotFound)
@@ -153,10 +159,10 @@ mod tests {
         staff::set_focus(&app.state, 2, &[1], NOW).unwrap();
         let mut typed = entry(Some(Red), SUMMARY, &[ACTION_POINT]);
         typed.action_points[0].staff = vec![1];
-        app.save(2, 1, typed);
+        app.save(1, TODAY, typed);
         let mut kept = entry(None, "Ny i klassen.", &["Følg op"]);
         kept.action_points[0].staff = vec![1];
-        app.save(2, 2, kept);
+        app.save(2, TODAY, kept);
         let pairs = |table: &str| -> i64 {
             rusqlite::Connection::open(app.database_file())
                 .unwrap()
@@ -214,7 +220,7 @@ mod tests {
         app.with_mads_and_ase();
         app.delete(1).unwrap();
 
-        app.save(2, 2, entry(None, "Ny i klassen. Trives.", &[]));
+        app.save(2, TODAY, entry(None, "Ny i klassen. Trives.", &[]));
 
         assert_eq!(app.copies().len(), 1);
     }
@@ -267,7 +273,7 @@ mod tests {
             2
         );
         assert!(app.copies().is_empty(), "the backups were deleted first");
-        app.save(2, 2, entry(None, "Ny i klassen. Trives.", &[]));
+        app.save(2, TODAY, entry(None, "Ny i klassen. Trives.", &[]));
         assert_eq!(app.copies().len(), 1, "a new backup for the session");
     }
 
@@ -464,7 +470,7 @@ mod tests {
         fn reopen_and_change(&self) {
             database_file::open(&self.state, &self.database_file(), OpenMode::Existing, NOW)
                 .unwrap();
-            self.save(2, 2, entry(None, "Ny i klassen.", &["Følg op", "Ring"]));
+            self.save(2, TODAY, entry(None, "Ny i klassen.", &["Følg op", "Ring"]));
         }
     }
 }

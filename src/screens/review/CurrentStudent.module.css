@@ -48,8 +48,9 @@
   gap: var(--stack-lg);
 }
 
-/* The new entry is a panel with the inputs (DESIGN.md Elevation, level 1).
-   Its width decides where a scale's name goes (EntryEditor, ColourPicker). */
+/* The editor, or "Start ny vurdering" in its place, is a panel (DESIGN.md
+   Elevation, level 1). Its width decides where a scale's name goes
+   (EntryEditor, ColourPicker). */
 .newEntry {
   container: new-entry / inline-size;
   display: grid;
@@ -62,4 +63,15 @@
 
 .columnTitle {
   font: var(--headline-sm);
+}
+
+/* The date of the vurdering in the editor, under its title. */
+.columnHeading {
+  display: grid;
+  gap: var(--stack-xs);
+}
+
+.date {
+  font: var(--label-lg);
+  color: var(--on-surface-variant);
 }

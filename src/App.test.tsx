@@ -20,9 +20,11 @@ vi.mock('./api', async (importOriginal) => {
     reviewPage: vi.fn(() =>
       Promise.resolve({
         today: '2026-12-09',
-        latest: null,
-        earliestStartDate: null,
-        canStart: false,
+        list: {
+          students: [],
+          progress: { coloured: 0, total: 0, complete: false },
+        },
+        entries: [],
         limits: { textMaxChars: 2000, actionPointMaxChars: 300 },
       }),
     ),
@@ -51,7 +53,7 @@ const current = file('elevgennemgang.sqlite');
 const other = file('andet.sqlite');
 
 const START_TEXT =
-  'Elevgennemgang gemmer alle elever og gennemgange i én fil. Første gang opretter du filen. Bagefter åbner programmet den selv.';
+  'Elevgennemgang gemmer alle elever og vurderinger i én fil. Første gang opretter du filen. Bagefter åbner programmet den selv.';
 
 function startApp(status: api.DatabaseStatus) {
   vi.mocked(api.openRememberedDatabase).mockResolvedValue(status);
@@ -180,7 +182,7 @@ describe('later starts', () => {
 
     expect(
       await screen.findByText(
-        'Elevgennemgang kan ikke finde filen med jeres elever og gennemgange. Den kan være flyttet, omdøbt eller ligge på et USB-stik, der ikke er sat i.',
+        'Elevgennemgang kan ikke finde filen med jeres elever og vurderinger. Den kan være flyttet, omdøbt eller ligge på et USB-stik, der ikke er sat i.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByText(current.path)).toBeInTheDocument();
@@ -215,7 +217,7 @@ describe('later starts', () => {
 
     expect(
       await screen.findByText(
-        'Filen kunne ikke gøres klar til denne udgave af Elevgennemgang. Jeres elever og gennemgange er ikke ændret.',
+        'Filen kunne ikke gøres klar til denne udgave af Elevgennemgang. Jeres elever og vurderinger er ikke ændret.',
       ),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Prøv igen' }));

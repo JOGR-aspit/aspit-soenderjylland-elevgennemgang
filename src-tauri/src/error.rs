@@ -24,12 +24,14 @@ pub enum AppError {
     CannotOpen,
     #[error("no file is open")]
     NoFileOpen,
-    #[error("the student does not exist or does not take part in the review")]
+    #[error("the student does not exist")]
     StudentNotFound,
     #[error("the staff member does not exist")]
     StaffNotFound,
-    #[error("the review does not exist or a newer review has started")]
-    ReviewClosed,
+    /// A change to an entry that is not the student's latest, which only a
+    /// mistake in the interface can send (features/individual-reviews.md).
+    #[error("the entry is not the student's latest")]
+    EntryClosed,
     #[error("the entry is longer than the limits allow")]
     InvalidEntry,
     /// The path is the copy's, so the user can see which program holds it.

@@ -28,7 +28,6 @@ const KILL_AFTER: u32 = 20;
 fn a_killed_process_keeps_every_answered_save() {
     let app = app_with_new_file();
     app.add_student("Åse Bøgh", StartTerm::new(Term::August, 2025).unwrap());
-    app.start(TODAY);
 
     for _ in 0..3 {
         let answered = save_until_killed(&app.database_file());
@@ -42,8 +41,8 @@ fn a_killed_process_keeps_every_answered_save() {
     }
 }
 
-/// Saves the first student's entry in the latest review again and again, and
-/// prints each save's number once the core has answered it. Only
+/// Saves the first student's entry dated today again and again, and prints
+/// each save's number once the core has answered it. Only
 /// `save_until_killed` starts it; run any other way, it does nothing.
 #[test]
 #[ignore = "the process that a_killed_process_keeps_every_answered_save kills"]
@@ -57,7 +56,7 @@ fn saving_process() {
     // Killed long before the last number.
     for number in 1..=u32::MAX {
         let typed = entry(Some(Colour::Green), &format!("Gemt {number}"), &[]);
-        reviews::save_entry(&state, 1, 1, typed, NOW).unwrap();
+        reviews::save_entry(&state, 1, TODAY, typed, TODAY, NOW).unwrap();
         println!("{number}");
     }
 }
@@ -113,8 +112,9 @@ fn integrity_check(file: &Path) -> String {
 /// The number of the save the file holds.
 fn saved_number(state: &AppState) -> u32 {
     let page = reviews::page(state, TODAY).unwrap();
-    let entry = page.latest.unwrap().entries[0].entry.clone().unwrap();
-    entry
+    let latest = page.entries[0].latest.clone().unwrap();
+    latest
+        .entry
         .wellbeing
         .text
         .strip_prefix("Gemt ")
@@ -124,8 +124,9 @@ fn saved_number(state: &AppState) -> u32 {
 }
 
 /// Prints how long the core takes to read what the screens show and to save
-/// an entry, in a copy of the example file (50 students, 30 reviews and 8
-/// staff) with a photo for each staff member, for timing NFR-01. Run it with
+/// an entry, in a copy of the example file (50 students, 30 meetings and
+/// entries between them, and 8 staff) with a photo for each staff member,
+/// for timing NFR-01. Run it with
 /// the command in AGENTS.md, in a release build.
 #[test]
 #[ignore = "prints timings and checks nothing; run it on purpose"]
@@ -174,9 +175,8 @@ fn print_timings(state: &AppState) {
         )
     });
     let (_, overview) = timed(|| overview::overview(state, TODAY).unwrap());
-    let review = page.latest.unwrap().review;
-    let slowest_history = review
-        .students
+    let students = page.list.students;
+    let slowest_history = students
         .iter()
         .map(|student| {
             timed(|| {
@@ -189,15 +189,15 @@ fn print_timings(state: &AppState) {
         })
         .max()
         .unwrap();
-    let student = review.students[0].id;
-    let typed = entry(Some(Colour::Yellow), "Rettet under målingen.", &[]);
-    let (_, saving) = timed(|| reviews::save_entry(state, review.id, student, typed, NOW).unwrap());
+    let typed = entry(Some(Colour::Yellow), "Skrevet under målingen.", &[]);
+    let (_, saving) =
+        timed(|| reviews::save_entry(state, students[0].id, TODAY, typed, TODAY, NOW).unwrap());
     eprintln!("review screen: {reading:?}");
     eprintln!("action points: {action_points:?}");
     eprintln!("overview: {overview:?}");
     eprintln!(
         "slowest of {} histories: {slowest_history:?}",
-        review.students.len()
+        students.len()
     );
     eprintln!("saving an entry: {saving:?}");
 }

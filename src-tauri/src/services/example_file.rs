@@ -1,6 +1,6 @@
-//! The example file the README offers for download: 50 made-up students,
-//! 30 reviews and 8 made-up staff without photos, the amount of data NFR-01
-//! is timed with. It is the one database file in git, so a test checks that
+//! The example file the README offers for download: 50 made-up students
+//! with the vurderinger of 30 meetings and some between them, and 8 made-up
+//! staff without photos, the amount of data NFR-01 is timed with. It is the one database file in git, so a test checks that
 //! it holds nothing but what `write` makes.
 
 use std::path::{Path, PathBuf};
@@ -10,13 +10,12 @@ use rusqlite::types::Value;
 use rusqlite::{Connection, OpenFlags};
 use tempfile::TempDir;
 
-use crate::domain::reviews::{Colour, Entry, Rating};
+use crate::domain::reviews::{self, Colour, Entry, Rating};
 use crate::domain::semester::{StartTerm, Term};
-use crate::services::reviews::StartOutcome;
 use crate::services::staff::StaffInput;
 use crate::services::students::StudentInput;
-use crate::services::test_support::{NOW, date, entry};
-use crate::services::{database_file, reviews, staff, students};
+use crate::services::test_support::{NOW, TODAY, date, entry};
+use crate::services::{database_file, staff, students};
 use crate::state::AppState;
 use crate::storage::database::OpenMode;
 
@@ -55,6 +54,28 @@ fn the_example_file_has_made_up_staff_with_fokus_and_responsibilities() {
                  WHERE r.entry_id = a.entry_id AND r.position = a.position)"
         ) > 0,
         "some action points have no one responsible"
+    );
+}
+
+#[test]
+fn the_example_file_has_30_meetings_and_vurderinger_between_them() {
+    let conn = Connection::open_with_flags(PATH, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    let count = |sql: &str| -> i64 { conn.query_row(sql, [], |row| row.get(0)).unwrap() };
+    // A meeting is a day with several vurderinger; between them they come
+    // one at a time.
+    let days = "SELECT held_on, count(*) AS written FROM entries GROUP BY held_on";
+
+    assert_eq!(count("SELECT count(*) FROM students"), 50);
+    assert_eq!(
+        count(&format!("SELECT count(*) FROM ({days}) WHERE written >= 3")),
+        30
+    );
+    assert!(
+        count(&format!(
+            "SELECT count(DISTINCT student_id) FROM entries
+             WHERE held_on IN (SELECT held_on FROM ({days}) WHERE written < 3)"
+        )) >= 10,
+        "some students have vurderinger between the meetings"
     );
 }
 
@@ -133,8 +154,9 @@ fn rows(conn: &Connection, table: &str) -> Vec<String> {
     rows
 }
 
-/// Adds the 50 students and the 8 staff, holds the 30 reviews and gives
-/// some students Fokus, in the open file, which must be new.
+/// Adds the 50 students and the 8 staff, writes the vurderinger of the 30
+/// meetings and those between them, and gives some students Fokus, in the
+/// open file, which must be new.
 pub fn write(state: &AppState) {
     for (name, initials) in STAFF {
         let input = StaffInput {
@@ -151,14 +173,31 @@ pub fn write(state: &AppState) {
         };
         students::add(state, &input, true, NOW).unwrap();
     }
-    for (number, held_on) in review_dates().into_iter().enumerate() {
-        let StartOutcome::Started { page } = reviews::start(state, held_on, NOW).unwrap() else {
-            panic!("the review on {held_on} did not start");
-        };
-        let review = page.latest.unwrap().review;
-        for student in &review.students {
-            if let Some(typed) = made_up_entry(number, student.id) {
-                reviews::save_entry(state, review.id, student.id, typed, NOW).unwrap();
+    let starts: Vec<StartTerm> = (0..50)
+        .map(|number| {
+            let start = START_YEARS[number % START_YEARS.len()];
+            StartTerm::new(start.0, start.1).unwrap()
+        })
+        .collect();
+    let meetings = meeting_dates();
+    for (number, &held_on) in meetings.iter().enumerate() {
+        let before_next = number + 1 < meetings.len();
+        for (student, &start) in (1..).zip(&starts) {
+            if reviews::listed_semester(start, None, held_on).is_none() {
+                continue;
+            }
+            if let Some(typed) = made_up_entry(number, student) {
+                save(state, student, held_on, typed);
+            }
+            // Something came up for every seventh student one to five
+            // weeks later, before the next meeting six weeks or more on.
+            let number_of_student = usize::try_from(student).unwrap();
+            if before_next
+                && (number + number_of_student).is_multiple_of(7)
+                && let Some(typed) = made_up_entry(number + 100, student)
+            {
+                let later = 7 + u64::try_from(number_of_student * 5 % 30).unwrap();
+                save(state, student, held_on + chrono::Days::new(later), typed);
             }
         }
     }
@@ -168,6 +207,11 @@ pub fn write(state: &AppState) {
             staff::set_focus(state, student, &focus, NOW).unwrap();
         }
     }
+}
+
+/// Saves a student's vurdering on a date, as the review screen does.
+fn save(state: &AppState, student: i64, held_on: NaiveDate, typed: Entry) {
+    crate::services::reviews::save_entry(state, student, held_on, typed, TODAY, NOW).unwrap();
 }
 
 /// 8 made-up staff, some with Æ, Ø and Å, none with a student's name.
@@ -204,8 +248,8 @@ fn made_up_responsible(seed: usize, student: usize) -> Vec<i64> {
     }
 }
 
-/// Every half year from January 2022: the first students have taken part in
-/// all 30 reviews, the last only in the three since August 2026.
+/// Every half year from January 2022: the first students were at all 30
+/// meetings, the last only at the three since August 2026.
 const START_YEARS: [(Term, i32); 10] = [
     (Term::January, 2022),
     (Term::August, 2022),
@@ -246,8 +290,8 @@ fn student_names() -> Vec<String> {
         .collect()
 }
 
-/// Three reviews a semester from February 2022 to the day before `TODAY`.
-fn review_dates() -> Vec<NaiveDate> {
+/// Three meetings a semester from February 2022 to the day before `TODAY`.
+fn meeting_dates() -> Vec<NaiveDate> {
     (2022..=2026)
         .flat_map(|year| {
             [(2, 10), (4, 7), (6, 2), (9, 8), (10, 27), (12, 8)]
@@ -259,9 +303,9 @@ fn review_dates() -> Vec<NaiveDate> {
 /// A varied entry, the same every run: mostly green, some yellow and red,
 /// a few with no colour, and a few students left without an entry. The
 /// Trivsel text fits the colour, and every red and half the yellow entries
-/// have an action point, so the example reads like a real review. Parathed
+/// have an action point, so the example reads like a real meeting. Parathed
 /// follows a pattern of its own and is left out for about a third.
-fn made_up_entry(review: usize, student: i64) -> Option<Entry> {
+fn made_up_entry(meeting: usize, student: i64) -> Option<Entry> {
     const GREEN: [&str; 4] = [
         "Trives på holdet og møder stabilt.",
         "God uge med projektet. Har hjulpet de nye elever i gang.",
@@ -286,7 +330,7 @@ fn made_up_entry(review: usize, student: i64) -> Option<Entry> {
         "Følg op ved næste gennemgang",
     ];
     let student = usize::try_from(student).unwrap();
-    let seed = (review * 31 + student * 17) % 100;
+    let seed = (meeting * 31 + student * 17) % 100;
     let (colour, summaries): (_, &[&str]) = match seed {
         0..4 => return None,
         4..60 => (Some(Colour::Green), &GREEN),
@@ -294,7 +338,7 @@ fn made_up_entry(review: usize, student: i64) -> Option<Entry> {
         82..95 => (Some(Colour::Red), &RED),
         _ => (None, &NO_COLOUR),
     };
-    // Spread over the four, also among the students in one review.
+    // Spread over the four, also among the students at one meeting.
     let point = (seed / 2 + student) % ACTION_POINTS.len();
     let points: &[&str] = match colour {
         Some(Colour::Red) => &ACTION_POINTS[point..=point],
@@ -306,14 +350,14 @@ fn made_up_entry(review: usize, student: i64) -> Option<Entry> {
         point.staff = made_up_responsible(seed, student);
     }
     Some(Entry {
-        readiness: made_up_readiness(review, student),
+        readiness: made_up_readiness(meeting, student),
         ..made_up
     })
 }
 
 /// A Parathed rating that does not follow Trivsel, so switching the
 /// overview shows another picture.
-fn made_up_readiness(review: usize, student: usize) -> Rating {
+fn made_up_readiness(meeting: usize, student: usize) -> Rating {
     const GREEN: [&str; 3] = [
         "Klar til praktik efter jul.",
         "Har fået en praktikplads og glæder sig til at starte.",
@@ -327,7 +371,7 @@ fn made_up_readiness(review: usize, student: usize) -> Rating {
         "Ikke klar til praktik endnu. Trivslen kommer først.",
         "Har brug for mere tid, før vi taler om job.",
     ];
-    let seed = (review * 13 + student * 29) % 100;
+    let seed = (meeting * 13 + student * 29) % 100;
     let (colour, texts): (_, &[&str]) = match seed {
         0..35 => return Rating::default(),
         35..65 => (Colour::Green, &GREEN),

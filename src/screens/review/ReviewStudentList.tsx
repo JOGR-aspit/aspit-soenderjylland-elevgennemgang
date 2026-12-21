@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
-import type { Review, ReviewStudent } from '../../api';
+import type { ReviewList, ReviewStudent } from '../../api';
 import { SCALES } from '../../components/scales';
 import { StatusSwatch } from '../../components/StatusSwatch';
 import type { SemesterGroup } from '../semesterGroups';
@@ -10,17 +10,22 @@ import { swatchLabel } from '../../text/colours';
 import { LACKS_WELLBEING, progressText } from './reviewText';
 
 interface ReviewStudentListProps {
-  review: Review;
+  list: ReviewList;
+  /** The date the screen was read on, which the swatches' colours are
+   * from. */
+  today: string;
   groups: readonly SemesterGroup<ReviewStudent>[];
   currentId: number | undefined;
   onSelect: (studentId: number) => void;
 }
 
-/** The students in the review, grouped by semester on the review date, with
- * the colours recorded so far, Trivsel then Parathed (DESIGN.md Student
- * List, review screen). The order never changes during a review. */
+/** Every current student who has started, grouped by semester today, with
+ * the colours of their vurdering from today, Trivsel then Parathed
+ * (DESIGN.md Student List, review screen). The order never changes while
+ * the screen is open. */
 export function ReviewStudentList({
-  review,
+  list,
+  today,
   groups,
   currentId,
   onSelect,
@@ -35,10 +40,10 @@ export function ReviewStudentList({
   return (
     <nav aria-label="Elever i gennemgangen" className={styles.list}>
       <p className={styles.progress}>
-        {review.progress.complete && (
+        {list.progress.complete && (
           <Check aria-hidden="true" className={styles.doneIcon} />
         )}
-        {progressText(review.progress)}
+        {progressText(list.progress)}
       </p>
       {groups.map((group) => (
         <section
@@ -77,7 +82,7 @@ export function ReviewStudentList({
                           label={swatchLabel(
                             scale,
                             student.colours[scale],
-                            review.heldOn,
+                            today,
                           )}
                         />
                       ))}

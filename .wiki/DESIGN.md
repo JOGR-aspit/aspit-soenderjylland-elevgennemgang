@@ -229,13 +229,14 @@ The people using the app are teachers and staff, not IT people. Every text in th
 
 | Concept | Write | Never write |
 | --- | --- | --- |
-| The SQLite database file | filen, filen med jeres elever og gennemgange | databasefil, database, datafil |
+| The SQLite database file | filen, filen med jeres elever og vurderinger | databasefil, database, datafil |
 | Choosing another database file | Brug en anden fil | Skift databasefil |
 | Archived students | tidligere elever | arkiverede elever |
 | Archiving / restoring | Flyt til tidligere elever / Flyt tilbage | Arkivér / Gendan |
 | Active students | nuværende elever | aktive elever |
-| A review meeting and its record | gennemgang | session, runde |
-| One student's record in a review | vurdering | entry, post, registrering |
+| A meeting where the staff go through the students, which the app does not store | gennemgang; the review screen is "Gennemgang" | session, runde |
+| One student's record, with its date | vurdering | entry, post, registrering, gennemgang |
+| Starting a student's vurdering | Start ny vurdering | Ny gennemgang, Opret vurdering |
 | Status colour | farve (Grøn, Gul, Rød) | status, niveau |
 | The two things a student is rated on | Trivsel, Parathed (the user's names; "trivslen" and "paratheden" in a sentence) | Velbefindende, Jobparathed, Kategori |
 | A scale's text in an entry | Opsummering (for screen readers "Opsummering af trivsel"); hint "Skriv om elevens trivsel" | Kommentar, Note |
@@ -249,16 +250,16 @@ The people using the app are teachers and staff, not IT people. Every text in th
 | Light or dark appearance | Tema: Lys, Mørk | Farvetema (farve means a student's colour) |
 | Adding a student | Tilføj elev | Opret elev, Ny elev |
 | Changing a student's name or start | Redigér | Ret, Opdatér |
-| Correcting a review's date (a mistake, not an edit of content) | Ret dato | Redigér dato |
-| The two sides of the review screen | Forrige vurdering, Ny vurdering | Sidste gang, Denne gang |
-| A review where every student has a Trivsel colour | Alle 25 elever har en farve for trivsel | Færdig, Afsluttet (the review stays open for corrections) |
+| Correcting a vurdering's date (a mistake, not an edit of content) | Ret dato | Redigér dato |
+| The panels of the review screen | Seneste vurdering without the editor; Forrige vurdering and Ny vurdering with it | Sidste gang, Denne gang |
+| A day on which every student has a Trivsel colour | I dag har alle 25 elever fået en farve for trivsel | Færdig, Afsluttet (each latest vurdering stays open for corrections) |
 | A student's start term | Startede august 2025; Starter august 2027 before the start | Startdato, Optag |
 | Students who have not started yet | Starter senere | Kommende elever |
 | Leaving a dialog whose changes are already saved | Luk | Annuller (that leaves without changing anything) |
 | Saving despite a warning | Gem alligevel | Fortsæt, OK |
 | Every current student's recent colours | Overblik | Dashboard, Oversigt |
 | The action points of each student's latest vurdering | Handlinger (Fra hver elevs seneste vurdering) | Opgaveliste, To-do |
-| One student's earlier reviews | historik (Se historik) | log, tidslinje |
+| One student's earlier vurderinger | historik (Se historik) | log, tidslinje |
 | Leaving a history | Tilbage | Luk, Annuller |
 | A student whose colour got worse | Faldet | Forværret, Advarsel |
 | A member of the department's staff ([staff](features/staff.md)) | medarbejder; the list: Medarbejdere | personale, lærer (not all staff teach) |
@@ -286,11 +287,11 @@ One window with a fixed header and one content area. The header holds the AspIT 
 
 Content fills the window width; it is not clamped, because a projector is the only screen. Side padding is `gutter` (32 px). Related elements are separated by `stack-sm`, groups by `stack-md`, and sections by `stack-xl`. List rows are at least `row-height` (56 px) so a row is easy to point at in the conversation ("the third one").
 
-**Review screen:** a title row across the top: "Gennemgang 9. december 2026" (`headline-md`), the quiet button "Ret dato" with a calendar icon, and at the right the secondary button "Start ny gennemgang". Below it, a narrow column on the left lists the students in the review, grouped by semester, each with two small status swatches for the colours recorded so far, Trivsel then Parathed. The main area shows the current student: name (`headline-lg`), semester (`body-lg` `on-surface-variant`) and, on the same line, the Fokus button (Staff Button) with its shortcut "Alt+F" (`body-sm` `on-surface-variant`), wrapping in a narrow window. Then two columns side by side. The left column starts with the Trivsel strip and the Parathed strip for the 6 most recent reviews on one row, this one last, each after its scale's name, followed by the quiet button "Se historik" (history icon) and its shortcut "Alt+H" (`body-sm` `on-surface-variant`): on the same row while there are few reviews, on a row of its own under the strips once there are 6, and the strips wrap too in a narrow window. Every student shows the same reviews, so the button stays in place from student to student. Under them comes the previous entry (read-only, on `surface-container`). The right column is the new entry (on `surface`, with the inputs), which starts right under the name line.
+**Review screen:** a title row across the top with "Gennemgang" (`headline-md`) only: the screen lists every current student, and nothing is started for all of them at once ([individual-reviews](features/individual-reviews.md)). Below it, a narrow column on the left lists the students, grouped by semester today, each with two small status swatches for the colours of their vurdering from today, Trivsel then Parathed. The main area shows the current student: name (`headline-lg`), semester (`body-lg` `on-surface-variant`) and, on the same line, the Fokus button (Staff Button) with its shortcut "Alt+F" (`body-sm` `on-surface-variant`), wrapping in a narrow window. Then two columns side by side. The left column starts with the Trivsel strip and the Parathed strip, 6 places each for the student's most recent vurderinger on one row, newest last and blank places first, each after its scale's name, followed by the quiet button "Se historik" (history icon) and its shortcut "Alt+H" (`body-sm` `on-surface-variant`), on a row of its own under the strips, and the strips wrap too in a narrow window. Every student's strip has the same 6 places, so the button stays in place from student to student. Under them comes the stored vurdering (read-only, on `surface-container`): "Seneste vurdering" without the editor, "Forrige vurdering" with it. The right column is a Level 1 panel titled "Ny vurdering" (on `surface`), which starts right under the name line: without the editor it holds "Start ny vurdering" (primary, add icon) with "Alt+N" beside it and "Vurderingen får dagens dato, 9. december 2026." under it (`body-md` `on-surface-variant`); with the editor, the editor takes its place, with the vurdering's date under the title (`label-lg` `on-surface-variant`). Starting a vurdering changes only the left panel's title and the right panel's content, so the room's eyes stay where they were.
 
 The view fills the window below the header, and the list and the current student each scroll on their own, so moving to a student far down the list never moves the editor. The list column is `clamp(18rem, 22vw, 24rem)` wide: 24 rem on the projector, narrower at the 1280 px minimum, so the entry column keeps room for the three colours side by side. At 1920 × 1080 the whole new entry fits without scrolling, down to the empty action point field after one action point, also with Fokus on the name line and two staff responsible for that action point. That is why the strips sit in the left column: on a row of their own under the name they pushed the new entry 63 px too far down.
 
-**Review start view:** before the first review, the screen has the title "Gennemgang" and a Level 1 panel: "Ingen gennemgange endnu" (`headline-sm`), "Vælg Start ny gennemgang, når I er klar til at gennemgå eleverne." and the primary button "Start ny gennemgang" with the add icon. Without students who can take part, the button is disabled and described by "Der er ingen elever at gennemgå. Tilføj elever under Elever."
+**Review screen without students:** with no current student who has started, the screen has the title "Gennemgang" and the empty state "Der er ingen elever at gennemgå" (`headline-sm`) with "Tilføj elever under Elever."
 
 **Overview:** the title "Overblik" (`headline-md`) with the toggle "Trivsel" / "Parathed" after it (the segmented control of the Theme Switch, named "Vis farver for"), then a table in a Level 1 panel that fills the window below the header and scrolls on its own. The header row has "Elev", the swatch columns without a heading, and "Seneste vurdering" (`label-md` `on-surface-variant`), and stays at the top while the rows scroll: each student has their own vurderinger, so a column stands for no single date. Semester headings (`label-lg`, as `h2`) head each group, semester 1 first and "Starter senere" last. Each row is at least `row-height`: the name (`body-md`, 30 % of the width, as in the Elever list), 6 places with a centred 28 px swatch for each of the student's most recent vurderinger, newest in the last column and blank places first for a student with fewer, so the newest colours line up; then the date of their latest vurdering in the short format (`body-md` `on-surface-variant`, so the column stays narrow), and the drop marker. Each swatch's tooltip gives its scale, colour and date. The whole row opens the student's history: hover fills it with `surface-container` and shows a pointer, and the name is the row's button for the keyboard. The swatches and drop markers are those of the scale chosen; Trivsel when the app starts, and the choice holds while the window is open. When no vurdering shown has a colour on the chosen scale, "Ingen elever har fået en farve for parathed i deres seneste vurderinger." (`body-md` `on-surface-variant`) sits above the table. Before the first vurdering the text "Ingen vurderinger endnu." sits there instead, above a table of names and blank places.
 
@@ -352,7 +353,7 @@ A row of status swatches for one student on one scale, oldest left, newest right
 
 - **Content:** 6 places in the overview and on the review screen for the student's own most recent vurderinger, newest last (PRD FR-021), with blank places first for a student with fewer, so the newest colours line up across students; all the student's vurderinger in their history. A vurdering without a colour on the scale shows the empty variant ([overview-and-history](features/overview-and-history.md)).
 - **Anatomy:** a list of 28 px swatches `stack-sm` apart, named for screen readers by the scale ("Trivsel i de seneste gennemgange" on the review screen, "Parathed i vurderingerne" in a history). A blank place is an empty 28 px space, hidden from screen readers.
-- **Behaviour:** hovering or focusing a swatch shows the vurdering's date. On the review screen, the last swatch is the review in progress and changes as soon as a colour is chosen. In a student's history each swatch is a 44 px button without a frame (hover fills it with `surface-container-high`); choosing it scrolls that vurdering to the top of the entries and moves focus to it. The chosen entry shows the focus ring, also after a click, so the room sees which entry it is; a click into another entry's text moves focus without a ring.
+- **Behaviour:** hovering or focusing a swatch shows the vurdering's date. On the review screen with the editor open, the last swatch is the vurdering in the editor and changes as soon as a colour is chosen. In a student's history each swatch is a 44 px button without a frame (hover fills it with `surface-container-high`); choosing it scrolls that vurdering to the top of the entries and moves focus to it. The chosen entry shows the focus ring, also after a click, so the room sees which entry it is; a click into another entry's text moves focus without a ring.
 
 ### Drop Marker
 
@@ -365,20 +366,20 @@ Shown next to a student whose colour on the scale shown got worse at their lates
 
 The right-hand column of the review screen.
 
-- **Container:** a Level 1 panel titled "Ny vurdering" (`headline-sm`).
+- **Container:** a Level 1 panel titled "Ny vurdering" (`headline-sm`), with the vurdering's date under the title.
 - **Anatomy:** a group for Trivsel and one for Parathed, `stack-lg` apart, then the action point list "Handlinger". Each group is the scale's colour picker and, under its swatches, the scale's text (`body-lg`). Like an action point, the text has a hint ("Skriv om elevens trivsel") instead of a visible label of its own, because the scale's name heads the group; screen readers hear "Opsummering af trivsel". Tab goes from the Trivsel colours to the Trivsel text, the Parathed colours, the Parathed text and the action points.
 - **Texts:** `text-rows` (3) lines high, scrolling, not resizable, so nothing below moves while they are typed. Low enough that both groups and the first action point fit on the projector.
 - **Action points:** each action point is a single-line field with its Ansvarlig button (Staff Button, user-check icon) after it, and the list always ends with one empty field that is never saved, so Tab from the Parathed text always reaches an action point field. The button's place, at least as wide as the button without chips, is kept in every row, also the empty last one, so a field keeps its width when its first letter makes it an action point; a row whose button has chips gives its field less room. Alt+A in an action point with text opens its Staff Picker, titled "Ansvarlig for: Ring til mor", with the student's Fokus first under "Elevens fokus" and the rest under "Andre medarbejdere"; the button's tooltip names Alt+A. The empty field shows the hint "Skriv en handling"; for screen readers the fields are named "Handling 1", "Handling 2" … and "Ny handling". Typing in the empty field turns it into an action point and adds a new empty field below. Enter moves to the next field; Backspace in an empty field other than the last moves focus to the previous one (or the next, for the first), and leaving an empty field other than the last removes it.
 - **Limits:** a full field stops further typing, and a note says so in `body-sm` `on-surface-variant`: under the scale's name beside a full text ("Højst 2.000 tegn."), or at the end of the name's line where the name sits above the swatches; beside the label "Handlinger" for an action point ("En handling kan højst have 300 tegn."). The note uses space that is there anyway, so nothing moves when it appears.
-- **Behaviour:** Alt+↓ moves to the next student and Alt+↑ to the previous, keeping focus in the Trivsel text. Moving on saves the entry. A student can be left without an entry (PRD FR-016) by moving on without choosing a colour or typing anything. An entry with content but no Trivsel colour is kept and marked "Mangler trivsel" in the student list; Parathed may be left out, so nothing marks it ([trivsel-and-parathed](features/trivsel-and-parathed.md)).
+- **Behaviour:** Alt+↓ moves to the next student and Alt+↑ to the previous, with focus in the Trivsel text when that student's editor is open and otherwise on "Start ny vurdering". Moving on saves the vurdering. A student can be left without a vurdering (PRD FR-016) by moving on without Alt+N, or without choosing a colour or typing anything after it; the editor stays open for them while the window is open. An entry with content but no Trivsel colour is kept and marked "Mangler trivsel" in the student list; Parathed may be left out, so nothing marks it ([trivsel-and-parathed](features/trivsel-and-parathed.md)).
 
 ### Previous Entry
 
-The left-hand column of the review screen. Read-only.
+The stored vurdering in the left-hand column of the review screen. Read-only.
 
 - **Container:** `surface-container`, `DEFAULT` radius, no inputs.
-- **Anatomy:** the title "Forrige vurdering" (`headline-sm`); the review's date ("12. august 2026", `label-lg`); for Trivsel, then Parathed, the small status swatch with the scale and colour ("Trivsel: Gul", "Parathed: Ingen farve", `label-md`) and the scale's text in `body-lg` with its line breaks; then "Handlinger" (`label-md`) and the action points as a plain list, each followed by the Staff Chips of its responsible staff, `stack-md` after the text, or "Ingen handlinger".
-- **Empty state:** "Ingen tidligere gennemgang" for a student's first review.
+- **Anatomy:** the title (`headline-sm`): "Seneste vurdering", the student's latest, without the editor, and "Forrige vurdering", the one before the vurdering in the editor, with it; the vurdering's date ("12. august 2026", `label-lg`); for Trivsel, then Parathed, the small status swatch with the scale and colour ("Trivsel: Gul", "Parathed: Ingen farve", `label-md`) and the scale's text in `body-lg` with its line breaks; then "Handlinger" (`label-md`) and the action points as a plain list, each followed by the Staff Chips of its responsible staff, `stack-md` after the text, or "Ingen handlinger".
+- **Empty state:** "Ingen vurderinger endnu" for a student without any, and "Ingen tidligere vurdering" beside their first.
 - **Reuse:** each entry in a student's history has the same parts, with the date line as the entry's heading.
 
 ### Student List (review screen)
@@ -386,9 +387,9 @@ The left-hand column of the review screen. Read-only.
 The left column of the review screen.
 
 - **Container:** a Level 1 panel that scrolls on its own.
-- **Anatomy:** the progress line at the top (`label-lg`: "18 af 25 elever har en farve for trivsel", or "Alle 25 elever har en farve for trivsel" after a check icon in `primary` when every student has one), semester headings (`label-lg`), then one row per student with the name (`body-md`), "Mangler trivsel" under it (`body-sm` `on-surface-variant`) when the entry has content but no Trivsel colour, and at the right two small swatches `stack-sm` apart for the colours recorded so far in this review, Trivsel then Parathed (empty variant if none). Students whose start term was moved to after the review date come last, under "Ikke startet på gennemgangens dato".
+- **Anatomy:** the progress line at the top (`label-lg`: "I dag har 18 af 25 elever fået en farve for trivsel", or "I dag har alle 25 elever fået en farve for trivsel" after a check icon in `primary` when every student has one), semester headings (`label-lg`), then one row per student with the name (`body-md`), "Mangler trivsel" under it (`body-sm` `on-surface-variant`) when their vurdering from today has content but no Trivsel colour, and at the right two small swatches `stack-sm` apart for the colours of their vurdering from today, Trivsel then Parathed (empty variant if none).
 - **States:** the current student has a 4 px `primary` bar on the left edge, `primary-container` background and `on-primary-container` text. Hover uses `surface-container`.
-- **Behaviour:** clicking a row or using Alt+↑/↓ changes student and puts the cursor in the Trivsel text. The current row is scrolled into view. The list never reorders during a review.
+- **Behaviour:** clicking a row or using Alt+↑/↓ changes student and puts the cursor where the student starts: in the Trivsel text with the editor open, otherwise on "Start ny vurdering". The current row is scrolled into view. The list never reorders while the screen is open.
 
 ### Buttons
 
@@ -433,14 +434,6 @@ A strip under the header, under any save banner, when a backup could not be made
 
 - **Text:** "Der kunne ikke laves en sikkerhedskopi. Dine ændringer er stadig gemt." then the reason ("Mappen til sikkerhedskopierne kan ikke skrives i." or "Kopien kunne ikke laves.") and "Programmet prøver igen, næste gang filen åbnes.", with the backup folder below in `body-sm` `on-surface-variant` for whoever helps.
 - **Behaviour:** the secondary button "Skjul beskeden" hides it. Nothing needs doing during a meeting, so a strip that stayed for the whole session would only push the screen down; the next session tries again and shows it again if the backup still fails.
-
-### Start Review Dialog
-
-The confirmation before a review starts ([review](features/review.md)).
-
-- **Anatomy:** title "Start ny gennemgang"; the date field "Dato for gennemgangen" (today by default, the picker offering only days from the latest review to today); the question with the date in `headline-md`, following the field ("Start en ny gennemgang den 9. december 2026?"); when a review exists, "Når den nye gennemgang er startet, kan den forrige ikke længere rettes."; then "Start gennemgangen" (primary) and "Annuller" (secondary).
-- **Behaviour:** the date is the question's large text, so a wrong date is seen before anything is created. A date the core refuses shows its reason under the field. Cancelling creates nothing. The browser's own form check is off, because it would answer in English. The dialog opens once everything typed in the open review is saved; if something cannot be saved, it shows a problem notice ("Noget af det, du har skrevet, er ikke gemt endnu. Vælg Annuller og derefter Prøv igen øverst, før du starter en ny gennemgang.") and "Start gennemgangen" is disabled, because the open review becomes read-only once the new one starts.
-- **No students:** when no student can take part, "Start ny gennemgang" is disabled wherever it appears, described by "Der er ingen elever at gennemgå. Tilføj elever under Elever." In the review's title row, that text sits beside the button in `body-sm` `on-surface-variant`.
 
 ### Review Date Dialog
 

@@ -11,17 +11,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as api from '../../api';
 import type {
-  Colour,
+  DatedEntry,
   Entry,
-  PreviousEntry,
-  Review,
+  ReviewList,
   ReviewPage,
   ReviewStudent,
-  Strip,
 } from '../../api';
-import { coloursOf } from '../../components/scales';
 import { SAVE_DELAY_MS } from '../../components/useSaver';
-import { colours, entry, NO_COLOURS, point, rating } from '../../test/fixtures';
+import {
+  colours,
+  entry,
+  listAfterSave,
+  NO_COLOURS,
+  point,
+  rating,
+  reviewPageOf,
+  reviewStudent,
+  type StoredFor,
+} from '../../test/fixtures';
 import { MainShell } from '../MainShell';
 
 vi.mock('../../api', async (importOriginal) => {
@@ -29,8 +36,6 @@ vi.mock('../../api', async (importOriginal) => {
   return {
     ...actual,
     reviewPage: vi.fn(),
-    startReview: vi.fn(),
-    changeReviewDate: vi.fn(),
     saveEntry: vi.fn(),
     listStaff: vi.fn(() => Promise.resolve([])),
     setFocus: vi.fn(() => Promise.resolve()),
@@ -52,103 +57,36 @@ vi.mock('../../api', async (importOriginal) => {
 });
 
 const TODAY = '2026-12-09';
-const limits = { textMaxChars: 2000, actionPointMaxChars: 300 };
 
-/** A participant with a Trivsel colour, if given, and no Parathed. */
-function participant(
-  id: number,
-  name: string,
-  semester: number | null,
-  colour: Colour | null = null,
-): ReviewStudent {
-  return {
-    id,
-    name,
-    semester,
-    colours: colours(colour),
-    lacksWellbeing: false,
-    rated: colour !== null,
-  };
-}
+/** A vurdering dated today, which opens in the editor. */
+const today = (written: Entry): DatedEntry => ({ heldOn: TODAY, ...written });
 
-function reviewOf(
+/** A vurdering from 12 August. */
+const august = (written: Entry): DatedEntry => ({
+  heldOn: '2026-08-12',
+  ...written,
+});
+
+const pageWith = (
   students: ReviewStudent[],
-  { heldOn = TODAY, earliestDate = null as string | null, id = 1 } = {},
-): Review {
-  const coloured = students.filter(
-    ({ colours }) => colours.wellbeing !== null,
-  ).length;
-  return {
-    id,
-    heldOn,
-    earliestDate,
-    students,
-    progress: {
-      coloured,
-      total: students.length,
-      complete: students.length > 0 && coloured === students.length,
+  stored: Record<number, StoredFor> = {},
+) => reviewPageOf(students, stored, TODAY);
+
+/** Answers saves as the core does: with the student list, the student's
+ * colours taken from a saved vurdering dated today. */
+function answerSaves(list: ReviewList) {
+  let current = list;
+  vi.mocked(api.saveEntry).mockImplementation(
+    (studentId, heldOn, written, on) => {
+      current = listAfterSave(current, studentId, heldOn, written, on);
+      return Promise.resolve(current);
     },
-  };
-}
-
-interface Entries {
-  entry?: Entry;
-  previous?: PreviousEntry;
-  strip?: Strip;
-  focus?: number[];
-}
-
-function pageWith(
-  review: Review | null,
-  entries: Record<number, Entries> = {},
-  canStart = true,
-): ReviewPage {
-  return {
-    today: TODAY,
-    canStart,
-    limits,
-    earliestStartDate: review?.heldOn ?? null,
-    latest: review && {
-      review,
-      entries: review.students.map(({ id }) => ({
-        studentId: id,
-        entry: entries[id]?.entry ?? null,
-        previous: entries[id]?.previous ?? null,
-        strip: entries[id]?.strip ?? [],
-        focus: entries[id]?.focus ?? [],
-      })),
-    },
-  };
-}
-
-/** Answers saves as the core does: with the review's student list, the
- * student's colours and marker taken from the saved entry. */
-function answerSaves(review: Review) {
-  let current = review;
-  vi.mocked(api.saveEntry).mockImplementation((_review, studentId, entry) => {
-    const hasContent =
-      entry.wellbeing.text.trim() !== '' ||
-      entry.readiness.colour !== null ||
-      entry.readiness.text.trim() !== '' ||
-      entry.actionPoints.length > 0;
-    const students = current.students.map((student) =>
-      student.id === studentId
-        ? {
-            ...student,
-            colours: coloursOf(entry),
-            lacksWellbeing: entry.wellbeing.colour === null && hasContent,
-            rated: entry.wellbeing.colour !== null,
-          }
-        : student,
-    );
-    current = reviewOf(students, current);
-    return Promise.resolve(current);
-  });
+  );
 }
 
 async function showReview(page: ReviewPage, onUseAnotherFile = vi.fn()) {
   vi.mocked(api.reviewPage).mockResolvedValue(page);
-  if (page.latest) answerSaves(page.latest.review);
+  answerSaves(page.list);
   const user = userEvent.setup();
   render(
     <MainShell
@@ -166,12 +104,19 @@ async function showReview(page: ReviewPage, onUseAnotherFile = vi.fn()) {
   return user;
 }
 
-/** The entries saved for a student, oldest first. */
+/** Shows the review and starts a new vurdering for the first student. */
+async function showEditor(page: ReviewPage) {
+  const user = await showReview(page);
+  await user.keyboard(alt('n'));
+  return user;
+}
+
+/** The vurderinger saved for a student, oldest first. */
 function savedFor(studentId: number): Entry[] {
   return vi
     .mocked(api.saveEntry)
-    .mock.calls.filter(([, id]) => id === studentId)
-    .map(([, , entry]) => entry);
+    .mock.calls.filter(([id]) => id === studentId)
+    .map(([, , written]) => written);
 }
 
 const currentStudent = () =>
@@ -185,6 +130,9 @@ const wellbeingText = () =>
 const readinessText = () =>
   screen.getByRole('textbox', { name: 'Opsummering af parathed' });
 
+const startButton = () =>
+  screen.getByRole('button', { name: 'Start ny vurdering' });
+
 /** A colour in the picker of one scale. */
 const colourIn = (scale: 'Trivsel' | 'Parathed', name: string) =>
   within(screen.getByRole('group', { name: scale })).getByRole('radio', {
@@ -196,15 +144,13 @@ const rowOf = (name: string) =>
 
 const alt = (key: string) => `{Alt>}${key}{/Alt}`;
 
-const mads = participant(1, 'Mads Hansen', 3);
-const aase = participant(2, 'Åse Bøgh', 3);
-const bo = participant(3, 'Bo Berg', 1);
-const zenia = participant(4, 'Zenia Holm', 3);
+const mads = reviewStudent(1, 'Mads Hansen', 3);
+const aase = reviewStudent(2, 'Åse Bøgh', 3);
+const bo = reviewStudent(3, 'Bo Berg', 1);
+const zenia = reviewStudent(4, 'Zenia Holm', 3);
 
 beforeEach(() => {
   vi.mocked(api.saveEntry).mockReset();
-  vi.mocked(api.startReview).mockReset();
-  vi.mocked(api.changeReviewDate).mockReset();
   vi.mocked(api.closeWindow).mockClear();
   vi.mocked(api.onWindowClose).mockImplementation(() =>
     Promise.resolve(() => undefined),
@@ -221,165 +167,20 @@ function captureWindowClose() {
   return close;
 }
 
-describe('starting a review', () => {
-  it('confirms the date in large text before the first review starts', async () => {
-    const user = await showReview(pageWith(null));
-    const started = reviewOf([mads, bo]);
-    vi.mocked(api.startReview).mockResolvedValue({
-      outcome: 'started',
-      page: pageWith(started),
-    });
-    answerSaves(started);
-
-    expect(screen.getByText('Ingen gennemgange endnu')).toBeVisible();
-    await user.click(
-      screen.getByRole('button', { name: 'Start ny gennemgang' }),
-    );
-    const dialog = screen.getByRole('dialog', { name: 'Start ny gennemgang' });
-    expect(within(dialog).getByLabelText('Dato for gennemgangen')).toHaveValue(
-      TODAY,
-    );
-    expect(
-      within(dialog).getByText('Start en ny gennemgang den 9. december 2026?'),
-    ).toBeVisible();
-    expect(within(dialog).queryByText(/kan den forrige ikke/)).toBeNull();
-
-    await user.click(
-      within(dialog).getByRole('button', { name: 'Start gennemgangen' }),
-    );
-
-    expect(api.startReview).toHaveBeenCalledWith(TODAY);
-    expect(
-      await screen.findByRole('heading', {
-        level: 1,
-        name: 'Gennemgang 9. december 2026',
-      }),
-    ).toBeVisible();
-    expect(currentStudent()).toHaveTextContent('Bo Berg');
-    expect(wellbeingText()).toHaveFocus();
-  });
-
-  it('cannot start a review without students who can take part', async () => {
-    await showReview(pageWith(null, {}, false));
-
-    const start = screen.getByRole('button', { name: 'Start ny gennemgang' });
-    expect(start).toBeDisabled();
-    expect(start).toHaveAccessibleDescription(
-      'Der er ingen elever at gennemgå. Tilføj elever under Elever.',
-    );
-  });
-
-  it('shows why a date cannot be used, and cancelling starts nothing', async () => {
-    const user = await showReview(pageWith(null));
-    vi.mocked(api.startReview).mockResolvedValue({
-      outcome: 'invalidDate',
-      problem: 'afterToday',
-      earliest: null,
-    });
-
-    await user.click(
-      screen.getByRole('button', { name: 'Start ny gennemgang' }),
-    );
-    const dialog = screen.getByRole('dialog', { name: 'Start ny gennemgang' });
-    const date = within(dialog).getByLabelText('Dato for gennemgangen');
-    fireEvent.change(date, { target: { value: '2026-12-10' } });
-    expect(
-      within(dialog).getByText('Start en ny gennemgang den 10. december 2026?'),
-    ).toBeVisible();
-    await user.click(
-      within(dialog).getByRole('button', { name: 'Start gennemgangen' }),
-    );
-
-    expect(date).toHaveAccessibleDescription(
-      'Datoen kan ikke ligge efter i dag.',
-    );
-    await user.click(within(dialog).getByRole('button', { name: 'Annuller' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByText('Ingen gennemgange endnu')).toBeVisible();
-    expect(api.startReview).toHaveBeenCalledTimes(1);
-  });
-
-  it('says that the latest review can no longer be changed once a new one starts', async () => {
-    const user = await showReview(
-      pageWith(reviewOf([mads], { heldOn: '2026-08-12' })),
-    );
-
-    await user.click(
-      screen.getByRole('button', { name: 'Start ny gennemgang' }),
-    );
-
-    const dialog = screen.getByRole('dialog', { name: 'Start ny gennemgang' });
-    expect(
-      within(dialog).getByText(
-        'Når den nye gennemgang er startet, kan den forrige ikke længere rettes.',
-      ),
-    ).toBeVisible();
-    expect(
-      within(dialog).getByLabelText('Dato for gennemgangen'),
-    ).toHaveAttribute('min', '2026-08-12');
-  });
-});
-
-describe('starting a new review while one is open', () => {
-  it('saves what was typed in the open review first', async () => {
-    const user = await showReview(pageWith(reviewOf([mads])));
-
-    await user.type(wellbeingText(), 'Trives.');
-    await user.click(
-      screen.getByRole('button', { name: 'Start ny gennemgang' }),
-    );
-
-    await screen.findByRole('dialog', { name: 'Start ny gennemgang' });
-    expect(savedFor(1)).toEqual([entry(null, 'Trives.')]);
-  });
-
-  it('does not start while something typed is not saved', async () => {
-    const user = await showReview(pageWith(reviewOf([mads])));
-    vi.mocked(api.saveEntry).mockRejectedValue(new api.ApiError('cannotWrite'));
-
-    await user.type(wellbeingText(), 'Trives.');
-    await user.click(
-      screen.getByRole('button', { name: 'Start ny gennemgang' }),
-    );
-
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Start ny gennemgang',
-    });
-    expect(within(dialog).getByRole('alert')).toHaveTextContent(
-      'Noget af det, du har skrevet, er ikke gemt endnu.',
-    );
-    expect(
-      within(dialog).getByRole('button', { name: 'Start gennemgangen' }),
-    ).toBeDisabled();
-    expect(api.startReview).not.toHaveBeenCalled();
-  });
-
-  it('cannot start when no student can take part', async () => {
-    await showReview(pageWith(reviewOf([mads]), {}, false));
-
-    const start = screen.getByRole('button', { name: 'Start ny gennemgang' });
-    expect(start).toBeDisabled();
-    expect(start).toHaveAccessibleDescription(
-      'Der er ingen elever at gennemgå. Tilføj elever under Elever.',
-    );
-  });
-});
-
 describe('the review screen', () => {
-  it('groups the students by semester on the review date and opens the first without a colour', async () => {
-    const later = participant(5, 'Ny Elev', null);
+  it('lists every current student by semester without starting anything, and opens the first without a Trivsel colour today', async () => {
     await showReview(
-      pageWith(
-        reviewOf([
-          zenia,
-          mads,
-          { ...bo, colours: colours('green'), rated: true },
-          aase,
-          later,
-        ]),
-      ),
+      pageWith([zenia, mads, bo, aase], {
+        3: { latest: today(entry('green', 'Trives.')) },
+      }),
     );
 
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Gennemgang' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: /Start ny gennemgang/ }),
+    ).toBeNull();
     const list = screen.getByRole('navigation', {
       name: 'Elever i gennemgangen',
     });
@@ -387,11 +188,7 @@ describe('the review screen', () => {
       within(list)
         .getAllByRole('heading', { level: 2 })
         .map((heading) => heading.textContent),
-    ).toEqual([
-      '1. semester',
-      '3. semester',
-      'Ikke startet på gennemgangens dato',
-    ]);
+    ).toEqual(['1. semester', '3. semester']);
     const third = within(list).getByRole('region', { name: '3. semester' });
     expect(
       within(third)
@@ -399,76 +196,221 @@ describe('the review screen', () => {
         .map((row) => row.textContent),
     ).toEqual(['Mads Hansen', 'Zenia Holm', 'Åse Bøgh']);
     expect(
-      within(list).getByText('1 af 5 elever har en farve for trivsel'),
+      within(list).getByText(
+        'I dag har 1 af 4 elever fået en farve for trivsel',
+      ),
     ).toBeVisible();
     expect(currentStudent()).toHaveTextContent('Mads Hansen');
     expect(rowOf('Mads Hansen')).toHaveAttribute('aria-current', 'true');
     expect(screen.getByText('3. semester', { selector: 'p' })).toBeVisible();
-    expect(wellbeingText()).toHaveFocus();
+    expect(startButton()).toHaveFocus();
   });
 
-  it('shows the previous entry next to the new one, or says there is none', async () => {
+  it("shows a student's latest vurdering read-only, with their strips and Fokus, and stores nothing", async () => {
+    vi.mocked(api.listStaff).mockResolvedValueOnce([
+      { id: 1, name: 'Karen Søgaard', initials: 'KASØ', photo: null },
+    ]);
     const user = await showReview(
-      pageWith(reviewOf([mads, zenia]), {
+      pageWith([mads], {
         1: {
-          previous: {
-            heldOn: '2026-08-12',
-            ...entry(
+          latest: august(
+            entry(
               'yellow',
               'Sover dårligt.',
               ['Ring til mor'],
               rating('green', 'Klar til praktik.'),
             ),
-          },
+          ),
+          strip: [
+            null,
+            null,
+            null,
+            null,
+            null,
+            { heldOn: '2026-08-12', colours: colours('yellow', 'green') },
+          ],
+          focus: [1],
         },
       }),
     );
 
-    const previous = screen.getByRole('region', { name: 'Forrige vurdering' });
-    expect(within(previous).getByText('12. august 2026')).toBeVisible();
-    expect(within(previous).getByText('Trivsel: Gul')).toBeVisible();
+    const latest = screen.getByRole('region', { name: 'Seneste vurdering' });
+    expect(within(latest).getByText('12. august 2026')).toBeVisible();
+    expect(within(latest).getByText('Trivsel: Gul')).toBeVisible();
+    expect(within(latest).getByText('Sover dårligt.')).toBeVisible();
+    expect(within(latest).getByText('Parathed: Grøn')).toBeVisible();
+    expect(within(latest).getByText('Klar til praktik.')).toBeVisible();
+    expect(within(latest).getByText('Ring til mor')).toBeVisible();
     expect(
-      within(previous)
-        .getAllByRole('img')
-        .map((swatch) => swatch.getAttribute('title')),
-    ).toEqual([
-      'Trivsel: Gul, 12. august 2026',
-      'Parathed: Grøn, 12. august 2026',
-    ]);
-    expect(within(previous).getByText('Sover dårligt.')).toBeVisible();
-    expect(within(previous).getByText('Parathed: Grøn')).toBeVisible();
-    expect(within(previous).getByText('Klar til praktik.')).toBeVisible();
-    expect(within(previous).getByText('Ring til mor')).toBeVisible();
+      screen.getByRole('list', { name: 'Trivsel i de seneste vurderinger' }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: /^Fokus:/ }),
+    ).toHaveAccessibleName('Fokus: Karen Søgaard');
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(
+      screen.getByText('Vurderingen får dagens dato, 9. december 2026.'),
+    ).toBeVisible();
+    expect(screen.getByText('Alt+N')).toBeVisible();
 
-    await user.keyboard(alt('{ArrowDown}'));
+    await user.keyboard(alt('1'));
+    await user.keyboard(alt('4'));
+
+    expect(api.saveEntry).not.toHaveBeenCalled();
+    expect(screen.queryByRole('group', { name: 'Trivsel' })).toBeNull();
+  });
+
+  it('says so for a student without vurderinger', async () => {
+    await showReview(pageWith([mads]));
 
     expect(
       within(
-        screen.getByRole('region', { name: 'Forrige vurdering' }),
-      ).getByText('Ingen tidligere gennemgang'),
+        screen.getByRole('region', { name: 'Seneste vurdering' }),
+      ).getByText('Ingen vurderinger endnu'),
     ).toBeVisible();
+    expect(startButton()).toBeVisible();
   });
 
-  it('says so when every student has a colour', async () => {
+  it('says so when there is no student to review', async () => {
+    await showReview(pageWith([]));
+
+    expect(
+      screen.getByRole('heading', { name: 'Der er ingen elever at gennemgå' }),
+    ).toBeVisible();
+    expect(screen.getByText('Tilføj elever under Elever.')).toBeVisible();
+  });
+
+  it('says so when every student has a Trivsel colour today', async () => {
     await showReview(
-      pageWith(
-        reviewOf([
-          { ...mads, colours: colours('green'), rated: true },
-          { ...bo, colours: colours('red'), rated: true },
-        ]),
-      ),
+      pageWith([mads, bo], {
+        1: { latest: today(entry('green', '')) },
+        3: { latest: today(entry('red', '')) },
+      }),
     );
 
     expect(
-      screen.getByText('Alle 2 elever har en farve for trivsel'),
+      screen.getByText('I dag har alle 2 elever fået en farve for trivsel'),
     ).toBeVisible();
     expect(currentStudent()).toHaveTextContent('Bo Berg');
   });
 });
 
+describe('starting a new vurdering', () => {
+  it('opens an empty editor dated today with the latest vurdering beside it, and the cursor in the Trivsel text', async () => {
+    const user = await showReview(
+      pageWith([mads], {
+        1: { latest: august(entry('yellow', 'Sover dårligt.')) },
+      }),
+    );
+
+    await user.click(startButton());
+
+    const editor = screen.getByRole('region', { name: 'Ny vurdering' });
+    expect(within(editor).getByText('9. december 2026')).toBeVisible();
+    expect(wellbeingText()).toHaveFocus();
+    expect(wellbeingText()).toHaveValue('');
+    const previous = screen.getByRole('region', { name: 'Forrige vurdering' });
+    expect(within(previous).getByText('12. august 2026')).toBeVisible();
+    expect(within(previous).getByText('Sover dårligt.')).toBeVisible();
+    expect(
+      screen.queryByRole('region', { name: 'Seneste vurdering' }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Start ny vurdering' }),
+    ).toBeNull();
+    expect(api.saveEntry).not.toHaveBeenCalled();
+  });
+
+  it('starts with Alt+N, and says there is nothing before a first vurdering', async () => {
+    const user = await showReview(pageWith([mads]));
+
+    await user.keyboard(alt('n'));
+
+    expect(wellbeingText()).toHaveFocus();
+    expect(
+      within(
+        screen.getByRole('region', { name: 'Forrige vurdering' }),
+      ).getByText('Ingen tidligere vurdering'),
+    ).toBeVisible();
+  });
+
+  it('stores the vurdering at the first change, named by the student and its date', async () => {
+    const user = await showEditor(pageWith([mads]));
+
+    await user.keyboard(alt('2'));
+
+    await waitFor(() => {
+      expect(api.saveEntry).toHaveBeenLastCalledWith(
+        1,
+        TODAY,
+        entry('yellow', ''),
+        TODAY,
+      );
+    });
+    expect(
+      within(rowOf('Mads Hansen')).getByRole('img', {
+        name: 'Trivsel: Gul, 9. december 2026',
+      }),
+    ).toBeVisible();
+  });
+
+  it('stores nothing when the user moves on without a change, and keeps the editor open for the student', async () => {
+    const user = await showEditor(pageWith([mads, zenia]));
+
+    await user.keyboard(alt('{ArrowDown}'));
+    expect(currentStudent()).toHaveTextContent('Zenia Holm');
+    expect(startButton()).toHaveFocus();
+    await user.keyboard(alt('{ArrowUp}'));
+
+    expect(api.saveEntry).not.toHaveBeenCalled();
+    expect(wellbeingText()).toHaveFocus();
+    expect(
+      screen.getByRole('region', { name: 'Forrige vurdering' }),
+    ).toBeVisible();
+  });
+
+  it('opens a student whose latest vurdering is dated today with it in the editor, and offers no new one', async () => {
+    const user = await showReview(
+      pageWith([mads], {
+        1: {
+          latest: today(entry('red', 'I dag.', ['Ring til mor'])),
+          previous: august(entry('green', 'August.')),
+        },
+      }),
+    );
+
+    expect(wellbeingText()).toHaveValue('I dag.');
+    expect(wellbeingText()).toHaveFocus();
+    expect(colourIn('Trivsel', 'Rød')).toBeChecked();
+    expect(screen.getByRole('textbox', { name: 'Handling 1' })).toHaveValue(
+      'Ring til mor',
+    );
+    expect(
+      within(
+        screen.getByRole('region', { name: 'Forrige vurdering' }),
+      ).getByText('August.'),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Start ny vurdering' }),
+    ).toBeNull();
+
+    await user.keyboard(alt('n'));
+    await user.type(wellbeingText(), ' Rettet.');
+
+    await waitFor(() => {
+      expect(api.saveEntry).toHaveBeenLastCalledWith(
+        1,
+        TODAY,
+        entry('red', 'I dag. Rettet.', ['Ring til mor']),
+        TODAY,
+      );
+    });
+  });
+});
+
 describe('recording a student', () => {
   it('chooses and clears a colour with Alt+1, Alt+2 and Alt+3 while typing, and saves it at once', async () => {
-    const user = await showReview(pageWith(reviewOf([mads])));
+    const user = await showEditor(pageWith([mads]));
 
     await user.type(wellbeingText(), 'Trives');
     await user.keyboard(alt('2'));
@@ -480,11 +422,6 @@ describe('recording a student', () => {
     await waitFor(() => {
       expect(savedFor(1).at(-1)).toEqual(entry('yellow', 'Trives'));
     });
-    expect(
-      within(rowOf('Mads Hansen')).getByRole('img', {
-        name: 'Trivsel: Gul, 9. december 2026',
-      }),
-    ).toBeVisible();
 
     await user.keyboard(alt('3'));
     expect(colourIn('Trivsel', 'Rød')).toBeChecked();
@@ -496,7 +433,7 @@ describe('recording a student', () => {
   });
 
   it('chooses and clears a Parathed colour with Alt+4, Alt+5 and Alt+6, apart from Trivsel', async () => {
-    const user = await showReview(pageWith(reviewOf([mads])));
+    const user = await showEditor(pageWith([mads]));
 
     await user.keyboard(alt('1'));
     await user.keyboard(alt('6'));
@@ -526,7 +463,7 @@ describe('recording a student', () => {
   });
 
   it('counts a student with only Parathed as lacking Trivsel', async () => {
-    const user = await showReview(pageWith(reviewOf([mads, zenia])));
+    const user = await showEditor(pageWith([mads, zenia]));
 
     await user.keyboard(alt('5'));
 
@@ -534,12 +471,12 @@ describe('recording a student', () => {
       await within(rowOf('Mads Hansen')).findByText('Mangler trivsel'),
     ).toBeVisible();
     expect(
-      screen.getByText('0 af 2 elever har en farve for trivsel'),
+      screen.getByText('I dag har 0 af 2 elever fået en farve for trivsel'),
     ).toBeVisible();
   });
 
   it('moves through Trivsel, Parathed and the action points with Tab', async () => {
-    const user = await showReview(pageWith(reviewOf([mads])));
+    const user = await showEditor(pageWith([mads]));
     expect(wellbeingText()).toHaveFocus();
 
     await user.tab();
@@ -564,7 +501,7 @@ describe('recording a student', () => {
   });
 
   it('lets AltGr+2 type "@" and AltGr+4 "$" without changing a colour', async () => {
-    await showReview(pageWith(reviewOf([mads])));
+    await showEditor(pageWith([mads]));
 
     const notPrevented = fireEvent.keyDown(wellbeingText(), {
       key: '@',
@@ -588,7 +525,7 @@ describe('recording a student', () => {
   });
 
   it('chooses a colour with the mouse too, and clears it by choosing it again', async () => {
-    const user = await showReview(pageWith(reviewOf([mads])));
+    const user = await showEditor(pageWith([mads]));
     const green = colourIn('Parathed', 'Grøn');
 
     await user.click(green);
@@ -598,7 +535,7 @@ describe('recording a student', () => {
   });
 
   it('keeps one empty action point field: Enter moves on, Backspace removes an empty one', async () => {
-    const user = await showReview(pageWith(reviewOf([mads])));
+    const user = await showEditor(pageWith([mads]));
 
     await user.click(readinessText());
     await user.tab();
@@ -627,10 +564,8 @@ describe('recording a student', () => {
 
   it('removes an emptied action point when it is left', async () => {
     const user = await showReview(
-      pageWith(reviewOf([mads]), {
-        1: {
-          entry: entry('red', '', ['Ring til mor', 'Følg op']),
-        },
+      pageWith([mads], {
+        1: { latest: today(entry('red', '', ['Ring til mor', 'Følg op'])) },
       }),
     );
 
@@ -644,8 +579,8 @@ describe('recording a student', () => {
     ).toEqual(['Følg op', '']);
   });
 
-  it('marks an entry with text but no Trivsel colour in the list', async () => {
-    const user = await showReview(pageWith(reviewOf([mads, zenia])));
+  it('marks a vurdering with text but no Trivsel colour in the list', async () => {
+    const user = await showEditor(pageWith([mads, zenia]));
 
     await user.type(wellbeingText(), 'Ikke drøftet færdig.');
     await user.keyboard(alt('{ArrowDown}'));
@@ -657,11 +592,7 @@ describe('recording a student', () => {
 
   it('stops typing at the limit and says so under the scale name', async () => {
     const user = await showReview(
-      pageWith(reviewOf([mads]), {
-        1: {
-          entry: entry(null, 'x'.repeat(1999)),
-        },
-      }),
+      pageWith([mads], { 1: { latest: today(entry(null, 'x'.repeat(1999))) } }),
     );
 
     await user.type(wellbeingText(), 'yz');
@@ -673,9 +604,9 @@ describe('recording a student', () => {
 
   it('stops the Parathed text at the limit too', async () => {
     const user = await showReview(
-      pageWith(reviewOf([mads]), {
+      pageWith([mads], {
         1: {
-          entry: entry(null, '', [], rating(null, 'x'.repeat(1999))),
+          latest: today(entry(null, '', [], rating(null, 'x'.repeat(1999)))),
         },
       }),
     );
@@ -691,18 +622,16 @@ describe('recording a student', () => {
 describe('an action point at its limit', () => {
   it('stops typing and says so beside the label', async () => {
     const user = await showReview(
-      pageWith(reviewOf([mads]), {
-        1: {
-          entry: entry('red', '', ['x'.repeat(299)]),
-        },
+      pageWith([mads], {
+        1: { latest: today(entry('red', '', ['x'.repeat(299)])) },
       }),
     );
-    const point = screen.getByRole('textbox', { name: 'Handling 1' });
+    const field = screen.getByRole('textbox', { name: 'Handling 1' });
 
-    await user.type(point, 'yz');
+    await user.type(field, 'yz');
 
-    expect(point).toHaveValue(`${'x'.repeat(299)}y`);
-    expect(point).toHaveAccessibleDescription(
+    expect(field).toHaveValue(`${'x'.repeat(299)}y`);
+    expect(field).toHaveAccessibleDescription(
       'En handling kan højst have 300 tegn.',
     );
   });
@@ -710,7 +639,7 @@ describe('an action point at its limit', () => {
 
 describe('moving between students', () => {
   it('moves with Alt+↓ and Alt+↑, saves the student being left at once, and stops at the ends', async () => {
-    const user = await showReview(pageWith(reviewOf([mads, zenia])));
+    const user = await showEditor(pageWith([mads, zenia]));
 
     await user.keyboard(alt('{ArrowUp}'));
     expect(currentStudent()).toHaveTextContent('Mads Hansen');
@@ -719,8 +648,7 @@ describe('moving between students', () => {
     await user.keyboard(alt('{ArrowDown}'));
     expect(savedFor(1)).toEqual([entry(null, 'Trives.')]);
     expect(currentStudent()).toHaveTextContent('Zenia Holm');
-    expect(wellbeingText()).toHaveFocus();
-    expect(wellbeingText()).toHaveValue('');
+    expect(startButton()).toHaveFocus();
 
     await user.keyboard(alt('{ArrowDown}'));
     expect(currentStudent()).toHaveTextContent('Zenia Holm');
@@ -728,10 +656,13 @@ describe('moving between students', () => {
     await user.keyboard(alt('{ArrowUp}'));
     expect(currentStudent()).toHaveTextContent('Mads Hansen');
     expect(wellbeingText()).toHaveValue('Trives.');
+    expect(wellbeingText()).toHaveFocus();
   });
 
-  it('opens a student clicked in the list, with the cursor in the summary', async () => {
-    const user = await showReview(pageWith(reviewOf([mads, zenia])));
+  it('opens a student clicked in the list, with the cursor where they start', async () => {
+    const user = await showReview(
+      pageWith([mads, zenia], { 4: { latest: today(entry('green', '')) } }),
+    );
 
     await user.click(rowOf('Zenia Holm'));
 
@@ -739,23 +670,24 @@ describe('moving between students', () => {
     expect(wellbeingText()).toHaveFocus();
   });
 
-  it('runs a full review of five students with the keyboard only, with and without Parathed, leaving one without an entry', async () => {
+  it('runs a meeting of five students with the keyboard only, with and without Parathed, skipping one', async () => {
     const students = [
-      participant(1, 'Anna Andersen', 1),
-      participant(2, 'Bo Berg', 1),
-      participant(3, 'Carl Clausen', 2),
-      participant(4, 'Dorte Dahl', 2),
-      participant(5, 'Erik Eriksen', 3),
+      reviewStudent(1, 'Anna Andersen', 1),
+      reviewStudent(2, 'Bo Berg', 1),
+      reviewStudent(3, 'Carl Clausen', 2),
+      reviewStudent(4, 'Dorte Dahl', 2),
+      reviewStudent(5, 'Erik Eriksen', 3),
     ];
-    const user = await showReview(pageWith(reviewOf(students)));
+    const user = await showReview(pageWith(students));
 
-    /** Trivsel, then Parathed if given, then one action point. */
+    /** Alt+N, Trivsel, then Parathed if given, then one action point. */
     const record = async (
       colourKey: string,
       text: string,
       readiness: [string, string] | null,
-      point: string,
+      actionPoint: string,
     ) => {
+      await user.keyboard(alt('n'));
       await user.keyboard(alt(colourKey));
       await user.keyboard(text);
       if (readiness) await user.keyboard(alt(readiness[0]));
@@ -763,7 +695,7 @@ describe('moving between students', () => {
       await user.tab();
       if (readiness) await user.keyboard(readiness[1]);
       await user.tab();
-      await user.keyboard(`${point}{Enter}`);
+      await user.keyboard(`${actionPoint}{Enter}`);
       await user.keyboard(alt('{ArrowDown}'));
     };
     await record('1', 'Trives.', ['4', 'Klar til praktik.'], 'Følg op');
@@ -771,6 +703,7 @@ describe('moving between students', () => {
     // Carl is not discussed this time.
     await user.keyboard(alt('{ArrowDown}'));
     await record('3', 'Mistrives.', ['6', 'Ikke klar.'], 'Tal med UU');
+    await user.keyboard(alt('n'));
     await user.keyboard(alt('2'));
     await user.keyboard('Bedre.');
 
@@ -791,8 +724,14 @@ describe('moving between students', () => {
       entry('red', 'Mistrives.', ['Tal med UU'], rating('red', 'Ikke klar.')),
     );
     expect(
-      screen.getByText('4 af 5 elever har en farve for trivsel'),
+      screen.getByText('I dag har 4 af 5 elever fået en farve for trivsel'),
     ).toBeVisible();
+
+    // Back at a student, their editor shows what was typed.
+    await user.click(rowOf('Bo Berg'));
+    expect(wellbeingText()).toHaveValue('Træt.');
+    await user.click(rowOf('Carl Clausen'));
+    expect(startButton()).toHaveFocus();
   });
 });
 
@@ -805,8 +744,9 @@ describe('saving', () => {
   });
 
   it('sends typed text within a second, without a save action', async () => {
-    vi.mocked(api.reviewPage).mockResolvedValue(pageWith(reviewOf([mads])));
-    answerSaves(reviewOf([mads]));
+    const page = pageWith([mads], { 1: { latest: today(entry(null, 'x')) } });
+    vi.mocked(api.reviewPage).mockResolvedValue(page);
+    answerSaves(page.list);
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     render(
       <MainShell
@@ -822,13 +762,13 @@ describe('saving', () => {
     );
     await screen.findByRole('heading', { level: 1 });
 
-    await user.type(wellbeingText(), 'Trives');
+    await user.type(wellbeingText(), ' Trives');
     expect(screen.getByText('Gemmer …')).toBeVisible();
     expect(api.saveEntry).not.toHaveBeenCalled();
 
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
 
-    expect(savedFor(1)).toEqual([entry(null, 'Trives')]);
+    expect(savedFor(1)).toEqual([entry(null, 'x Trives')]);
     expect(await screen.findByText('Gemt')).toBeVisible();
 
     await user.type(readinessText(), 'Klar');
@@ -836,14 +776,14 @@ describe('saving', () => {
     await act(() => vi.advanceTimersByTimeAsync(SAVE_DELAY_MS));
 
     expect(savedFor(1).at(-1)).toEqual(
-      entry(null, 'Trives', [], rating(null, 'Klar')),
+      entry(null, 'x Trives', [], rating(null, 'Klar')),
     );
   });
 });
 
 describe('a save that fails', () => {
   it('keeps the typed text, shows Ikke gemt, and retries on the next change', async () => {
-    const user = await showReview(pageWith(reviewOf([mads, zenia])));
+    const user = await showEditor(pageWith([mads, zenia]));
     const answer = vi.mocked(api.saveEntry).getMockImplementation();
     vi.mocked(api.saveEntry).mockRejectedValue(new api.ApiError('cannotWrite'));
 
@@ -861,9 +801,10 @@ describe('a save that fails', () => {
     expect(wellbeingText()).toHaveValue('Trives.');
 
     // The file can be written again: the next change, here for another
-    // student, also sends Mads's entry.
+    // student, also sends Mads's vurdering.
     if (answer) vi.mocked(api.saveEntry).mockImplementation(answer);
     await user.keyboard(alt('{ArrowDown}'));
+    await user.keyboard(alt('n'));
     await user.keyboard(alt('1'));
 
     await waitFor(() => {
@@ -874,7 +815,7 @@ describe('a save that fails', () => {
   });
 
   it('tries again from the banner', async () => {
-    const user = await showReview(pageWith(reviewOf([mads])));
+    const user = await showEditor(pageWith([mads]));
     const answer = vi.mocked(api.saveEntry).getMockImplementation();
     vi.mocked(api.saveEntry).mockRejectedValue(new api.ApiError('cannotWrite'));
     await user.keyboard(alt('2'));
@@ -890,90 +831,63 @@ describe('a save that fails', () => {
   });
 });
 
-describe('changing the date', () => {
-  it('moves the latest review to a corrected date, and its semesters follow', async () => {
-    const user = await showReview(
-      pageWith(reviewOf([mads], { earliestDate: '2026-08-12' })),
-    );
-    vi.mocked(api.changeReviewDate).mockResolvedValueOnce({
-      outcome: 'invalidDate',
-      problem: 'beforeEarlier',
-      earliest: '2026-08-12',
-    });
-
-    await user.click(screen.getByRole('button', { name: 'Ret dato' }));
-    const dialog = screen.getByRole('dialog', { name: 'Ret dato' });
-    const date = within(dialog).getByLabelText('Dato for gennemgangen');
-    expect(date).toHaveValue(TODAY);
-    expect(date).toHaveAttribute('min', '2026-08-12');
-    expect(date).toHaveAttribute('max', TODAY);
-    fireEvent.change(date, { target: { value: '2026-08-01' } });
-    await user.click(within(dialog).getByRole('button', { name: 'Gem dato' }));
-
-    expect(date).toHaveAccessibleDescription(
-      'Datoen kan ikke ligge før 12. august 2026, hvor den forrige gennemgang blev holdt.',
-    );
-
-    vi.mocked(api.changeReviewDate).mockResolvedValueOnce({
-      outcome: 'changed',
-      review: reviewOf([{ ...mads, semester: 2 }], {
-        heldOn: '2026-08-13',
-        earliestDate: '2026-08-12',
-      }),
-    });
-    fireEvent.change(date, { target: { value: '2026-08-13' } });
-    await user.click(within(dialog).getByRole('button', { name: 'Gem dato' }));
-
-    expect(api.changeReviewDate).toHaveBeenLastCalledWith(1, '2026-08-13');
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(
-      screen.getByRole('heading', {
-        level: 1,
-        name: 'Gennemgang 13. august 2026',
-      }),
-    ).toBeVisible();
-    expect(screen.getByRole('region', { name: '2. semester' })).toBeVisible();
-  });
-});
-
 describe('the colour history strips', () => {
   const strip = (scale: 'Trivsel' | 'Parathed') =>
-    screen.getByRole('list', { name: `${scale} i de seneste gennemgange` });
+    screen.getByRole('list', { name: `${scale} i de seneste vurderinger` });
   const swatches = (scale: 'Trivsel' | 'Parathed') =>
     within(strip(scale))
       .getAllByRole('img')
       .map((swatch) => swatch.getAttribute('aria-label'));
+  const places = (scale: 'Trivsel' | 'Parathed') =>
+    within(strip(scale)).getAllByRole('listitem', { hidden: true });
 
-  it("shows the student's recent colours on each scale and follows the colours as they are chosen", async () => {
-    const user = await showReview(
-      pageWith(reviewOf([mads]), {
+  const march = { heldOn: '2026-03-10', colours: colours('green', 'red') };
+  const augustSwatch = { heldOn: '2026-08-12', colours: NO_COLOURS };
+
+  it("shows the student's six most recent vurderinger without the editor", async () => {
+    await showReview(
+      pageWith([mads], {
         1: {
-          strip: [
-            null,
-            { heldOn: '2026-03-10', colours: colours('green', 'red') },
-            { heldOn: '2026-08-12', colours: NO_COLOURS },
-          ],
+          latest: august(entry(null, 'August.')),
+          strip: [null, null, null, null, march, augustSwatch],
         },
       }),
     );
 
+    expect(places('Trivsel')).toHaveLength(6);
+    expect(swatches('Trivsel')).toEqual([
+      'Trivsel: Grøn, 10. marts 2026',
+      'Trivsel: Ingen farve, 12. august 2026',
+    ]);
+    expect(swatches('Parathed')).toEqual([
+      'Parathed: Rød, 10. marts 2026',
+      'Parathed: Ingen farve, 12. august 2026',
+    ]);
+  });
+
+  it('ends with a new vurdering, which follows the colours as they are chosen', async () => {
+    const user = await showReview(
+      pageWith([mads], {
+        1: {
+          latest: august(entry(null, 'August.')),
+          strip: [null, null, null, null, march, augustSwatch],
+          stripBeforeNew: [null, null, null, march, augustSwatch],
+        },
+      }),
+    );
+
+    await user.keyboard(alt('n'));
+
+    expect(places('Trivsel')).toHaveLength(6);
     expect(swatches('Trivsel')).toEqual([
       'Trivsel: Grøn, 10. marts 2026',
       'Trivsel: Ingen farve, 12. august 2026',
       'Trivsel: Ingen farve, 9. december 2026',
     ]);
-    expect(swatches('Parathed')).toEqual([
-      'Parathed: Rød, 10. marts 2026',
-      'Parathed: Ingen farve, 12. august 2026',
-      'Parathed: Ingen farve, 9. december 2026',
-    ]);
-    expect(
-      within(strip('Trivsel')).getAllByRole('listitem', { hidden: true }),
-    ).toHaveLength(4);
 
     // The saves have not answered yet; the swatches change all the same.
     vi.mocked(api.saveEntry).mockImplementation(
-      () => new Promise<Review>(() => undefined),
+      () => new Promise<ReviewList>(() => undefined),
     );
     await user.keyboard(alt('2'));
     await user.keyboard(alt('4'));
@@ -984,15 +898,47 @@ describe('the colour history strips', () => {
     );
   });
 
+  it("puts the colours chosen in today's vurdering in its place", async () => {
+    const user = await showReview(
+      pageWith([mads], {
+        1: {
+          latest: today(entry('red', 'I dag.')),
+          strip: [
+            null,
+            null,
+            null,
+            march,
+            augustSwatch,
+            { heldOn: TODAY, colours: colours('red') },
+          ],
+        },
+      }),
+    );
+
+    await user.keyboard(alt('1'));
+
+    expect(swatches('Trivsel')).toEqual([
+      'Trivsel: Grøn, 10. marts 2026',
+      'Trivsel: Ingen farve, 12. august 2026',
+      'Trivsel: Grøn, 9. december 2026',
+    ]);
+  });
+
   it('lets the overview count a colour only once it is saved', async () => {
-    const user = await showReview(pageWith(reviewOf([mads])));
+    const user = await showEditor(pageWith([mads]));
     let finishSave: (() => void) | undefined;
     vi.mocked(api.saveEntry).mockImplementationOnce(
-      () =>
+      (studentId, heldOn, written, on) =>
         new Promise((resolve) => {
           finishSave = () => {
             resolve(
-              reviewOf([{ ...mads, colours: colours('red'), rated: true }]),
+              listAfterSave(
+                pageWith([mads]).list,
+                studentId,
+                heldOn,
+                written,
+                on,
+              ),
             );
           };
         }),
@@ -1010,29 +956,41 @@ describe('the colour history strips', () => {
 });
 
 describe('leaving and coming back', () => {
-  it('opens the student who was open after a visit to another screen', async () => {
-    const user = await showReview(pageWith(reviewOf([mads, zenia])));
-    await user.keyboard(alt('{ArrowDown}'));
-
+  /** Visits Elever and comes back to Gennemgang. */
+  async function visitElever(user: ReturnType<typeof userEvent.setup>) {
     await user.click(screen.getByRole('button', { name: 'Elever' }));
     await screen.findByRole('heading', { level: 1, name: 'Elever' });
     await user.click(screen.getByRole('button', { name: 'Gennemgang' }));
+    await screen.findByRole('heading', { level: 1, name: 'Gennemgang' });
+  }
 
-    await screen.findByRole('heading', { level: 1, name: /Gennemgang 9/ });
+  it('opens the student who was open after a visit to another screen', async () => {
+    const user = await showReview(pageWith([mads, zenia]));
+    await user.keyboard(alt('{ArrowDown}'));
+
+    await visitElever(user);
+
     expect(currentStudent()).toHaveTextContent('Zenia Holm');
+    expect(startButton()).toHaveFocus();
+  });
+
+  it('keeps an open editor with nothing typed while the user visits another screen', async () => {
+    const user = await showEditor(pageWith([mads]));
+
+    await visitElever(user);
+
+    expect(wellbeingText()).toHaveValue('');
     expect(wellbeingText()).toHaveFocus();
+    expect(api.saveEntry).not.toHaveBeenCalled();
   });
 
   it('keeps text that could not be saved while the user visits another screen', async () => {
-    const user = await showReview(pageWith(reviewOf([mads])));
+    const user = await showEditor(pageWith([mads]));
     const answer = vi.mocked(api.saveEntry).getMockImplementation();
     vi.mocked(api.saveEntry).mockRejectedValue(new api.ApiError('cannotWrite'));
     await user.type(wellbeingText(), 'Trives.');
 
-    await user.click(screen.getByRole('button', { name: 'Elever' }));
-    await screen.findByRole('heading', { level: 1, name: 'Elever' });
-    await user.click(screen.getByRole('button', { name: 'Gennemgang' }));
-    await screen.findByRole('heading', { level: 1, name: /Gennemgang 9/ });
+    await visitElever(user);
 
     expect(wellbeingText()).toHaveValue('Trives.');
     if (answer) vi.mocked(api.saveEntry).mockImplementation(answer);
@@ -1042,9 +1000,36 @@ describe('leaving and coming back', () => {
     });
   });
 
+  it('opens a vurdering stored as new as the latest once the page is read again', async () => {
+    const user = await showEditor(
+      pageWith([mads], { 1: { latest: august(entry('green', 'August.')) } }),
+    );
+    await user.keyboard(alt('3'));
+    await waitFor(() => {
+      expect(savedFor(1)).toHaveLength(1);
+    });
+    vi.mocked(api.reviewPage).mockResolvedValue(
+      pageWith([mads], {
+        1: {
+          latest: today(entry('red', '')),
+          previous: august(entry('green', 'August.')),
+        },
+      }),
+    );
+
+    await visitElever(user);
+
+    expect(colourIn('Trivsel', 'Rød')).toBeChecked();
+    expect(
+      within(
+        screen.getByRole('region', { name: 'Forrige vurdering' }),
+      ).getByText('August.'),
+    ).toBeVisible();
+  });
+
   it('saves a waiting change before the window closes', async () => {
     const close = captureWindowClose();
-    const user = await showReview(pageWith(reviewOf([mads])));
+    const user = await showEditor(pageWith([mads]));
 
     await user.type(wellbeingText(), 'Trives.');
     const closes = await close.check();
@@ -1055,7 +1040,7 @@ describe('leaving and coming back', () => {
 
   it('asks before closing while a change cannot be saved', async () => {
     const close = captureWindowClose();
-    const user = await showReview(pageWith(reviewOf([mads])));
+    const user = await showEditor(pageWith([mads]));
     vi.mocked(api.saveEntry).mockRejectedValue(new api.ApiError('cannotWrite'));
 
     await user.type(wellbeingText(), 'Trives.');
@@ -1083,7 +1068,7 @@ describe('leaving and coming back', () => {
 
   it('closes the window once a retry from the question saves everything', async () => {
     const close = captureWindowClose();
-    const user = await showReview(pageWith(reviewOf([mads])));
+    const user = await showEditor(pageWith([mads]));
     const answer = vi.mocked(api.saveEntry).getMockImplementation();
     vi.mocked(api.saveEntry).mockRejectedValue(new api.ApiError('cannotWrite'));
     await user.type(wellbeingText(), 'Trives.');
@@ -1103,7 +1088,8 @@ describe('leaving and coming back', () => {
 
   it('asks before another file opens while a change cannot be saved', async () => {
     const onUseAnotherFile = vi.fn();
-    const user = await showReview(pageWith(reviewOf([mads])), onUseAnotherFile);
+    const user = await showReview(pageWith([mads]), onUseAnotherFile);
+    await user.keyboard(alt('n'));
     vi.mocked(api.saveEntry).mockRejectedValue(new api.ApiError('cannotWrite'));
     await user.type(wellbeingText(), 'Trives.');
 
@@ -1126,50 +1112,40 @@ describe('leaving and coming back', () => {
   });
 });
 
-describe('when the review cannot be read', () => {
+describe('when the review screen cannot be read', () => {
   it('says so and tries again', async () => {
     vi.mocked(api.reviewPage).mockRejectedValueOnce(
       new api.ApiError('cannotOpen'),
     );
-    const user = await showReview(pageWith(reviewOf([mads])));
+    const user = await showReview(
+      pageWith([mads], { 1: { latest: today(entry('green', '')) } }),
+    );
 
     expect(
       await screen.findByText(
-        'Elevgennemgang kan ikke læse gennemgangen fra filen. Filen er ikke ændret. Prøv igen, eller brug en anden fil.',
+        'Elevgennemgang kan ikke læse eleverne og deres vurderinger fra filen. Filen er ikke ændret. Prøv igen, eller brug en anden fil.',
       ),
     ).toBeVisible();
     expect(screen.getByText('C:\\elevgennemgang.sqlite')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Prøv igen' }));
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: /Gennemgang 9/ }),
+      await screen.findByRole('navigation', { name: 'Elever i gennemgangen' }),
     ).toBeVisible();
     expect(wellbeingText()).toHaveFocus();
   });
 
-  it('puts focus on the heading when the review has no students', async () => {
+  it('puts focus on the heading when there is no student to review', async () => {
     vi.mocked(api.reviewPage).mockRejectedValueOnce(
       new api.ApiError('cannotOpen'),
     );
-    const user = await showReview(pageWith(reviewOf([])));
+    const user = await showReview(pageWith([]));
 
     await user.click(screen.getByRole('button', { name: 'Prøv igen' }));
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: /Gennemgang 9/ }),
-    ).toHaveFocus();
-    expect(screen.queryByRole('textbox')).toBeNull();
-  });
-
-  it('puts focus on the heading when there is no review yet', async () => {
-    vi.mocked(api.reviewPage).mockRejectedValueOnce(
-      new api.ApiError('cannotOpen'),
-    );
-    const user = await showReview(pageWith(null));
-
-    await user.click(screen.getByRole('button', { name: 'Prøv igen' }));
-
-    expect(await screen.findByText('Ingen gennemgange endnu')).toBeVisible();
+      await screen.findByText('Der er ingen elever at gennemgå'),
+    ).toBeVisible();
     // The button that had focus is gone with the problem.
     expect(
       screen.getByRole('heading', { level: 1, name: 'Gennemgang' }),
@@ -1185,19 +1161,17 @@ describe('Fokus on the review screen', () => {
     photo: null,
   });
   const karen = staffMember(1, 'Karen Søgaard', 'KASØ');
-  const bo = staffMember(2, 'Bo Ravn', 'BORA');
+  const ravn = staffMember(2, 'Bo Ravn', 'BORA');
 
   beforeEach(() => {
-    vi.mocked(api.listStaff).mockResolvedValue([karen, bo]);
+    vi.mocked(api.listStaff).mockResolvedValue([karen, ravn]);
     vi.mocked(api.setFocus).mockClear();
   });
 
   const focusButton = () => screen.getByRole('button', { name: /^Fokus:/ });
 
   it("shows the student's Fokus next to their semester, with its shortcut", async () => {
-    await showReview(
-      pageWith(reviewOf([mads, aase]), { 1: { focus: [1, 2] } }),
-    );
+    await showReview(pageWith([mads, aase], { 1: { focus: [1, 2] } }));
 
     expect(focusButton()).toHaveAccessibleName(
       'Fokus: Bo Ravn og Karen Søgaard',
@@ -1206,10 +1180,9 @@ describe('Fokus on the review screen', () => {
   });
 
   it('opens the picker with Alt+F while typing, saves each tick, and puts the cursor back', async () => {
-    const user = await showReview(
-      pageWith(reviewOf([mads, aase]), { 1: { focus: [1] } }),
+    const user = await showEditor(
+      pageWith([mads, aase], { 1: { focus: [1] } }),
     );
-    await user.click(wellbeingText());
     await user.keyboard('Trives');
 
     await user.keyboard(alt('f'));
@@ -1230,8 +1203,18 @@ describe('Fokus on the review screen', () => {
     );
   });
 
+  it('opens the picker with Alt+F without the editor too', async () => {
+    const user = await showReview(pageWith([mads]));
+
+    await user.keyboard(alt('f'));
+
+    expect(
+      screen.getByRole('dialog', { name: 'Fokus på Mads Hansen' }),
+    ).toBeVisible();
+  });
+
   it('opens the picker from the button and goes back to it', async () => {
-    const user = await showReview(pageWith(reviewOf([mads])));
+    const user = await showReview(pageWith([mads]));
 
     await user.click(focusButton());
     await user.click(screen.getByRole('button', { name: 'Luk' }));
@@ -1242,7 +1225,7 @@ describe('Fokus on the review screen', () => {
 
   it('reads nothing when moving to the next student', async () => {
     const user = await showReview(
-      pageWith(reviewOf([mads, aase]), { 2: { focus: [2] } }),
+      pageWith([mads, aase], { 2: { focus: [2] } }),
     );
     vi.mocked(api.reviewPage).mockClear();
     vi.mocked(api.listStaff).mockClear();
@@ -1256,7 +1239,7 @@ describe('Fokus on the review screen', () => {
 
   it("keeps each student's own Fokus when moving between students", async () => {
     const user = await showReview(
-      pageWith(reviewOf([mads, aase]), { 2: { focus: [2] } }),
+      pageWith([mads, aase], { 2: { focus: [2] } }),
     );
     await user.click(focusButton());
     await user.click(screen.getByRole('checkbox', { name: 'Karen Søgaard' }));
@@ -1279,14 +1262,14 @@ describe('responsible staff on the review screen', () => {
     photo: null,
   });
   const karen = staffMember(1, 'Karen Søgaard', 'KASØ');
-  const bo = staffMember(2, 'Bo Ravn', 'BORA');
+  const ravn = staffMember(2, 'Bo Ravn', 'BORA');
   const lene = staffMember(3, 'Lene Dahl', 'LEDA');
 
   beforeEach(() => {
-    vi.mocked(api.listStaff).mockResolvedValue([karen, bo, lene]);
+    vi.mocked(api.listStaff).mockResolvedValue([karen, ravn, lene]);
   });
 
-  /** An entry with action points that have responsible staff. */
+  /** A vurdering with action points that have responsible staff. */
   const withPoints = (...points: ReturnType<typeof point>[]) => ({
     ...entry('green', ''),
     actionPoints: points,
@@ -1303,9 +1286,11 @@ describe('responsible staff on the review screen', () => {
 
   it('gives each action point with text an Ansvarlig button, and the empty field none', async () => {
     await showReview(
-      pageWith(reviewOf([mads]), {
+      pageWith([mads], {
         1: {
-          entry: withPoints(point('Ring til mor', [1, 2]), point('Følg op')),
+          latest: today(
+            withPoints(point('Ring til mor', [1, 2]), point('Følg op')),
+          ),
         },
       }),
     );
@@ -1321,8 +1306,8 @@ describe('responsible staff on the review screen', () => {
 
   it("opens the picker with Alt+A, with the student's Fokus first, and puts the cursor back", async () => {
     const user = await showReview(
-      pageWith(reviewOf([mads]), {
-        1: { entry: withPoints(point('Ring til mor')), focus: [2] },
+      pageWith([mads], {
+        1: { latest: today(withPoints(point('Ring til mor'))), focus: [2] },
       }),
     );
     const first = screen.getByRole('textbox', { name: 'Handling 1' });
@@ -1354,7 +1339,7 @@ describe('responsible staff on the review screen', () => {
   });
 
   it('does nothing with Alt+A in the empty field', async () => {
-    const user = await showReview(pageWith(reviewOf([mads])));
+    const user = await showEditor(pageWith([mads]));
     await user.click(screen.getByRole('textbox', { name: 'Ny handling' }));
 
     await user.keyboard(alt('a'));
@@ -1365,9 +1350,7 @@ describe('responsible staff on the review screen', () => {
 
   it('lists every staff member in one group when the student has no Fokus', async () => {
     const user = await showReview(
-      pageWith(reviewOf([mads]), {
-        1: { entry: withPoints(point('Følg op')) },
-      }),
+      pageWith([mads], { 1: { latest: today(withPoints(point('Følg op'))) } }),
     );
 
     await user.click(responsibleButtons()[0] as HTMLElement);
@@ -1377,8 +1360,8 @@ describe('responsible staff on the review screen', () => {
     expect(within(picker).getAllByRole('checkbox')).toHaveLength(3);
   });
 
-  it('saves the responsible staff with the entry within a second', async () => {
-    const user = await showReview(pageWith(reviewOf([mads])));
+  it('saves the responsible staff with the vurdering within a second', async () => {
+    const user = await showEditor(pageWith([mads]));
     await user.click(screen.getByRole('textbox', { name: 'Ny handling' }));
     await user.keyboard('Ring til mor');
     await user.keyboard(alt('a'));
@@ -1398,9 +1381,11 @@ describe('responsible staff on the review screen', () => {
 
   it('removes an action point whose text is cleared and left, with its responsible staff', async () => {
     const user = await showReview(
-      pageWith(reviewOf([mads]), {
+      pageWith([mads], {
         1: {
-          entry: withPoints(point('Ring til mor', [1]), point('Følg op')),
+          latest: today(
+            withPoints(point('Ring til mor', [1]), point('Følg op')),
+          ),
         },
       }),
     );
@@ -1414,36 +1399,37 @@ describe('responsible staff on the review screen', () => {
     });
   });
 
-  it('runs a full review of five students with the keyboard only, choosing Fokus for two and responsible staff for three action points', async () => {
+  it('runs a meeting of five students with the keyboard only, choosing Fokus for two and responsible staff for three action points', async () => {
     vi.mocked(api.setFocus).mockClear();
     const students = [
-      participant(1, 'Anna Andersen', 1),
-      participant(2, 'Bo Berg', 1),
-      participant(3, 'Carl Clausen', 2),
-      participant(4, 'Dorte Dahl', 2),
-      participant(5, 'Erik Eriksen', 3),
+      reviewStudent(1, 'Anna Andersen', 1),
+      reviewStudent(2, 'Bo Berg', 1),
+      reviewStudent(3, 'Carl Clausen', 2),
+      reviewStudent(4, 'Dorte Dahl', 2),
+      reviewStudent(5, 'Erik Eriksen', 3),
     ];
-    const user = await showReview(pageWith(reviewOf(students)));
+    const user = await showReview(pageWith(students));
     /** Ticks the first staff member in the open picker and closes it. */
     const tickFirst = async () => {
       await user.keyboard(' ');
       await user.keyboard('{Escape}');
     };
-    /** A colour, a text and action points, the first ones with the first
-     * staff member responsible. */
+    /** Alt+N, a colour, a text and action points, the first ones with the
+     * first staff member responsible. */
     const record = async (
       colourKey: string,
       text: string,
       points: string[],
       responsible: number,
     ) => {
+      await user.keyboard(alt('n'));
       await user.keyboard(alt(colourKey));
       await user.keyboard(text);
       await user.tab();
       await user.tab();
       await user.tab();
-      for (const [index, text] of points.entries()) {
-        await user.keyboard(text);
+      for (const [index, written] of points.entries()) {
+        await user.keyboard(written);
         if (index < responsible) {
           await user.keyboard(alt('a'));
           await tickFirst();
@@ -1461,6 +1447,7 @@ describe('responsible staff on the review screen', () => {
     await tickFirst();
     await record('3', 'Glad.', ['Ros ham'], 0);
     await record('1', 'Fint.', [], 0);
+    await user.keyboard(alt('n'));
     await user.keyboard(alt('3'));
 
     await waitFor(() => {
@@ -1480,20 +1467,19 @@ describe('responsible staff on the review screen', () => {
     ]);
   });
 
-  it("shows the previous entry's responsible staff after each action point", async () => {
+  it('shows the responsible staff after each action point of a stored vurdering', async () => {
     await showReview(
-      pageWith(reviewOf([mads]), {
+      pageWith([mads], {
         1: {
-          previous: {
-            heldOn: '2026-08-12',
-            ...withPoints(point('Ring til mor', [3, 1]), point('Følg op')),
-          },
+          latest: august(
+            withPoints(point('Ring til mor', [3, 1]), point('Følg op')),
+          ),
         },
       }),
     );
 
-    const previous = screen.getByRole('region', { name: 'Forrige vurdering' });
-    const items = within(previous)
+    const latest = screen.getByRole('region', { name: 'Seneste vurdering' });
+    const items = within(latest)
       .getAllByRole('listitem')
       .filter((item) => item.closest('[aria-label="Ansvarlige"]') === null);
     expect(items[0]).toHaveTextContent('Ring til mor');

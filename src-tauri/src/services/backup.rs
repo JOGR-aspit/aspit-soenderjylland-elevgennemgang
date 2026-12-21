@@ -138,8 +138,7 @@ mod tests {
         );
 
         app.add_student("Åse Bøgh", august(2025));
-        app.start(TODAY);
-        app.save(1, 1, entry(None, "Trives.", &[]));
+        app.save(1, TODAY, entry(None, "Trives.", &[]));
         assert_eq!(app.copies().len(), 1, "once a session");
         assert!(app.reported().is_empty());
     }

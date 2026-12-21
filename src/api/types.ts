@@ -10,7 +10,7 @@ export type ErrorKind =
   | 'noFileOpen'
   | 'studentNotFound'
   | 'staffNotFound'
-  | 'reviewClosed'
+  | 'entryClosed'
   | 'invalidEntry'
   /** Comes with the path of the copy (`ApiError.path`). */
   | 'backupNotDeleted';
@@ -219,51 +219,49 @@ export interface ActionPoint {
   staff: number[];
 }
 
-/** One student's entry in one review, as typed or as stored. */
+/** One student's vurdering, as typed or as stored. */
 export interface Entry extends ByScale<Rating> {
   /** In the order typed. The core leaves out empty ones. */
   actionPoints: ActionPoint[];
 }
 
-/** A student's entry from an earlier review, with that review's date. */
-export interface PreviousEntry extends Entry {
+/** One of a student's vurderinger, with its date. */
+export interface DatedEntry extends Entry {
   /** YYYY-MM-DD. */
   heldOn: string;
 }
 
-/** A participant as the review's student list shows them. */
+/** A student as the review screen's student list shows them. */
 export interface ReviewStudent {
   id: number;
   name: string;
-  /** The semester on the review date, calculated by the core; null if the
-   * student's start term was changed to after it. */
-  semester: number | null;
+  /** The semester today, calculated by the core. */
+  semester: number;
+  /** The colours of their vurdering dated today; null without one. */
   colours: Colours;
-  /** The entry has content but no Trivsel colour ("Mangler trivsel"). */
+  /** Their vurdering dated today has no Trivsel colour ("Mangler
+   * trivsel"). */
   lacksWellbeing: boolean;
-  /** The student counts as done in the review, decided by the core; the
-   * screen opens at the first student who does not. */
+  /** They have a Trivsel colour today, decided by the core; the screen
+   * opens at the first student who does not. */
   rated: boolean;
+  /** "Start ny vurdering" is offered: they have no vurdering dated today. */
+  canStart: boolean;
 }
 
 export interface Progress {
-  /** Students with a Trivsel colour. */
+  /** Students with a Trivsel colour today. */
   coloured: number;
   total: number;
-  /** Every student has a Trivsel colour: the review is done, whatever
-   * their Parathed. Never true for a review without students. */
+  /** Every student has a Trivsel colour today, whatever their Parathed.
+   * Never true without students. */
   complete: boolean;
 }
 
-/** The latest review: what its student list and header show. */
-export interface Review {
-  id: number;
-  /** YYYY-MM-DD. */
-  heldOn: string;
-  /** The earliest date the review can be moved to: the date of the review
-   * before it, if any. */
-  earliestDate: string | null;
-  /** Unsorted; the interface sorts names for display. */
+/** The review screen's student list and how far today has come. */
+export interface ReviewList {
+  /** Every current student who has started, unsorted; the interface sorts
+   * names for display. */
   students: ReviewStudent[];
   progress: Progress;
 }
@@ -281,23 +279,24 @@ export interface Swatch {
  * before the swatches of a student with few vurderinger. */
 export type Strip = (Swatch | null)[];
 
+/** What the review screen shows for one student besides the editor. */
 export interface StudentEntries {
   studentId: number;
-  /** This review's entry, if one has been made. */
-  entry: Entry | null;
-  previous: PreviousEntry | null;
-  /** The student's colours in their most recent vurderinger before this
-   * review; this review's colours are the ones being chosen. */
+  /** Their latest vurdering: shown without the editor, and beside a new
+   * vurdering in it. */
+  latest: DatedEntry | null;
+  /** The vurdering before the latest, beside the latest in the editor. */
+  previous: DatedEntry | null;
+  /** Their most recent vurderinger, the latest last: the strip without the
+   * editor, or with the latest in it, whose place follows the colours as
+   * they are chosen. */
   strip: Strip;
+  /** Their most recent vurderinger before a new one in the editor, whose
+   * swatch the interface adds. */
+  stripBeforeNew: Strip;
   /** The staff with Fokus on the student now, by ID; the screen keeps its
    * own copy as it is changed. */
   focus: number[];
-}
-
-export interface LatestReview {
-  review: Review;
-  /** One per participant. */
-  entries: StudentEntries[];
 }
 
 /** The longest texts an entry can have, in characters. */
@@ -309,36 +308,14 @@ export interface EntryLimits {
 
 /** Everything the review screen needs when it opens. */
 export interface ReviewPage {
-  /** YYYY-MM-DD: the default date of a new review and the latest date any
-   * review can have. */
+  /** YYYY-MM-DD: the date the screen was read on, which a new vurdering
+   * gets and the list's colours and progress are for. */
   today: string;
-  /** null before the first review. */
-  latest: LatestReview | null;
-  /** The earliest date a new review can have, YYYY-MM-DD: the latest
-   * review's date; null before the first review. */
-  earliestStartDate: string | null;
-  /** A review started today would have students. */
-  canStart: boolean;
+  list: ReviewList;
+  /** One per student in the list, in its order. */
+  entries: StudentEntries[];
   limits: EntryLimits;
 }
-
-export type DateProblem = 'afterToday' | 'beforeEarlier' | 'noStudents';
-
-interface InvalidDate {
-  outcome: 'invalidDate';
-  problem: DateProblem;
-  /** The earliest date allowed, YYYY-MM-DD, if any. */
-  earliest: string | null;
-}
-
-/** The result of starting a review. Only `started` changed the file. */
-export type StartReviewResult =
-  { outcome: 'started'; page: ReviewPage } | InvalidDate;
-
-/** The result of changing the latest review's date. Only `changed` changed
- * the file. */
-export type ChangeDateResult =
-  { outcome: 'changed'; review: Review } | InvalidDate;
 
 /** A student's colour got worse, decided by the core (FR-022). */
 export interface ColourDrop {
@@ -422,8 +399,6 @@ export interface StudentActionPoints {
 /** The action points of each current student's latest vurdering, also one
  * being written. */
 export interface ActionPointList {
-  /** The latest review, which choosing a student opens. */
-  reviewId: number;
   /** Only the current students whose latest vurdering has action points,
    * unsorted; the interface sorts names for display. */
   students: StudentActionPoints[];

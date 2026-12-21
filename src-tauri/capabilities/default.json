@@ -22,8 +22,6 @@
     "allow-delete-staff",
     "allow-set-focus",
     "allow-review-page",
-    "allow-start-review",
-    "allow-change-review-date",
     "allow-save-entry",
     "allow-overview",
     "allow-student-history",

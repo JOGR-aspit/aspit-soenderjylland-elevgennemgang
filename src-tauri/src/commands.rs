@@ -13,7 +13,7 @@ use crate::services::database_file::{self, DatabaseInfo, DatabaseStatus};
 use crate::services::gdpr;
 use crate::services::history::{self, History};
 use crate::services::overview::{self, Overview};
-use crate::services::reviews::{self, DateOutcome, Review, ReviewPage, StartOutcome};
+use crate::services::reviews::{self, ReviewList, ReviewPage};
 use crate::services::settings;
 use crate::services::staff::{
     self, PhotoOutcome, StaffDeletionWarning, StaffInput, StaffMember, StaffSaveOutcome,
@@ -147,28 +147,17 @@ pub fn review_page(state: State<'_, AppState>) -> Result<ReviewPage, AppError> {
     reviews::page(&state, today())
 }
 
-#[tauri::command(async)]
-pub fn start_review(state: State<'_, AppState>, date: NaiveDate) -> Result<StartOutcome, AppError> {
-    reviews::start(&state, date, now())
-}
-
-#[tauri::command(async)]
-pub fn change_review_date(
-    state: State<'_, AppState>,
-    review_id: i64,
-    date: NaiveDate,
-) -> Result<DateOutcome, AppError> {
-    reviews::change_date(&state, review_id, date, now())
-}
-
+/// `today` is the date the review screen was read on, which the answer's
+/// student list is for; the core gave it with the page.
 #[tauri::command(async)]
 pub fn save_entry(
     state: State<'_, AppState>,
-    review_id: i64,
     student_id: i64,
+    held_on: NaiveDate,
     entry: Entry,
-) -> Result<Review, AppError> {
-    reviews::save_entry(&state, review_id, student_id, entry, now())
+    today: NaiveDate,
+) -> Result<ReviewList, AppError> {
+    reviews::save_entry(&state, student_id, held_on, entry, today, now())
 }
 
 #[tauri::command(async)]

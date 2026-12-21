@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as api from '../../api';
 import type { ReviewPage, Student } from '../../api';
-import { NO_COLOURS } from '../../test/fixtures';
+import { entry, reviewPageOf, reviewStudent } from '../../test/fixtures';
 import { MainShell } from '../MainShell';
 
 vi.mock('../../api', async (importOriginal) => {
@@ -35,33 +35,10 @@ const mads: Student = {
   focus: [],
 };
 
-const review: ReviewPage = {
-  today: TODAY,
-  earliestStartDate: TODAY,
-  canStart: true,
-  limits: { textMaxChars: 2000, actionPointMaxChars: 300 },
-  latest: {
-    review: {
-      id: 3,
-      heldOn: TODAY,
-      earliestDate: null,
-      students: [
-        {
-          id: 1,
-          name: 'Mads Hansen',
-          semester: 3,
-          colours: NO_COLOURS,
-          lacksWellbeing: false,
-          rated: false,
-        },
-      ],
-      progress: { coloured: 0, total: 1, complete: false },
-    },
-    entries: [
-      { studentId: 1, entry: null, previous: null, strip: [], focus: [] },
-    ],
-  },
-};
+/** Mads with a vurdering dated today, open in the editor. */
+const review: ReviewPage = reviewPageOf([reviewStudent(1, 'Mads Hansen')], {
+  1: { latest: { heldOn: TODAY, ...entry('green', '') } },
+});
 
 const COPY = 'C:\\Data\\elevgennemgang-sikkerhedskopier\\kopi.sqlite';
 
