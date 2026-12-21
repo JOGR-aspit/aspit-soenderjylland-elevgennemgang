@@ -647,6 +647,40 @@ describe('correcting the date of the vurdering in the editor', () => {
     });
   });
 
+  it('saves what was typed while the dialog was open under the date it was typed with, before the date changes', async () => {
+    const user = await showReview(
+      pageWith([mads], { 1: { latest: today(entry('green', 'I dag.')) } }),
+    );
+    const moved = pageWith([mads], {
+      1: { latest: { heldOn: '2026-12-04', ...entry('green', 'I dag.') } },
+    });
+    vi.mocked(api.changeEntryDate).mockResolvedValue({
+      outcome: 'changed',
+      list: moved.list,
+      entries: moved.entries[0] as StudentEntries,
+    });
+    await user.click(screen.getByRole('button', { name: 'Ret dato' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ret dato' });
+
+    // A modal dialog keeps the editor out of reach in the app; the test
+    // types there anyway, as the user can between "Ret dato" and the dialog.
+    await user.type(wellbeingText(), ' Mere.');
+    fireEvent.change(dateField(dialog), { target: { value: '2026-12-04' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Gem dato' }));
+
+    expect(api.saveEntry).toHaveBeenLastCalledWith(
+      1,
+      TODAY,
+      true,
+      entry('green', 'I dag. Mere.'),
+      TODAY,
+    );
+    const [saved] = vi.mocked(api.saveEntry).mock.invocationCallOrder.slice(-1);
+    const [changed] = vi.mocked(api.changeEntryDate).mock.invocationCallOrder;
+    expect(saved).toBeLessThan(changed ?? 0);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('changes nothing while what was typed cannot be saved, and says why', async () => {
     const user = await showReview(
       pageWith([mads], { 1: { latest: today(entry('green', 'I dag.')) } }),
