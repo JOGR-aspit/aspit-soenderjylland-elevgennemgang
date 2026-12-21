@@ -44,11 +44,12 @@ pub struct EntryColoursRecord {
 const RATING_COLUMNS: &str =
     "e.wellbeing_colour, e.wellbeing_text, e.readiness_colour, e.readiness_text";
 
-/// A review a student took part in, with their entry if they have one.
+/// One of a student's entries, with the date it is from.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StudentReviewRecord {
-    pub review: ReviewRecord,
-    pub entry: Option<Entry>,
+pub struct StudentEntryRecord {
+    pub id: i64,
+    pub held_on: NaiveDate,
+    pub entry: Entry,
 }
 
 impl Database {
@@ -209,39 +210,30 @@ impl Database {
         rows.map(|row| row.map_err(on_read)).collect()
     }
 
-    /// The reviews `student_id` took part in, oldest first as `reviews`
-    /// orders them, with their entry in each.
-    pub fn student_reviews(&self, student_id: i64) -> Result<Vec<StudentReviewRecord>, AppError> {
+    /// The entries of `student_id`, oldest first, as `entry_colours` orders
+    /// them.
+    pub fn student_entries(&self, student_id: i64) -> Result<Vec<StudentEntryRecord>, AppError> {
         let mut statement = self
             .conn
             .prepare(&format!(
-                "SELECT r.id, r.held_on, e.id, {RATING_COLUMNS}
-                 FROM review_participants p
-                 JOIN reviews r ON r.id = p.review_id
-                 LEFT JOIN entries e
-                     ON e.review_id = p.review_id AND e.student_id = p.student_id
-                 WHERE p.student_id = ?1
-                 ORDER BY r.held_on, r.id"
+                "SELECT e.id, r.held_on, {RATING_COLUMNS}
+                 FROM entries e JOIN reviews r ON r.id = e.review_id
+                 WHERE e.student_id = ?1
+                 ORDER BY r.held_on, r.id, e.id"
             ))
             .map_err(on_read)?;
         let rows = statement
             .query_map([student_id], |row| {
-                Ok((
-                    ReviewRecord {
-                        id: row.get(0)?,
-                        held_on: row.get(1)?,
-                    },
-                    row.get::<_, Option<i64>>(2)?,
-                    ratings(row, 3)?,
-                ))
+                Ok((row.get(0)?, row.get(1)?, ratings(row, 2)?))
             })
             .map_err(on_read)?;
         rows.map(|row| {
-            let (review, entry_id, ratings) = row.map_err(on_read)?;
-            let entry = entry_id
-                .map(|id| entry_with_action_points(&self.conn, id, ratings))
-                .transpose()?;
-            Ok(StudentReviewRecord { review, entry })
+            let (id, held_on, ratings) = row.map_err(on_read)?;
+            Ok(StudentEntryRecord {
+                id,
+                held_on,
+                entry: entry_with_action_points(&self.conn, id, ratings)?,
+            })
         })
         .collect()
     }
@@ -552,22 +544,36 @@ mod tests {
     }
 
     #[test]
-    fn lists_the_reviews_a_student_took_part_in_oldest_first_with_their_entries() {
+    fn lists_a_students_entries_oldest_first() {
         let (_dir, mut database, latest) = database_with_review();
         let earlier = database.insert_review(date(2026, 8, 12), &[1]).unwrap();
         let same_day = database.insert_review(date(2026, 8, 12), &[1, 2]).unwrap();
-        database.insert_review(date(2026, 10, 1), &[2]).unwrap();
-        let kept = entry(Some(Colour::Yellow), "Sover dårligt.", &["Ring til mor"]);
-        database.save_entry(earlier, 1, Some(&kept)).unwrap();
+        let october = database.insert_review(date(2026, 10, 1), &[1, 2]).unwrap();
+        let first = entry(Some(Colour::Yellow), "Sover dårligt.", &["Ring til mor"]);
+        let second = entry(None, "Bedre.", &[]);
+        let third = entry(Some(Colour::Green), "", &[]);
+        database.save_entry(latest, 1, Some(&third)).unwrap();
+        database.save_entry(same_day, 1, Some(&second)).unwrap();
+        database.save_entry(earlier, 1, Some(&first)).unwrap();
+        database.save_entry(october, 2, Some(&first)).unwrap();
 
-        let reviews = database.student_reviews(1).unwrap();
+        let entries = database.student_entries(1).unwrap();
 
-        let ids: Vec<_> = reviews.iter().map(|each| each.review.id).collect();
-        assert_eq!(ids, [earlier, same_day, latest]);
-        assert_eq!(reviews[0].review.held_on, date(2026, 8, 12));
-        assert_eq!(reviews[0].entry, Some(kept));
-        assert_eq!(reviews[1].entry, None);
-        assert!(database.student_reviews(7).unwrap().is_empty());
+        let listed: Vec<_> = entries
+            .iter()
+            .map(|each| (each.held_on, each.entry.clone()))
+            .collect();
+        assert_eq!(
+            listed,
+            [
+                (date(2026, 8, 12), first),
+                (date(2026, 8, 12), second),
+                (date(2026, 12, 9), third),
+            ],
+            "the review in October had no entry of theirs"
+        );
+        assert_eq!(entries[0].id, 3, "the ID of the entry");
+        assert!(database.student_entries(7).unwrap().is_empty());
     }
 
     #[test]
@@ -581,10 +587,7 @@ mod tests {
         database.save_entry(review, 1, Some(&both)).unwrap();
 
         assert_eq!(database.entries(review).unwrap()[&1], both);
-        assert_eq!(
-            database.student_reviews(1).unwrap()[0].entry,
-            Some(both.clone())
-        );
+        assert_eq!(database.student_entries(1).unwrap()[0].entry, both);
         let later = ReviewRecord {
             id: later,
             held_on: date(2026, 12, 10),

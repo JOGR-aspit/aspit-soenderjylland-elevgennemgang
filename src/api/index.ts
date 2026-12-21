@@ -48,7 +48,7 @@ export type {
   ErrorKind,
   FileErrorKind,
   History,
-  HistoryReview,
+  HistoryEntry,
   InitialsProblem,
   LatestReview,
   NameProblem,

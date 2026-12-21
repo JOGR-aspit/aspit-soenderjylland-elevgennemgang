@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../../api';
 import type {
   History,
-  HistoryReview,
+  HistoryEntry,
   ReviewPage,
   Student,
   StudentList,
@@ -48,24 +48,29 @@ const peter = student(2, 'Peter Jensen', 3, '2026-11-02');
 const bo = student(3, 'Bo Berg', 3);
 const everyone = [mads, peter, bo];
 
-const reviews: HistoryReview[] = [
+const entries: HistoryEntry[] = [
   {
-    reviewId: 1,
+    id: 1,
     heldOn: '2026-03-10',
     semester: 2,
-    entry: entry('green', 'Trives.\nGod uge.', ['Ring til mor']),
+    ...entry('green', 'Trives.\nGod uge.', ['Ring til mor']),
   },
-  { reviewId: 2, heldOn: '2026-08-12', semester: 3, entry: null },
   {
-    reviewId: 3,
+    id: 4,
+    heldOn: '2026-08-12',
+    semester: 3,
+    ...entry(null, 'Ikke drøftet færdig.'),
+  },
+  {
+    id: 9,
     heldOn: TODAY,
     semester: 3,
-    entry: entry('yellow', 'Sover dårligt.', [], rating('red', 'Ikke klar.')),
+    ...entry('yellow', 'Sover dårligt.', [], rating('red', 'Ikke klar.')),
   },
 ];
 
-function historyOf(shown: Student, of: HistoryReview[] = reviews): History {
-  return { student: shown, reviews: of, today: TODAY };
+function historyOf(shown: Student, of: HistoryEntry[] = entries): History {
+  return { student: shown, entries: of, today: TODAY };
 }
 
 const noReview: ReviewPage = {
@@ -205,37 +210,39 @@ describe("a student's history", () => {
       within(screen.getByRole('list', { name }))
         .getAllByRole('button')
         .map((swatch) => swatch.getAttribute('aria-label'));
-    expect(swatches('Trivsel i gennemgangene')).toEqual([
+    expect(swatches('Trivsel i vurderingerne')).toEqual([
       'Trivsel: Grøn, 10. marts 2026',
       'Trivsel: Ingen farve, 12. august 2026',
       'Trivsel: Gul, 9. december 2026',
     ]);
-    expect(swatches('Parathed i gennemgangene')).toEqual([
+    expect(swatches('Parathed i vurderingerne')).toEqual([
       'Parathed: Ingen farve, 10. marts 2026',
       'Parathed: Ingen farve, 12. august 2026',
       'Parathed: Rød, 9. december 2026',
     ]);
-    const entries = screen.getAllByRole('article');
+    const shown = screen.getAllByRole('article');
     expect(
-      entries.map(
+      shown.map(
         (entry) => within(entry).getByRole('heading', { level: 2 }).textContent,
       ),
     ).toEqual(['9. december 2026', '12. august 2026', '10. marts 2026']);
-    expect(entries[0]).toHaveTextContent('Trivsel: Gul');
-    expect(entries[0]).toHaveTextContent('Sover dårligt.');
-    expect(entries[0]).toHaveTextContent('Parathed: Rød');
-    expect(entries[0]).toHaveTextContent('Ikke klar.');
-    expect(entries[2]).toHaveTextContent('Trivsel: Grøn');
-    expect(entries[2]).toHaveTextContent('Parathed: Ingen farve');
+    expect(shown[0]).toHaveTextContent('Trivsel: Gul');
+    expect(shown[0]).toHaveTextContent('Sover dårligt.');
+    expect(shown[0]).toHaveTextContent('Parathed: Rød');
+    expect(shown[0]).toHaveTextContent('Ikke klar.');
+    expect(shown[2]).toHaveTextContent('Trivsel: Grøn');
+    expect(shown[2]).toHaveTextContent('Parathed: Ingen farve');
     expect(
-      within(entries[0] as HTMLElement).getByRole('img', {
+      within(shown[0] as HTMLElement).getByRole('img', {
         name: 'Parathed: Rød, 9. december 2026',
       }),
     ).toBeVisible();
-    expect(entries[0]).toHaveTextContent('Ingen handlinger');
-    expect(entries[1]).toHaveTextContent('Ingen vurdering i denne gennemgang');
+    expect(shown[0]).toHaveTextContent('Ingen handlinger');
+    expect(shown[1]).toHaveTextContent('Trivsel: Ingen farve');
+    expect(shown[1]).toHaveTextContent('Ikke drøftet færdig.');
+    expect(screen.queryByText(/Ingen vurdering i denne/)).toBeNull();
     expect(
-      within(entries[2] as HTMLElement).getByRole('listitem'),
+      within(shown[2] as HTMLElement).getByRole('listitem'),
     ).toHaveTextContent('Ring til mor');
   });
 
@@ -270,13 +277,11 @@ describe("a student's history", () => {
     vi.mocked(api.studentHistory).mockResolvedValue(
       historyOf(mads, [
         {
-          reviewId: 1,
+          id: 1,
           heldOn: TODAY,
           semester: 3,
-          entry: {
-            ...entry('green', ''),
-            actionPoints: [{ text: 'Ring til mor', staff: [1] }],
-          },
+          ...entry('green', ''),
+          actionPoints: [{ text: 'Ring til mor', staff: [1] }],
         },
       ]),
     );
@@ -329,7 +334,7 @@ describe("a student's history", () => {
     expect(december).toHaveFocus();
   });
 
-  it('says so when the student has not taken part in a review', async () => {
+  it('says so when the student has no vurderinger', async () => {
     vi.mocked(api.studentHistory).mockResolvedValue(historyOf(mads, []));
     const user = await showApp();
     await user.click(screen.getByRole('button', { name: 'Overblik' }));
@@ -338,9 +343,9 @@ describe("a student's history", () => {
     );
 
     await historyHeading('Mads Hansen');
-    expect(screen.getByText('Ingen gennemgange endnu')).toBeVisible();
+    expect(screen.getByText('Ingen vurderinger endnu')).toBeVisible();
     expect(
-      screen.queryByRole('list', { name: 'Trivsel i gennemgangene' }),
+      screen.queryByRole('list', { name: 'Trivsel i vurderingerne' }),
     ).toBeNull();
   });
 

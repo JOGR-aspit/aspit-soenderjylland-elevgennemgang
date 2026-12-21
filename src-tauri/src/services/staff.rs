@@ -847,7 +847,7 @@ mod tests {
         );
         let earlier = history::history(&app.state, 3, TODAY).unwrap();
         assert_eq!(
-            earlier.reviews[0].entry.as_ref().unwrap().action_points,
+            earlier.entries[0].entry.action_points,
             [ActionPoint::new("Fra sidst")],
             "also in earlier reviews and for former students"
         );

@@ -12,7 +12,7 @@ None.
 
 **Two scales:** since [trivsel-and-parathed](trivsel-and-parathed.md), every colour here is a colour on one of two scales, Trivsel and Parathed. The overview shows one scale at a time with a toggle, Trivsel by default, and marks drops on the scale shown; the review screen and a history show a strip for each scale; an entry shows each scale's colour and text. The rules below hold for each scale on its own.
 
-**Individual reviews:** since [individual-reviews](individual-reviews.md), each vurdering belongs to one student with its own date. The overview shows each student's own most recent vurderinger and the date of their latest, so its columns no longer stand for one review.
+**Individual reviews:** since [individual-reviews](individual-reviews.md), each vurdering belongs to one student with its own date. The overview shows each student's own most recent vurderinger and the date of their latest, so its columns no longer stand for one review. A history lists the student's vurderinger, so it has no place for a review they had none in.
 
 **Non-Goals:**
 
@@ -37,9 +37,9 @@ None beyond navigation: choosing a student, choosing a swatch in a history, and 
   - the vurdering's colour on the scale shown, if it has one;
   - the empty swatch, if it has no colour on that scale;
   - a place without a vurdering is blank.
-- **History header:** the student's name and start term. A current student also gets their semester today ("Starter senere" if not started); an archived student gets the archive date instead, because their semester today would keep counting after they left and mean nothing. After it, "Fokus" and the chips of the staff with Fokus on the student now, sorted by name, or nothing when no one has ([staff](staff.md)). Fokus has no history, so the earlier reviews show today's Fokus too.
-- **History strip:** one swatch for every review the student took part in, oldest left, newest right, with the same three cases as above.
-- **History entries:** every review the student took part in, newest first: the review date, each scale's swatch, colour and text, and the action points. A review where the student had no entry shows "Ingen vurdering i denne gennemgang".
+- **History header:** the student's name and start term. A current student also gets their semester today ("Starter senere" if not started); an archived student gets the archive date instead, because their semester today would keep counting after they left and mean nothing. After it, "Fokus" and the chips of the staff with Fokus on the student now, sorted by name, or nothing when no one has ([staff](staff.md)). Fokus has no history, so the earlier vurderinger show today's Fokus too.
+- **History strip:** one swatch for every vurdering of the student, oldest left, newest right: its colour, or the empty swatch without one.
+- **History entries:** every vurdering of the student, newest first: its date, each scale's swatch, colour and text, and the action points.
 - **Review screen strip:** in the left column, above the previous entry, 6 places: the student's own 5 most recent vurderinger before the review in progress, with blank places first for a student with fewer, and then the review in progress. Its swatch changes as soon as the user picks a colour.
 
 ### Persistent Data
@@ -62,7 +62,7 @@ None. This feature only reads data that [students](students.md) and [review](rev
 1. **Entry Point:** The user selects a student's row in the overview, chooses "Se historik" or presses Alt+H on the review screen, or chooses a student in the "Elever" list, including an archived one.
 2. **System Response:** The history screen opens with the header, the full strip and all entries, newest first.
 3. **Action:** The user selects a swatch in the strip.
-4. **System Response:** The view scrolls to that review's entry and moves focus to it.
+4. **System Response:** The view scrolls to that vurdering and moves focus to it.
 5. **Action:** The user chooses "Tilbage" or presses Escape.
 6. **Success State:** The user is back where they came from. On the review screen, the same student is open with focus in the Trivsel text.
 
@@ -103,7 +103,7 @@ The rule is a pure function in the Rust domain module ([ARCHITECTURE.md](../ARCH
 - **No vurderinger yet:** the overview lists the students with blank places and the text "Ingen vurderinger endnu."
 - **No active students and no archived students:** "Ingen elever endnu" with a link to "Elever".
 - **No active students, but archived students exist:** "Ingen nuværende elever" with a link to "Elever", where the archived students and their histories are.
-- **A student who has never taken part in a review:** the history shows the header and "Ingen gennemgange endnu".
+- **A student without vurderinger:** the history shows the header and "Ingen vurderinger endnu".
 
 ### Boundary Cases
 
@@ -135,13 +135,13 @@ Danish. The drop marker reads "Faldet", as [DESIGN.md](../DESIGN.md#drop-marker)
 
 ## 7. Acceptance Criteria (The "Mission Accomplished" Checklist)
 
-- [ ] The history shows every review the student took part in, newest first, with date, both scales' colours and texts, and action points, and "Ingen vurdering i denne gennemgang" where they had no entry (FR-020, UC-04)
+- [ ] The history shows every vurdering of the student, newest first, with its date, both scales' colours and texts, and action points (FR-020, UC-04)
 - [ ] The overview lists all active students grouped by semester, each with the swatches of their own 6 most recent vurderinger, newest in the last column, and the date of their latest (FR-021, UC-03)
 - [ ] A student with fewer than 6 vurderinger has blank places first, and a vurdering without a colour on the scale shown has the empty swatch
 - [ ] Unit tests in Rust cover the drop rule: green to yellow, yellow to red, green to red, no change, an improvement, fewer than two coloured entries, and a skipped latest review (FR-022)
 - [ ] A drop recorded in the review in progress shows in the overview straight away (FR-022)
 - [ ] A history opens from an overview row, from the review screen with "Se historik" or Alt+H, and from the "Elever" list, including for an archived student (FR-024)
 - [ ] Going back from a history opened on the review screen returns to the same student with focus in the Trivsel text
-- [ ] Selecting a swatch in a history scrolls to and focuses that review's entry
+- [ ] Selecting a swatch in a history scrolls to and focuses that vurdering
 - [ ] The review screen strips update as soon as a colour is chosen for the current student
 - [ ] With 50 students and 30 reviews, the overview and a history each open in under 200 ms on the meeting laptop (NFR-01)
