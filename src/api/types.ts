@@ -275,17 +275,13 @@ export interface SaveAnswer {
 }
 
 /** The colours of one of a student's vurderinger, with both scales; a
- * strip shows one of them. */
+ * colour graph shows one of them. */
 export interface Swatch {
   /** YYYY-MM-DD: the vurdering's date. */
   heldOn: string;
   /** null on a scale without a colour. */
   colours: Colours;
 }
-
-/** The places of a strip, oldest first: null for a blank place, which comes
- * before the swatches of a student with few vurderinger. */
-export type Strip = (Swatch | null)[];
 
 /** The days a colour graph's time axis covers, both included, decided by
  * the core (features/colour-graph.md). */
@@ -405,6 +401,10 @@ export interface History {
   student: Student;
   /** Oldest first. */
   entries: HistoryEntry[];
+  /** The period of the colour graphs, which holds every vurdering: from
+   * the first, or a year before the end if that is earlier, to today, or
+   * to a former student's last day. */
+  period: Period;
   /** YYYY-MM-DD: the day it was read, which a PDF of it is dated. */
   today: string;
 }

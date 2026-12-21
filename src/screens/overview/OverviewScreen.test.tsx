@@ -10,6 +10,7 @@ import type {
   StaffMember,
   Swatch,
 } from '../../api';
+import { LAST_YEAR } from '../../test/fixtures';
 import { MainShell } from '../MainShell';
 
 vi.mock('../../api', async (importOriginal) => {
@@ -518,6 +519,7 @@ describe('action points in the overview', () => {
         focus: [],
       },
       entries: [],
+      period: LAST_YEAR,
       today: '2026-12-09',
     });
     const user = await showOverview(
@@ -617,6 +619,7 @@ describe('switching the overview between Trivsel and Parathed', () => {
         focus: [],
       },
       entries: [],
+      period: LAST_YEAR,
       today: '2026-12-09',
     });
     const user = await showOverview(overviewOf([mads, aase]));

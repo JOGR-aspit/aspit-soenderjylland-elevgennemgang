@@ -5,7 +5,6 @@ import {
   graphEndText,
   graphLabel,
   ratingText,
-  stripLabel,
   swatchLabel,
 } from './colours';
 
@@ -30,12 +29,6 @@ describe('colour text', () => {
     );
     expect(dropText('readiness', { from: 'yellow', to: 'red' })).toBe(
       'Paratheden er faldet fra Gul til Rød',
-    );
-  });
-
-  it('names a strip by its scale', () => {
-    expect(stripLabel('readiness', 'vurderingerne')).toBe(
-      'Parathed i vurderingerne',
     );
   });
 

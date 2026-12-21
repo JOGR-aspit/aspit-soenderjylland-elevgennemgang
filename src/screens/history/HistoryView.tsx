@@ -1,10 +1,10 @@
 import { useId, useRef, useState } from 'react';
 
 import type { History, StaffMember, Student } from '../../api';
-import { ColourStrip } from '../../components/ColourStrip';
+import { ColourGraphs } from '../../components/ColourGraphs';
 import { EntryDate, EntryText } from '../../components/PastEntry';
 import { StaffChipList } from '../../components/StaffChipList';
-import { coloursOf, SCALES } from '../../components/scales';
+import { coloursOf } from '../../components/scales';
 import { useFocusOnChange } from '../../components/useFocusOnChange';
 import { semesterTitle } from '../../text/semesters';
 import { FOCUS } from '../../text/staff';
@@ -22,18 +22,18 @@ interface HistoryViewProps {
   staff: readonly StaffMember[];
 }
 
-/** The header with the student's Fokus, the full strip of each scale and
- * every vurdering, newest first (DESIGN.md History). Choosing a swatch in
- * either strip moves to its vurdering. */
+/** The header with the student's Fokus, the graphs of every vurdering on
+ * each scale, and every vurdering, newest first (DESIGN.md History).
+ * Choosing a point in either graph moves to its vurdering. */
 export function HistoryView({ history, staff }: HistoryViewProps) {
-  const { student, entries } = history;
+  const { student, entries, period } = history;
   const focus = chosenStaff(staff, student.focus);
   const nameRef = useFocusOnChange<HTMLHeadingElement>(student.id);
   const entriesRef = useRef<HTMLDivElement>(null);
-  /** The vurdering whose swatch was chosen in the strip. */
+  /** The vurdering whose point was chosen in a graph. */
   const [chosen, setChosen] = useState<number | null>(null);
   const newestFirst = entries.toReversed();
-  const strip = entries.map((entry) => ({
+  const swatches = entries.map((entry) => ({
     heldOn: entry.heldOn,
     colours: coloursOf(entry),
   }));
@@ -59,16 +59,17 @@ export function HistoryView({ history, staff }: HistoryViewProps) {
           <p className={styles.details}>{detailsText(student)}</p>
           {focus.length > 0 && <FocusChips focus={focus} />}
         </div>
-        {entries.length > 0 &&
-          SCALES.map((scale) => (
-            <ColourStrip
-              key={scale}
-              scale={scale}
-              strip={strip}
-              reviews="vurderingerne"
+        {entries.length > 0 && (
+          <div className={styles.graphs}>
+            <ColourGraphs
+              period={period}
+              swatches={swatches}
+              span="wholeHistory"
+              endsToday={student.current}
               onSelect={showEntry}
             />
-          ))}
+          </div>
+        )}
       </div>
       {entries.length === 0 ? (
         <p className={styles.none}>Ingen vurderinger endnu</p>

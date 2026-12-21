@@ -75,8 +75,13 @@ const entries: HistoryEntry[] = [
   },
 ];
 
+/** The history as the core sends it: its graphs end today, or for a
+ * former student on the day they left, after the first vurdering. */
 function historyOf(shown: Student, of: HistoryEntry[] = entries): History {
-  return { student: shown, entries: of, today: TODAY };
+  const period = shown.current
+    ? { start: '2025-12-09', end: TODAY }
+    : { start: '2025-11-02', end: shown.archivedOn };
+  return { student: shown, entries: of, period, today: TODAY };
 }
 
 const noReview: ReviewPage = reviewPageOf([]);
@@ -161,7 +166,7 @@ beforeEach(() => {
 });
 
 describe("a student's history", () => {
-  it('shows who the student is, the strip oldest first and the entries newest first', async () => {
+  it('shows who the student is, the graphs oldest first and the entries newest first', async () => {
     const user = await showApp();
     await user.click(screen.getByRole('button', { name: 'Overblik' }));
     await user.click(
@@ -177,12 +182,13 @@ describe("a student's history", () => {
       within(screen.getByRole('list', { name }))
         .getAllByRole('button')
         .map((swatch) => swatch.getAttribute('aria-label'));
-    expect(swatches('Trivsel i vurderingerne')).toEqual([
+    expect(screen.getByText('i dag')).toBeInTheDocument();
+    expect(swatches('Trivsel i alle vurderingerne')).toEqual([
       'Trivsel: Grøn, 10. marts 2026',
       'Trivsel: Ingen farve, 12. august 2026',
       'Trivsel: Gul, 9. december 2026',
     ]);
-    expect(swatches('Parathed i vurderingerne')).toEqual([
+    expect(swatches('Parathed i alle vurderingerne')).toEqual([
       'Parathed: Ingen farve, 10. marts 2026',
       'Parathed: Ingen farve, 12. august 2026',
       'Parathed: Rød, 9. december 2026',
@@ -276,7 +282,7 @@ describe("a student's history", () => {
     expect(screen.queryByRole('list', { name: 'Fokus' })).toBeNull();
   });
 
-  it('moves to the entry of the swatch chosen in the strip', async () => {
+  it('moves to the entry of the point chosen in a graph', async () => {
     const user = await showApp();
     await user.click(screen.getByRole('button', { name: 'Overblik' }));
     await user.click(
@@ -301,6 +307,29 @@ describe("a student's history", () => {
     expect(december).toHaveFocus();
   });
 
+  it('moves to the entry of a point chosen with Enter or Space', async () => {
+    const user = await showApp();
+    await user.click(screen.getByRole('button', { name: 'Overblik' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Mads Hansen' }),
+    );
+    await historyHeading('Mads Hansen');
+    const [december, august, march] = screen.getAllByRole('article');
+
+    screen
+      .getByRole('button', { name: 'Trivsel: Grøn, 10. marts 2026' })
+      .focus();
+    await user.keyboard('{Enter}');
+    expect(march).toHaveFocus();
+
+    screen
+      .getByRole('button', { name: 'Parathed: Ingen farve, 12. august 2026' })
+      .focus();
+    await user.keyboard(' ');
+    expect(august).toHaveFocus();
+    expect(december).not.toHaveFocus();
+  });
+
   it('says so when the student has no vurderinger', async () => {
     vi.mocked(api.studentHistory).mockResolvedValue(historyOf(mads, []));
     const user = await showApp();
@@ -312,7 +341,7 @@ describe("a student's history", () => {
     await historyHeading('Mads Hansen');
     expect(screen.getByText('Ingen vurderinger endnu')).toBeVisible();
     expect(
-      screen.queryByRole('list', { name: 'Trivsel i vurderingerne' }),
+      screen.queryByRole('list', { name: 'Trivsel i alle vurderingerne' }),
     ).toBeNull();
   });
 
@@ -456,6 +485,9 @@ describe('opening a history from Elever', () => {
         'Startede august 2025 · Tidligere elev siden 02-11-2026',
       ),
     ).toBeVisible();
+    // The graphs end on the day the student left, not today.
+    expect(screen.getByText('02-11-2026')).toBeInTheDocument();
+    expect(screen.queryByText('i dag')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Tilbage' }));
 
     const back = await screen.findByRole('region', {

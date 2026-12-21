@@ -12,8 +12,9 @@ import * as api from '../../api';
 import type { ActionPointList, Entry, ReviewPage } from '../../api';
 import { coloursOf } from '../../components/scales';
 import {
-  entry,
   answerAfterSave,
+  entry,
+  LAST_YEAR,
   point,
   rating,
   reviewPageOf,
@@ -131,6 +132,7 @@ beforeEach(() => {
         focus: [],
       },
       entries: [],
+      period: LAST_YEAR,
       today: TODAY,
     }),
   );

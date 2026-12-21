@@ -45,12 +45,6 @@ export function dropText(scale: Scale, { from, to }: ColourDrop): string {
   return `${SCALE_SUBJECTS[scale]} er faldet fra ${COLOUR_NAMES[from]} til ${COLOUR_NAMES[to]}`;
 }
 
-/** The strip of a scale, for its accessible name, for example "Trivsel i
- * de seneste vurderinger". */
-export function stripLabel(scale: Scale, reviews: string): string {
-  return `${SCALE_NAMES[scale]} i ${reviews}`;
-}
-
 /** Which vurderinger a colour graph shows: those of the last 12 months, as
  * on the overview and the review screen, or all of them, as in a history. */
 export type GraphSpan = 'lastYear' | 'wholeHistory';

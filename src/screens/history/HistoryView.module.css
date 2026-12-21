@@ -23,6 +23,12 @@
   color: var(--on-surface-variant);
 }
 
+/* As wide as the entries under them, so the axis has room for months. */
+.graphs {
+  justify-self: stretch;
+  max-width: 60rem;
+}
+
 .focus {
   display: flex;
   align-items: center;
@@ -59,8 +65,8 @@
   scroll-margin-top: var(--stack-xs);
 }
 
-/* The entry chosen in the strip shows the focus ring, so the room sees
-   which one it is, also after a click on the swatch. A click in another
+/* The entry chosen in a graph shows the focus ring, so the room sees
+   which one it is, also after a click on the point. A click in another
    entry's text moves focus there without a ring. */
 .entry[data-chosen]:focus {
   outline: var(--focus-ring-width) solid var(--focus);

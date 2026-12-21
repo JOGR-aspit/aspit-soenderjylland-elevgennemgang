@@ -10,7 +10,7 @@ import type {
   Student,
   StudentList,
 } from '../../api';
-import { reviewPageOf, reviewStudent } from '../../test/fixtures';
+import { LAST_YEAR, reviewPageOf, reviewStudent } from '../../test/fixtures';
 import { MainShell } from '../MainShell';
 
 vi.mock('../../api', async (importOriginal) => {
@@ -438,6 +438,7 @@ describe('adding and changing staff', () => {
     vi.mocked(api.studentHistory).mockResolvedValueOnce({
       student: MADS,
       entries: [{ id: 1, heldOn: '2026-12-09', semester: 3, ...MADS_ENTRY }],
+      period: LAST_YEAR,
       today: '2026-12-09',
     });
     vi.mocked(api.listStudents).mockResolvedValueOnce(studentList([MADS]));

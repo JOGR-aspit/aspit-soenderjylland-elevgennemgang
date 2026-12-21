@@ -1,5 +1,5 @@
 /* The scale's name to the left of its colours, in a column as wide as the
-   names before the strips, so the two pickers line up. */
+   names before the graphs, so the two pickers line up. */
 .picker {
   display: grid;
   grid-template-columns: var(--scale-name-width) 1fr;
