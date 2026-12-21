@@ -31,19 +31,18 @@ impl Period {
     /// A history's period (FR-020), which holds every entry of the
     /// student and at least the 12 months the other screens show. It ends
     /// `today` for a current student, and for a former student, archived
-    /// on `archived_on`, on that day or their `latest` entry if that is
-    /// later. It starts at their `first` entry, or a year before its end if
-    /// that is earlier.
+    /// on `archived_on`, on that day; or on their `latest` entry if that is
+    /// later, which for a current student only a computer whose clock was
+    /// ahead can have saved. It starts at their `first` entry, or a year
+    /// before its end if that is earlier.
     pub fn of_history(
         today: NaiveDate,
         archived_on: Option<NaiveDate>,
         first: Option<NaiveDate>,
         latest: Option<NaiveDate>,
     ) -> Self {
-        let end = match archived_on {
-            None => today,
-            Some(archived_on) => latest.map_or(archived_on, |latest| latest.max(archived_on)),
-        };
+        let last_day = archived_on.unwrap_or(today);
+        let end = latest.map_or(last_day, |latest| latest.max(last_day));
         let year = year_before(end);
         Self {
             start: first.map_or(year, |first| first.min(year)),
@@ -241,6 +240,21 @@ mod tests {
                 start: day(2022, 2, 10),
                 end: day(2026, 12, 21),
             }
+        );
+    }
+
+    #[test]
+    fn a_current_students_history_reaches_an_entry_dated_after_today() {
+        // Only a computer whose clock was ahead can have saved it.
+        assert_eq!(
+            Period::of_history(
+                day(2026, 12, 21),
+                None,
+                Some(day(2026, 3, 10)),
+                Some(day(2026, 12, 24))
+            )
+            .end,
+            day(2026, 12, 24)
         );
     }
 

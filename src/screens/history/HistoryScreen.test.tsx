@@ -330,6 +330,29 @@ describe("a student's history", () => {
     expect(december).not.toHaveFocus();
   });
 
+  it('ends the graphs on a vurdering dated after today, not at "i dag"', async () => {
+    // Only a computer whose clock was ahead can have saved it.
+    const later: HistoryEntry = {
+      id: 12,
+      heldOn: '2026-12-11',
+      semester: 3,
+      ...entry('green', 'Gemt med et forkert ur.'),
+    };
+    vi.mocked(api.studentHistory).mockResolvedValue({
+      ...historyOf(mads, [...entries, later]),
+      period: { start: '2025-12-11', end: '2026-12-11' },
+    });
+    const user = await showApp();
+    await user.click(screen.getByRole('button', { name: 'Overblik' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Mads Hansen' }),
+    );
+
+    await historyHeading('Mads Hansen');
+    expect(screen.getByText('11-12-2026')).toBeInTheDocument();
+    expect(screen.queryByText('i dag')).toBeNull();
+  });
+
   it('says so when the student has no vurderinger', async () => {
     vi.mocked(api.studentHistory).mockResolvedValue(historyOf(mads, []));
     const user = await showApp();

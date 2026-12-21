@@ -65,7 +65,9 @@ export function HistoryView({ history, staff }: HistoryViewProps) {
               period={period}
               swatches={swatches}
               span="wholeHistory"
-              endsToday={student.current}
+              // A former student's last day, or a later vurdering, is
+              // shown as its date.
+              endsToday={student.current && period.end === history.today}
               onSelect={showEntry}
             />
           </div>
