@@ -1,4 +1,7 @@
-//! The rules for staff (features/staff.md): their names and initials.
+//! The rules for staff (features/staff.md): their names and initials, and
+//! what deleting one takes away.
+
+use std::collections::HashSet;
 
 use serde::Serialize;
 
@@ -77,7 +80,8 @@ pub struct FocusTie {
 /// An action point a staff member is responsible for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Responsibility {
-    pub review_id: i64,
+    /// The entry the action point is in.
+    pub entry_id: i64,
     pub student_id: i64,
     pub student_name: String,
     /// The student is current, not a former student.
@@ -92,11 +96,11 @@ pub struct DeletionWarning {
     /// The current students they have Fokus on; former students are left
     /// out.
     pub focus: Vec<FocusTie>,
-    /// The action points of current students in the latest review that
-    /// they are responsible for.
+    /// The action points in current students' latest entries that they
+    /// are responsible for.
     pub latest_action_points: Vec<Responsibility>,
-    /// How many other action points lose their name: in earlier reviews,
-    /// or of former students.
+    /// How many other action points lose their name: in older entries, or
+    /// of former students.
     pub other_action_points: usize,
 }
 
@@ -111,15 +115,15 @@ impl DeletionWarning {
 }
 
 /// The deletion warning for a staff member with `focus` and
-/// `responsibilities`, given the latest review.
+/// `responsibilities`, given the IDs of each student's latest entry.
 pub fn deletion_warning(
     focus: Vec<FocusTie>,
     responsibilities: Vec<Responsibility>,
-    latest_review: Option<i64>,
+    latest_entries: &HashSet<i64>,
 ) -> DeletionWarning {
     let (latest_action_points, others): (Vec<_>, Vec<_>) =
         responsibilities.into_iter().partition(|responsibility| {
-            responsibility.current && Some(responsibility.review_id) == latest_review
+            responsibility.current && latest_entries.contains(&responsibility.entry_id)
         });
     DeletionWarning {
         focus: focus.into_iter().filter(|tie| tie.current).collect(),
@@ -188,9 +192,9 @@ mod tests {
         }
     }
 
-    fn responsible(review_id: i64, student_id: i64, current: bool, text: &str) -> Responsibility {
+    fn responsible(entry_id: i64, student_id: i64, current: bool, text: &str) -> Responsibility {
         Responsibility {
-            review_id,
+            entry_id,
             student_id,
             student_name: format!("Elev {student_id}"),
             current,
@@ -199,7 +203,7 @@ mod tests {
     }
 
     #[test]
-    fn the_deletion_warning_lists_current_students_and_the_latest_reviews_action_points() {
+    fn the_deletion_warning_lists_current_students_and_their_latest_action_points() {
         let warning = deletion_warning(
             vec![
                 focus_on(1, "Mads Hansen", true),
@@ -207,38 +211,42 @@ mod tests {
             ],
             vec![
                 responsible(1, 1, true, "Fra sidst"),
-                responsible(2, 1, true, "Ring til mor"),
-                responsible(2, 2, false, "Følg op"),
-                responsible(2, 3, true, "Tal med UU"),
+                responsible(4, 1, true, "Ring til mor"),
+                responsible(5, 2, false, "Følg op"),
+                responsible(3, 3, true, "Tal med UU"),
             ],
-            Some(2),
+            &HashSet::from([3, 4, 5]),
         );
 
         assert_eq!(warning.focus, [focus_on(1, "Mads Hansen", true)]);
         assert_eq!(
             warning.latest_action_points,
             [
-                responsible(2, 1, true, "Ring til mor"),
-                responsible(2, 3, true, "Tal med UU"),
+                responsible(4, 1, true, "Ring til mor"),
+                responsible(3, 3, true, "Tal med UU"),
             ]
         );
         assert_eq!(
             warning.other_action_points, 2,
-            "the earlier review's and the former student's"
+            "the older entry's and the former student's"
         );
     }
 
     #[test]
     fn a_staff_member_with_no_ties_gets_a_plain_warning() {
-        let warning = deletion_warning(Vec::new(), Vec::new(), None);
+        let warning = deletion_warning(Vec::new(), Vec::new(), &HashSet::new());
 
         assert!(warning.focus.is_empty());
         assert!(warning.latest_action_points.is_empty());
         assert_eq!(warning.other_action_points, 0);
         assert!(!warning.ties_anyone());
         assert!(
-            deletion_warning(Vec::new(), vec![responsible(1, 1, false, "x")], Some(1))
-                .ties_anyone(),
+            deletion_warning(
+                Vec::new(),
+                vec![responsible(1, 1, false, "x")],
+                &HashSet::from([1])
+            )
+            .ties_anyone(),
             "other action points count"
         );
     }

@@ -7,7 +7,7 @@ use std::path::Path;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use chrono::{NaiveDate, NaiveDateTime};
+use chrono::NaiveDateTime;
 use serde::{Deserialize, Serialize};
 
 use crate::domain::staff::{
@@ -117,11 +117,8 @@ pub struct TiedActionPoint {
 pub struct StaffDeletionWarning {
     /// The current students they have Fokus on.
     pub focus: Vec<TiedStudent>,
-    /// The date of the latest review, which the list of its action points
-    /// names; `None` before the first review.
-    pub latest_held_on: Option<NaiveDate>,
-    /// The action points of current students in the latest review that
-    /// they are responsible for.
+    /// The action points in current students' latest entries that they
+    /// are responsible for.
     pub latest_action_points: Vec<TiedActionPoint>,
     /// How many other action points lose their name.
     pub other_action_points: usize,
@@ -213,7 +210,7 @@ pub fn deletion_warning(state: &AppState, id: i64) -> Result<StaffDeletionWarnin
             return Err(AppError::StaffNotFound);
         }
         let (focus, responsibilities) = database.staff_ties(id)?;
-        let latest = database.reviews()?.last().copied();
+        let latest_entries = database.latest_entry_ids()?;
         let warning = staff::deletion_warning(
             focus
                 .into_iter()
@@ -227,13 +224,13 @@ pub fn deletion_warning(state: &AppState, id: i64) -> Result<StaffDeletionWarnin
                 .into_iter()
                 .map(|tie| Responsibility {
                     current: students::is_current(tie.archived_on),
-                    review_id: tie.review_id,
+                    entry_id: tie.entry_id,
                     student_id: tie.student_id,
                     student_name: tie.student_name,
                     text: tie.text,
                 })
                 .collect(),
-            latest.map(|review| review.id),
+            &latest_entries,
         );
         let ties_anyone = warning.ties_anyone();
         Ok(StaffDeletionWarning {
@@ -246,7 +243,6 @@ pub fn deletion_warning(state: &AppState, id: i64) -> Result<StaffDeletionWarnin
                     name: tie.student_name,
                 })
                 .collect(),
-            latest_held_on: latest.map(|review| review.held_on),
             latest_action_points: warning
                 .latest_action_points
                 .into_iter()
@@ -724,10 +720,11 @@ mod tests {
         assert_eq!(focus_in_list(&app)[0], (1, vec![1]));
     }
 
-    /// Mads and Åse take part in two reviews; Laura took part in the first
-    /// and is a former student now. Karen (1) has Fokus on Mads and Laura
-    /// and is responsible for action points in both reviews; Bo (2) has
-    /// nothing.
+    /// Karen (1) has Fokus on Mads and Laura and is responsible for action
+    /// points in their entries: Mads's in August and today, Åse's in
+    /// August, which is her latest because she was skipped today, and
+    /// Laura's in August, who is a former student now. Bo (2) shares Åse's
+    /// action point; Lene (3) has nothing.
     fn app_with_ties() -> App {
         let app = app_with_students_and_staff();
         app.add_student("Laura Due", august(2024));
@@ -735,34 +732,26 @@ mod tests {
             text: point.into(),
             staff: vec![1],
         };
+        let with_points = |action_points| Entry {
+            action_points,
+            ..Entry::default()
+        };
         app.start(date(2026, 8, 12));
+        app.save(1, 1, with_points(vec![karen_on("Gammel aftale")]));
         app.save(
             1,
-            3,
-            Entry {
-                action_points: vec![karen_on("Fra sidst")],
-                ..Entry::default()
-            },
+            2,
+            with_points(vec![ActionPoint {
+                text: "Tal med UU".into(),
+                staff: vec![1, 2],
+            }]),
         );
+        app.save(1, 3, with_points(vec![karen_on("Fra sidst")]));
         app.start(TODAY);
         app.save(
             2,
             1,
-            Entry {
-                action_points: vec![karen_on("Ring til mor"), ActionPoint::new("Følg op")],
-                ..Entry::default()
-            },
-        );
-        app.save(
-            2,
-            2,
-            Entry {
-                action_points: vec![ActionPoint {
-                    text: "Tal med UU".into(),
-                    staff: vec![1, 2],
-                }],
-                ..Entry::default()
-            },
+            with_points(vec![karen_on("Ring til mor"), ActionPoint::new("Følg op")]),
         );
         set_focus(&app.state, 1, &[1], NOW).unwrap();
         set_focus(&app.state, 3, &[1], NOW).unwrap();
@@ -783,7 +772,6 @@ mod tests {
                     id: 1,
                     name: "Mads Hansen".into(),
                 }],
-                latest_held_on: Some(TODAY),
                 latest_action_points: vec![
                     TiedActionPoint {
                         student_id: 1,
@@ -796,9 +784,10 @@ mod tests {
                         text: "Tal med UU".into(),
                     },
                 ],
-                other_action_points: 1,
+                other_action_points: 2,
                 ties_anyone: true,
-            }
+            },
+            "Mads's older action point and Laura's are counted"
         );
         let plain = deletion_warning(&app.state, 3).unwrap();
         assert!(plain.focus.is_empty() && plain.latest_action_points.is_empty());
@@ -826,30 +815,36 @@ mod tests {
                 .iter()
                 .all(|(_, focus)| focus.is_empty())
         );
-        let page = reviews::page(&app.state, TODAY).unwrap().latest.unwrap();
-        let points: Vec<_> = page
-            .entries
-            .iter()
-            .filter_map(|entries| entries.entry.as_ref())
-            .flat_map(|entry| entry.action_points.clone())
-            .collect();
+        let points = |student| -> Vec<Vec<ActionPoint>> {
+            history::history(&app.state, student, TODAY)
+                .unwrap()
+                .entries
+                .into_iter()
+                .map(|each| each.entry.action_points)
+                .collect()
+        };
         assert_eq!(
-            points,
+            points(1),
             [
-                ActionPoint::new("Ring til mor"),
-                ActionPoint::new("Følg op"),
-                ActionPoint {
-                    text: "Tal med UU".into(),
-                    staff: vec![2],
-                },
+                vec![ActionPoint::new("Gammel aftale")],
+                vec![
+                    ActionPoint::new("Ring til mor"),
+                    ActionPoint::new("Følg op")
+                ],
             ],
-            "the action points stay"
+            "the action points stay, also in older entries"
         );
-        let earlier = history::history(&app.state, 3, TODAY).unwrap();
         assert_eq!(
-            earlier.entries[0].entry.action_points,
-            [ActionPoint::new("Fra sidst")],
-            "also in earlier reviews and for former students"
+            points(2),
+            [vec![ActionPoint {
+                text: "Tal med UU".into(),
+                staff: vec![2],
+            }]]
+        );
+        assert_eq!(
+            points(3),
+            [vec![ActionPoint::new("Fra sidst")]],
+            "also for former students"
         );
         assert_eq!(delete(&app.state, 1, NOW), Err(AppError::StaffNotFound));
     }
@@ -886,12 +881,11 @@ mod tests {
             json(deletion_warning(&app.state, 1).unwrap()),
             serde_json::json!({
                 "focus": [{ "id": 1, "name": "Mads Hansen" }],
-                "latestHeldOn": "2026-12-09",
                 "latestActionPoints": [
                     { "studentId": 1, "studentName": "Mads Hansen", "text": "Ring til mor" },
                     { "studentId": 2, "studentName": "Åse Bøgh", "text": "Tal med UU" },
                 ],
-                "otherActionPoints": 1,
+                "otherActionPoints": 2,
                 "tiesAnyone": true,
             })
         );

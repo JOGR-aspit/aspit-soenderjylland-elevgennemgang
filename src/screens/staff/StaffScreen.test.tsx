@@ -698,7 +698,6 @@ describe('photos', () => {
 describe('deleting a staff member', () => {
   const warning = (changes: Partial<api.StaffDeletionWarning> = {}) => ({
     focus: [],
-    latestHeldOn: '2026-12-09',
     latestActionPoints: [],
     otherActionPoints: 0,
     tiesAnyone: false,
@@ -754,7 +753,7 @@ describe('deleting a staff member', () => {
         .map((item) => item.textContent),
     ).toEqual(['Mads Hansen', 'Åse Bøgh']);
     const points = within(question).getByRole('list', {
-      name: 'Karen Søgaard er ansvarlig for disse handlinger fra gennemgangen 9. december 2026:',
+      name: 'Karen Søgaard er ansvarlig for disse handlinger fra elevernes seneste vurderinger:',
     });
     expect(
       within(points)

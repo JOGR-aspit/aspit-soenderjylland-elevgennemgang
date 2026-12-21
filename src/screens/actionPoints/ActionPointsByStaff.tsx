@@ -14,7 +14,7 @@ interface ActionPointsByStaffProps {
   onOpenStudent: (studentId: number) => void;
 }
 
-/** The latest review's action points per staff member, sorted by name,
+/** The latest vurderinger's action points per staff member, sorted by name,
  * then those without anyone under "Uden ansvarlig", so each person hears
  * what they agreed to (features/staff.md). */
 export function ActionPointsByStaff({

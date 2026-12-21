@@ -34,9 +34,7 @@ vi.mock('../../api', async (importOriginal) => {
     saveEntry: vi.fn(),
     listStaff: vi.fn(() => Promise.resolve([])),
     setFocus: vi.fn(() => Promise.resolve()),
-    overview: vi.fn(() =>
-      Promise.resolve({ dates: [], students: [], anyFormer: false }),
-    ),
+    overview: vi.fn(() => Promise.resolve({ students: [], anyFormer: false })),
     onWindowClose: vi.fn(() => Promise.resolve(() => undefined)),
     closeWindow: vi.fn(() => Promise.resolve()),
     listStudents: vi.fn(() =>

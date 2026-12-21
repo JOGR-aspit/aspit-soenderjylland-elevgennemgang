@@ -257,7 +257,7 @@ The people using the app are teachers and staff, not IT people. Every text in th
 | Leaving a dialog whose changes are already saved | Luk | Annuller (that leaves without changing anything) |
 | Saving despite a warning | Gem alligevel | Fortsæt, OK |
 | Every current student's recent colours | Overblik | Dashboard, Oversigt |
-| The action points from the latest review | Handlinger (Handlinger fra gennemgangen 9. december 2026) | Opgaveliste, To-do |
+| The action points of each student's latest vurdering | Handlinger (Fra hver elevs seneste vurdering) | Opgaveliste, To-do |
 | One student's earlier reviews | historik (Se historik) | log, tidslinje |
 | Leaving a history | Tilbage | Luk, Annuller |
 | A student whose colour got worse | Faldet | Forværret, Advarsel |
@@ -298,7 +298,7 @@ The view fills the window below the header, and the list and the current student
 
 **Staff list (Medarbejdere):** opened from the settings menu ([staff](features/staff.md)), in place of the screen it was opened from, like a history; the navigation still marks that screen. The secondary button "Tilbage" (arrow-left icon) at the top, then the title "Medarbejdere" (`headline-md`), the toolbar with "Tilføj medarbejder" (primary, add icon) and the status text at the right, as on Elever, then one Level 1 panel of rows sorted by name (Staff List below). "Tilbage" or Escape, from anywhere but the settings menu, returns to the screen with focus on "Indstillinger".
 
-**Action point list (Handlinger):** the title "Handlinger fra gennemgangen 9. december 2026" (`headline-md`) with the toggle "Elev" / "Medarbejder" after it (the segmented control of the Theme Switch, named "Vis efter"; by student when the app starts, and the choice holds while the window is open) and the count under it ("12 handlinger for 8 elever", `body-lg` `on-surface-variant`), then the Action Point List: a Level 1 panel at most 60 rem wide, like a history's entries, that fills the window below the title and scrolls on its own. Before the first review the title is just "Handlinger".
+**Action point list (Handlinger):** the title "Handlinger" (`headline-md`) with the toggle "Elev" / "Medarbejder" after it (the segmented control of the Theme Switch, named "Vis efter"; by student when the app starts, and the choice holds while the window is open), the count under it ("12 handlinger for 8 elever", `body-lg` `on-surface-variant`) and the line "Fra hver elevs seneste vurdering" (`body-md` `on-surface-variant`), then the Action Point List: a Level 1 panel at most 60 rem wide, like a history's entries, that fills the window below the title and scrolls on its own.
 
 ## Elevation & Depth
 
@@ -424,7 +424,7 @@ The confirmation for permanent deletion (PRD FR-007, [gdpr](features/gdpr.md)).
 
 The question before a staff member is deleted ([staff](features/staff.md), FR-051). "Slet medarbejderen" (danger, bin icon) in the edit dialog, apart from "Gem" and "Luk" at the end of the row, opens it over that dialog.
 
-- **Anatomy:** the title with the name and initials, "Slet Karen Søgaard (KASØ)?", so two staff with one name are told apart; then, in `body-md`, "Karen Søgaard har fokus på:" with the current students as a list, "Karen Søgaard er ansvarlig for disse handlinger fra gennemgangen 9. december 2026:" with each action point after its student's name, "Navnet fjernes også fra 12 andre handlinger." for those in earlier reviews or of former students, and "Det kan ikke fortrydes."; a staff member tied to no one gets "Karen Søgaard har ikke fokus på nogen elever og er ikke ansvarlig for nogen handlinger." instead. Long lists scroll inside the question. Then "Annuller" first and "Slet medarbejderen" (destructive), as in the delete student dialog. No name is typed to confirm: nothing about a student is lost, and the action points stay.
+- **Anatomy:** the title with the name and initials, "Slet Karen Søgaard (KASØ)?", so two staff with one name are told apart; then, in `body-md`, "Karen Søgaard har fokus på:" with the current students as a list, "Karen Søgaard er ansvarlig for disse handlinger fra elevernes seneste vurderinger:" with each action point after its student's name, "Navnet fjernes også fra 12 andre handlinger." for those in older vurderinger or of former students, and "Det kan ikke fortrydes."; a staff member tied to no one gets "Karen Søgaard har ikke fokus på nogen elever og er ikke ansvarlig for nogen handlinger." instead. Long lists scroll inside the question. Then "Annuller" first and "Slet medarbejderen" (destructive), as in the delete student dialog. No name is typed to confirm: nothing about a student is lost, and the action points stay.
 - **Behaviour:** Escape and "Annuller" close only the question. A failed deletion keeps it open with the problem notice "Elevgennemgang kan ikke slette medarbejderen i filen. Medarbejderen er ikke slettet. Vælg Slet medarbejderen for at prøve igen." After the deletion both dialogs close, focus goes to the staff list's heading, and its status text says "Medarbejderen er slettet."
 
 ### Backup Warning
@@ -523,11 +523,11 @@ Choosing staff for a student's Fokus or an action point ([staff](features/staff.
 
 ### Action Point List
 
-Every action point from the latest review, grouped by student, read aloud at the end of a meeting ([action-points](features/action-points.md)).
+The action points of each current student's latest vurdering, grouped by student, read aloud at the end of a meeting ([action-points](features/action-points.md)).
 
 - **Container:** a Level 1 panel, at most 60 rem wide so long action points keep a readable line length on the projector, scrolling on its own.
-- **Group:** one per student with action points, in the review's order (semester on the review date, then name) but without semester headings, because the list is read as one sequence. `stack-lg` padding, with `outline-variant` lines between groups.
-- **Anatomy:** a heading row with the two 28 px status swatches, Trivsel then Parathed, `stack-sm` apart (the empty variant without a colour), and the student's name, `stack-md` after them; under it the action points as a bulleted list in `body-md` `on-surface`, in the order they were typed, the bullets hanging under the name. Long action points wrap; nothing is cut off.
+- **Group:** one per student whose latest vurdering has action points, in Gennemgang's order (semester today, then name) but without semester headings, because the list is read as one sequence. `stack-lg` padding, with `outline-variant` lines between groups.
+- **Anatomy:** a heading row with the two 28 px status swatches, Trivsel then Parathed, `stack-sm` apart (the empty variant without a colour), the student's name, `stack-md` after them, and the vurdering's date in the short format (`body-sm` `on-surface-variant`), so a student the meeting skipped shows how old their action points are; under it the action points as a bulleted list in `body-md` `on-surface`, in the order they were typed, the bullets hanging under the name. Long action points wrap; nothing is cut off.
 - **Name:** a link to the review screen: `label-lg` in `primary`, underlined, `primary-strong` on hover. Choosing it opens the review at that student with the cursor in their first action point; opening another student from there puts it in the Trivsel text as usual.
 - **Responsible staff:** the Staff Chips of each action point's responsible staff follow its text, `stack-md` after it.
 - **By staff member:** with "Vis efter: Medarbejder" the same panel holds one group per staff member, sorted by name: a heading row with the 28 px avatar, the full name (`label-lg`) and the count ("2 handlinger", `body-md` `on-surface-variant`); under it each action point on a line of its own, indented past the avatar: the student's name as the link above, the text, then "sammen med" (`on-surface-variant`) and the other responsible staff's chips. The last group, headed "Uden ansvarlig" with its count, holds the action points no one is responsible for.

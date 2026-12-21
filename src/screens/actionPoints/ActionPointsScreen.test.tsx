@@ -29,9 +29,7 @@ vi.mock('../../api', async (importOriginal) => {
     saveEntry: vi.fn(),
     actionPointList: vi.fn(),
     studentHistory: vi.fn(),
-    overview: vi.fn(() =>
-      Promise.resolve({ dates: [], students: [], anyFormer: false }),
-    ),
+    overview: vi.fn(() => Promise.resolve({ students: [], anyFormer: false })),
     onWindowClose: vi.fn(() => Promise.resolve(() => undefined)),
   };
 });
@@ -65,6 +63,10 @@ const participants = [
 
 /** What the fake core holds for the latest review, by student. */
 let entries: Map<number, Entry>;
+
+/** The date of each student's latest vurdering: today, except Anna's,
+ * whose latest is from August. */
+const latestOn = (id: number) => (id === 2 ? '2026-08-12' : TODAY);
 
 function review(): Review {
   const students = participants.map((student) => ({
@@ -103,11 +105,11 @@ function page(): ReviewPage {
   };
 }
 
-/** The list as the core builds it: only students with action points. */
+/** The list as the core builds it: only students whose latest vurdering
+ * has action points. */
 function list(): ActionPointList {
   return {
     reviewId: REVIEW_ID,
-    heldOn: TODAY,
     students: participants.flatMap(({ id, name, semester }) => {
       const entry = entries.get(id);
       return entry && entry.actionPoints.length > 0
@@ -116,6 +118,7 @@ function list(): ActionPointList {
               id,
               name,
               semester,
+              heldOn: latestOn(id),
               colours: coloursOf(entry),
               actionPoints: entry.actionPoints,
             },
@@ -203,8 +206,12 @@ const pointsOf = (name: string) =>
     .getAllByRole('listitem')
     .map((point) => point.textContent);
 
+/** A student's group heading, which ends with the vurdering's date. */
 const headingOf = (name: string) =>
-  screen.getByRole('heading', { level: 2, name: new RegExp(`${name}$`) });
+  screen.getByRole('heading', {
+    level: 2,
+    name: new RegExp(`${name} \\d{2}-\\d{2}-\\d{4}$`),
+  });
 
 /** The student open on the review screen. */
 const currentStudent = () =>
@@ -218,15 +225,14 @@ const reviewTitle = () =>
 const alt = (key: string) => `{Alt>}${key}{/Alt}`;
 
 describe('the action point list', () => {
-  it("shows every action point from the latest review by student, in the review's order", async () => {
+  it("shows the action points of each student's latest vurdering, in Gennemgang's order, each with its date", async () => {
     const user = await showApp();
 
     const title = await openList(user);
 
-    expect(title).toHaveTextContent(
-      'Handlinger fra gennemgangen 9. december 2026',
-    );
+    expect(title).toHaveTextContent(/^Handlinger$/);
     expect(screen.getByText('5 handlinger for 4 elever')).toBeVisible();
+    expect(screen.getByText('Fra hver elevs seneste vurdering')).toBeVisible();
     expect(listedNames()).toEqual([
       'Åse Bøgh',
       'Anna Berg',
@@ -249,6 +255,13 @@ describe('the action point list', () => {
     expect(
       within(headingOf('Åse Bøgh')).getByRole('img', {
         name: 'Trivsel: Ingen farve, 9. december 2026',
+      }),
+    ).toBeVisible();
+    expect(headingOf('Mads Hansen')).toHaveTextContent('09-12-2026');
+    expect(headingOf('Anna Berg')).toHaveTextContent('12-08-2026');
+    expect(
+      within(headingOf('Anna Berg')).getByRole('img', {
+        name: 'Trivsel: Rød, 12. august 2026',
       }),
     ).toBeVisible();
     expect(screen.queryByText('1. semester')).not.toBeInTheDocument();
@@ -338,7 +351,7 @@ describe('the action point list', () => {
     ).toHaveFocus();
   });
 
-  it('says so when there are no reviews yet', async () => {
+  it('says so when there are no vurderinger yet', async () => {
     vi.mocked(api.reviewPage).mockResolvedValue({ ...page(), latest: null });
     vi.mocked(api.actionPointList).mockResolvedValue(null);
     const user = await showApp();
@@ -347,27 +360,28 @@ describe('the action point list', () => {
 
     expect(title).toHaveTextContent(/^Handlinger$/);
     expect(
-      screen.getByRole('heading', { name: 'Ingen gennemgange endnu' }),
+      screen.getByRole('heading', { name: 'Ingen vurderinger endnu' }),
     ).toBeVisible();
+    expect(
+      screen.queryByText('Fra hver elevs seneste vurdering'),
+    ).not.toBeInTheDocument();
   });
 
-  it('says so when the latest review has no action points', async () => {
+  it("says so when no student's latest vurdering has action points", async () => {
     vi.mocked(api.actionPointList).mockResolvedValue({
       reviewId: REVIEW_ID,
-      heldOn: TODAY,
       students: [],
     });
     const user = await showApp();
 
     const title = await openList(user);
 
-    expect(title).toHaveTextContent(
-      'Handlinger fra gennemgangen 9. december 2026',
-    );
+    expect(title).toHaveTextContent(/^Handlinger$/);
     expect(
-      screen.getByRole('heading', {
-        name: 'Ingen handlinger i denne gennemgang',
-      }),
+      screen.getByRole('heading', { name: 'Ingen handlinger' }),
+    ).toBeVisible();
+    expect(
+      screen.getByText('Handlingerne skrives for hver elev under Gennemgang.'),
     ).toBeVisible();
     expect(screen.queryByText(/ for \d+ elev/)).not.toBeInTheDocument();
   });
@@ -391,10 +405,7 @@ describe('the action point list', () => {
     });
     // The button that had focus is gone with the problem.
     expect(
-      screen.getByRole('heading', {
-        level: 1,
-        name: 'Handlinger fra gennemgangen 9. december 2026',
-      }),
+      screen.getByRole('heading', { level: 1, name: 'Handlinger' }),
     ).toHaveFocus();
   });
 });
@@ -480,7 +491,7 @@ describe('responsible staff on Handlinger', () => {
       'Ny Elev Byd velkommen',
     ]);
     expect(
-      screen.getByRole('heading', { level: 1, name: /^Handlinger fra/ }),
+      screen.getByRole('heading', { level: 1, name: 'Handlinger' }),
     ).toBeVisible();
     expect(screen.getByText('5 handlinger for 4 elever')).toBeVisible();
   });

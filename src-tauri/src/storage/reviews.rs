@@ -1,7 +1,7 @@
 //! The reviews, their participants, entries and action points. A write that
 //! touches more than one row runs in one transaction.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use chrono::NaiveDate;
 use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
@@ -48,9 +48,17 @@ const RATING_COLUMNS: &str =
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StudentEntryRecord {
     pub id: i64,
+    pub student_id: i64,
     pub held_on: NaiveDate,
     pub entry: Entry,
 }
+
+/// Each student's entries, newest first: by date, and of entries on one
+/// date the one in the review created later, which is how
+/// `entry_colours` orders them, turned round.
+const NEWEST_ENTRY_FIRST: &str = "row_number() OVER (
+    PARTITION BY e.student_id ORDER BY r.held_on DESC, r.id DESC, e.id DESC
+)";
 
 impl Database {
     /// Every review, oldest first: by date, and by creation for reviews on
@@ -213,24 +221,71 @@ impl Database {
     /// The entries of `student_id`, oldest first, as `entry_colours` orders
     /// them.
     pub fn student_entries(&self, student_id: i64) -> Result<Vec<StudentEntryRecord>, AppError> {
-        let mut statement = self
-            .conn
-            .prepare(&format!(
-                "SELECT e.id, r.held_on, {RATING_COLUMNS}
+        self.query_entries(
+            &format!(
+                "SELECT e.id, e.student_id, r.held_on, {RATING_COLUMNS}
                  FROM entries e JOIN reviews r ON r.id = e.review_id
                  WHERE e.student_id = ?1
                  ORDER BY r.held_on, r.id, e.id"
+            ),
+            [student_id],
+        )
+    }
+
+    /// Each student's latest entry, current or former, in the order of the
+    /// students' IDs.
+    pub fn latest_entries(&self) -> Result<Vec<StudentEntryRecord>, AppError> {
+        self.query_entries(
+            &format!(
+                "SELECT id, student_id, held_on,
+                        wellbeing_colour, wellbeing_text, readiness_colour, readiness_text
+                 FROM (
+                     SELECT e.id, e.student_id, r.held_on, {RATING_COLUMNS},
+                            {NEWEST_ENTRY_FIRST} AS newest
+                     FROM entries e JOIN reviews r ON r.id = e.review_id
+                 )
+                 WHERE newest = 1
+                 ORDER BY student_id"
+            ),
+            [],
+        )
+    }
+
+    /// The IDs of each student's latest entry, as `latest_entries` finds
+    /// them.
+    pub fn latest_entry_ids(&self) -> Result<HashSet<i64>, AppError> {
+        let mut statement = self
+            .conn
+            .prepare(&format!(
+                "SELECT id FROM (
+                     SELECT e.id, {NEWEST_ENTRY_FIRST} AS newest
+                     FROM entries e JOIN reviews r ON r.id = e.review_id
+                 )
+                 WHERE newest = 1"
             ))
             .map_err(on_read)?;
+        let rows = statement.query_map([], |row| row.get(0)).map_err(on_read)?;
+        rows.map(|row| row.map_err(on_read)).collect()
+    }
+
+    /// The entries a query gives in the columns `id, student_id, held_on`
+    /// and the four of `RATING_COLUMNS`, with their action points.
+    fn query_entries(
+        &self,
+        sql: &str,
+        params: impl rusqlite::Params,
+    ) -> Result<Vec<StudentEntryRecord>, AppError> {
+        let mut statement = self.conn.prepare(sql).map_err(on_read)?;
         let rows = statement
-            .query_map([student_id], |row| {
-                Ok((row.get(0)?, row.get(1)?, ratings(row, 2)?))
+            .query_map(params, |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, ratings(row, 3)?))
             })
             .map_err(on_read)?;
         rows.map(|row| {
-            let (id, held_on, ratings) = row.map_err(on_read)?;
+            let (id, student_id, held_on, ratings) = row.map_err(on_read)?;
             Ok(StudentEntryRecord {
                 id,
+                student_id,
                 held_on,
                 entry: entry_with_action_points(&self.conn, id, ratings)?,
             })
@@ -574,6 +629,37 @@ mod tests {
         );
         assert_eq!(entries[0].id, 3, "the ID of the entry");
         assert!(database.student_entries(7).unwrap().is_empty());
+    }
+
+    #[test]
+    fn finds_each_students_latest_entry() {
+        let (_dir, mut database, december) = database_with_review();
+        database.insert_student("Åse Bøgh", august(2026)).unwrap();
+        let earlier = database.insert_review(date(2026, 8, 12), &[1, 2]).unwrap();
+        let same_day = database.insert_review(date(2026, 12, 9), &[1, 3]).unwrap();
+        let first = entry(Some(Colour::Red), "Første.", &["Ring til mor"]);
+        let second = entry(Some(Colour::Green), "Anden.", &[]);
+        database.save_entry(december, 1, Some(&first)).unwrap();
+        database.save_entry(same_day, 1, Some(&second)).unwrap();
+        database.save_entry(earlier, 1, Some(&first)).unwrap();
+        database.save_entry(earlier, 2, Some(&first)).unwrap();
+
+        let latest = database.latest_entries().unwrap();
+
+        let listed: Vec<_> = latest
+            .iter()
+            .map(|each| (each.student_id, each.held_on, each.entry.clone()))
+            .collect();
+        assert_eq!(
+            listed,
+            [
+                (1, date(2026, 12, 9), second),
+                (2, date(2026, 8, 12), first),
+            ],
+            "of two on one date, the one in the review created later; none for Åse"
+        );
+        let ids: HashSet<i64> = latest.iter().map(|each| each.id).collect();
+        assert_eq!(database.latest_entry_ids().unwrap(), ids);
     }
 
     #[test]

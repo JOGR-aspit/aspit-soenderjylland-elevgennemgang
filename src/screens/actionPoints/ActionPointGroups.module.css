@@ -54,6 +54,12 @@
   color: var(--primary-strong);
 }
 
+/* The date of the vurdering the action points are from. */
+.date {
+  font: var(--body-sm);
+  color: var(--on-surface-variant);
+}
+
 /* The bullets hang under the name, after the two swatches. */
 .points {
   display: grid;

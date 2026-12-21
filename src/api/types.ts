@@ -176,11 +176,9 @@ export interface TiedActionPoint {
 export interface StaffDeletionWarning {
   /** The current students they have Fokus on. */
   focus: TiedStudent[];
-  /** YYYY-MM-DD: the latest review's date; null before the first. */
-  latestHeldOn: string | null;
-  /** Of current students, in the latest review. */
+  /** In current students' latest vurderinger. */
   latestActionPoints: TiedActionPoint[];
-  /** In earlier reviews or of former students. */
+  /** In older vurderinger or of former students. */
   otherActionPoints: number;
   /** False for a plain question: no Fokus and no action points. */
   tiesAnyone: boolean;
@@ -407,24 +405,26 @@ export interface PdfDocument {
   blocks: PdfBlock[];
 }
 
-/** A student with action points in the review. */
+/** A current student whose latest vurdering has action points. */
 export interface StudentActionPoints {
   id: number;
   name: string;
-  /** The semester on the review date, calculated by the core; null if the
-   * student's start term was changed to after it. */
+  /** The semester today, calculated by the core; null if the student's
+   * start term was changed to after today. */
   semester: number | null;
+  /** YYYY-MM-DD: the date of the vurdering the action points are from. */
+  heldOn: string;
   colours: Colours;
   /** In the order they were typed. */
   actionPoints: ActionPoint[];
 }
 
-/** The action points from the latest review, also one in progress. */
+/** The action points of each current student's latest vurdering, also one
+ * being written. */
 export interface ActionPointList {
+  /** The latest review, which choosing a student opens. */
   reviewId: number;
-  /** YYYY-MM-DD. */
-  heldOn: string;
-  /** Only the students with action points, current or former, unsorted;
-   * the interface sorts names for display. */
+  /** Only the current students whose latest vurdering has action points,
+   * unsorted; the interface sorts names for display. */
   students: StudentActionPoints[];
 }

@@ -169,7 +169,7 @@ fn print_timings(state: &AppState) {
     });
     let (_, action_points) = timed(|| {
         (
-            action_points::action_point_list(state).unwrap(),
+            action_points::action_point_list(state, TODAY).unwrap(),
             staff::list(state).unwrap(),
         )
     });

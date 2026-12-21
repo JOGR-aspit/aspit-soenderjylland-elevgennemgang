@@ -51,8 +51,8 @@ The staff list is reached from "Indstillinger", because it changes about once a 
 - **Staff list (Medarbejdere):** every staff member, sorted by name with Danish rules (`Intl.Collator('da')`), with the avatar, the name and the initials.
 - **Fokus:** on Elever, in each student's row, current and former; on the review screen, on the line with the current student's name and semester; in a history's header. The chips are sorted by name.
 - **Responsible staff:** after each action point on the review screen, in the previous entry, in a history and on Handlinger, sorted by name.
-- **Handlinger per staff member:** one group per staff member who is responsible for an action point in the latest review, sorted by name, with the avatar and full name, the number of action points, and each action point after the student's name. An action point with several responsible staff is in each of their groups and names the others. Action points without responsible staff come last, under "Uden ansvarlig".
-- **Deletion warning:** the current students the staff member has Fokus on; the action points of current students in the latest review that they are responsible for, each after the student's name; and how many other action points lose the name, in earlier reviews or of former students.
+- **Handlinger per staff member:** one group per staff member who is responsible for an action point in a current student's latest vurdering ([individual-reviews](individual-reviews.md)), sorted by name, with the avatar and full name, the number of action points, and each action point after the student's name. An action point with several responsible staff is in each of their groups and names the others. Action points without responsible staff come last, under "Uden ansvarlig".
+- **Deletion warning:** the current students the staff member has Fokus on; the action points in current students' latest vurderinger that they are responsible for, each after the student's name; and how many other action points lose the name, in older vurderinger or of former students.
 
 ### Persistent Data
 
@@ -106,14 +106,14 @@ A new migration adds three tables to the database file, `STRICT`, with their rul
 ### Read the action points per staff member
 
 1. **Entry Point:** At the end of a review, the user opens "Handlinger" and chooses "Medarbejder" under "Vis efter".
-2. **System Response:** The list shows the latest review's action points per staff member, then those without anyone under "Uden ansvarlig".
+2. **System Response:** The list shows the action points of the current students' latest vurderinger per staff member, then those without anyone under "Uden ansvarlig".
 3. **Action:** The typist reads each person's list aloud, and the staff confirm.
 4. **Success State:** Each staff member knows what they agreed to. The choice holds until the window closes; selecting a student's name opens the review screen at that student, as in the list by student.
 
 ### Delete a staff member
 
 1. **Entry Point:** The user chooses "Redigér" on a staff member's row, then "Slet medarbejderen".
-2. **System Response:** A question opens over the dialog. If the staff member has Fokus on current students, or is responsible for action points of current students in the latest review, it lists them and says how many other action points also lose the name. Otherwise it says that the staff member has no Fokus and no action points.
+2. **System Response:** A question opens over the dialog. If the staff member has Fokus on current students, or is responsible for action points in current students' latest vurderinger, it lists them and says how many other action points also lose the name. Otherwise it says that the staff member has no Fokus and no action points.
 3. **Action:** The user confirms with "Slet medarbejderen", or leaves with "Annuller" or Escape.
 4. **System Response:** On confirmation, the staff member is deleted with their Fokus and responsibilities, both dialogs close, and the list's status text says that the staff member is deleted.
 5. **Success State:** The staff member is gone from the list, from every student's Fokus and from every action point.
@@ -167,8 +167,8 @@ The rules about names, initials and what a deletion warning lists are pure funct
 ### Deleting a staff member
 
 - **IF** the staff member has Fokus on current students, **THEN** the question lists those students by name. Former students are not listed.
-- **IF** the staff member is responsible for action points of current students in the latest review, **THEN** the question lists each with the student's name. Action points of former students are not listed.
-- **IF** the staff member is responsible for other action points, in earlier reviews or of former students, **THEN** the question gives their number.
+- **IF** the staff member is responsible for action points in current students' latest vurderinger, **THEN** the question lists each with the student's name. Action points of former students are not listed.
+- **IF** the staff member is responsible for other action points, in older vurderinger or of former students, **THEN** the question gives their number.
 - **IF** the user confirms, **THEN** the staff member, their Fokus and their responsibilities are deleted in one transaction, through the session's backup like any change ([ARCHITECTURE.md](../ARCHITECTURE.md#1-system-shape)). The action points themselves stay.
 - **IF** what is typed on the review screen names the deleted staff member, **THEN** the window forgets them there too, so a later save never sends them.
 
@@ -187,7 +187,7 @@ The rules about names, initials and what a deletion warning lists are pure funct
 - **No staff yet:** the staff list shows "Ingen medarbejdere endnu" with "Tilføj medarbejder". The picker says that there are no staff yet and that they are added under Indstillinger, Medarbejdere.
 - **A student without Fokus:** the Fokus button says that no one is chosen.
 - **An action point without responsible staff:** the Ansvarlig button shows only its icon, with the name "Vælg ansvarlige".
-- **"Medarbejder" with no responsible staff in the latest review:** every action point is under "Uden ansvarlig".
+- **"Medarbejder" with no responsible staff in the latest vurderinger:** every action point is under "Uden ansvarlig".
 - **No reviews or no action points:** Handlinger's empty states as today, in both views.
 
 ### Boundary Cases
@@ -235,7 +235,7 @@ DESIGN.md principle 6 forbids photographs. Staff photos are the one exception: t
 
 Danish, following [DESIGN.md](../DESIGN.md#words-and-tone). New words for its word list: "medarbejder" and "Medarbejdere" (never "personale" or "lærer", since not all staff teach), "Initialer", "Fokus" for staff with a special focus on a student (the user's word), "Ansvarlig" for those responsible for an action point, "Tilføj medarbejder", "Vælg billede", "Skift billede", "Fjern billede", "Slet medarbejderen", "Uden ansvarlig" and "Vis efter: Elev, Medarbejder".
 
-- **Deletion question:** must say what is lost: which students lose the staff member as Fokus, which action points lose them as responsible, and how many others. Intended wording: "Slet Karen Søgaard (KASØ)?", "Karen Søgaard har fokus på: …", "Karen Søgaard er ansvarlig for disse handlinger fra gennemgangen 9. december 2026: …", "Navnet fjernes også fra 12 andre handlinger." and "Det kan ikke fortrydes." Other wording is not contractual.
+- **Deletion question:** must say what is lost: which students lose the staff member as Fokus, which action points lose them as responsible, and how many others. Intended wording: "Slet Karen Søgaard (KASØ)?", "Karen Søgaard har fokus på: …", "Karen Søgaard er ansvarlig for disse handlinger fra elevernes seneste vurderinger: …", "Navnet fjernes også fra 12 andre handlinger." and "Det kan ikke fortrydes." Other wording is not contractual.
 - **Unusable picture:** says that the picture cannot be used, that nothing changed, and which files work. Intended: "Billedet kan ikke bruges. Vælg et JPG- eller PNG-billede på højst 20 MB."
 
 ## 7. Acceptance Criteria (The "Mission Accomplished" Checklist)
@@ -261,9 +261,9 @@ Danish, following [DESIGN.md](../DESIGN.md#words-and-tone). New words for its wo
 - **AC-19:** A full review of 5 test students, choosing Fokus for two and responsible staff for three action points, can be done with the keyboard only (FR-014).
 - **AC-20:** At 1920 × 1080, with Fokus staff on the name line and an action point with two responsible staff, the name, both strips, both pickers, both texts and the empty action point field are visible without scrolling.
 - **AC-21:** On Handlinger by student, each action point shows its responsible staff (FR-054).
-- **AC-22:** "Vis efter: Medarbejder" lists the latest review's action points per staff member by name, an action point with two responsible staff under both with the other named, and the rest under "Uden ansvarlig"; the heading and count are the same as by student, and a student's name opens the review screen at that student (FR-030, FR-054, UC-12).
+- **AC-22:** "Vis efter: Medarbejder" lists the action points of the current students' latest vurderinger per staff member by name, an action point with two responsible staff under both with the other named, and the rest under "Uden ansvarlig"; the heading and count are the same as by student, and a student's name opens the review screen at that student (FR-030, FR-054, UC-12).
 - **AC-23:** The "Vis efter" choice holds across visits to other screens and a history, and Handlinger opens by student after a restart.
-- **AC-24:** Deleting a staff member asks first; the question lists the current students they have Fokus on and the latest review's action points of current students they are responsible for, gives the number of other action points, and lists no former students; a staff member with none of these gets a plain question (FR-051).
+- **AC-24:** Deleting a staff member asks first; the question lists the current students they have Fokus on and the action points in current students' latest vurderinger they are responsible for, gives the number of other action points, and lists no former students; a staff member with none of these gets a plain question (FR-051).
 - **AC-25:** After a confirmed deletion, the staff member is gone from the staff list, from every student's Fokus and from every action point, the action points stay, and a later save from the review screen does not send them; "Annuller" and Escape delete nothing (FR-051).
 - **AC-26:** A failed deletion leaves everything as it was and says so in the question.
 - **AC-27:** The PDF of a student names their Fokus staff and each action point's responsible staff by full name (FR-006).

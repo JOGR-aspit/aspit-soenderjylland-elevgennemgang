@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   initialsProblemText,
-  latestLossText,
   otherLossText,
   nameProblemText,
   sameInitialsText,
@@ -44,9 +43,6 @@ describe('the staff form text', () => {
   });
 
   it('says what deleting a staff member takes away', () => {
-    expect(latestLossText('Karen Søgaard', '2026-12-09')).toBe(
-      'Karen Søgaard er ansvarlig for disse handlinger fra gennemgangen 9. december 2026:',
-    );
     expect(otherLossText(12, true)).toBe(
       'Navnet fjernes også fra 12 andre handlinger.',
     );
@@ -54,7 +50,7 @@ describe('the staff form text', () => {
       'Navnet fjernes også fra 1 anden handling.',
     );
     expect(otherLossText(3, false)).toBe(
-      'Navnet fjernes fra 3 handlinger i tidligere gennemgange eller hos tidligere elever.',
+      'Navnet fjernes fra 3 handlinger i ældre vurderinger eller hos tidligere elever.',
     );
   });
 });
