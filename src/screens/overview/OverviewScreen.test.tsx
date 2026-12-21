@@ -7,6 +7,7 @@ import type {
   Colour,
   Overview,
   OverviewStudent,
+  StaffMember,
   Strip,
   Swatch,
 } from '../../api';
@@ -110,6 +111,33 @@ const aase = student(
 const bo = student(3, 'Bo Berg', 1, strip(['yellow'], [], ['2026-11-02']));
 const zenia = student(4, 'Zenia Holm', null, strip([]));
 
+/** Staff as the staff list sends them; two have photos. */
+const karen: StaffMember = {
+  id: 1,
+  name: 'Karen Søgaard',
+  initials: 'KASØ',
+  photo: null,
+};
+const boRavn: StaffMember = {
+  id: 2,
+  name: 'Bo Ravn',
+  initials: 'BORA',
+  photo: 'cGhvdG8tYm8=',
+};
+const anne: StaffMember = {
+  id: 3,
+  name: 'Anne Holm',
+  initials: 'AH',
+  photo: null,
+};
+const oeste: StaffMember = {
+  id: 4,
+  name: 'Øste Lund',
+  initials: 'ØL',
+  photo: 'cGhvdG8tw7hzdGU=',
+};
+const STAFF = [karen, boRavn, anne, oeste];
+
 function overviewOf(
   students: OverviewStudent[],
   { anyFormer = false } = {},
@@ -158,8 +186,12 @@ function withoutVurderinger(shown: OverviewStudent): OverviewStudent {
   };
 }
 
+const fokusIn = (row: HTMLElement) =>
+  within(row).queryByRole('list', { name: 'Fokus' });
+
 beforeEach(() => {
   vi.mocked(api.overview).mockReset();
+  vi.mocked(api.listStaff).mockResolvedValue([]);
 });
 
 describe('the overview', () => {
@@ -185,7 +217,7 @@ describe('the overview', () => {
     ).toBeVisible();
     expect(
       screen.getAllByRole('columnheader').map((header) => header.textContent),
-    ).toEqual(['Elev', 'Seneste vurdering']);
+    ).toEqual(['Elev', 'Fokus', 'Seneste vurdering']);
     expect(
       screen
         .getAllByRole('heading', { level: 2 })
@@ -218,10 +250,10 @@ describe('the overview', () => {
     await showOverview(overviewOf([aase, bo, zenia]));
 
     const cells = [...rowOf('Bo Berg').querySelectorAll('td')];
-    // Six places, the date of the latest and the drop marker.
-    expect(cells).toHaveLength(PLACES + 2);
+    // Fokus, six places, the date of the latest and the drop marker.
+    expect(cells).toHaveLength(PLACES + 3);
     expect(
-      cells.slice(0, PLACES).map((cell) => cell.childElementCount),
+      cells.slice(1, PLACES + 1).map((cell) => cell.childElementCount),
     ).toEqual([0, 0, 0, 0, 0, 1]);
     expect(swatchesIn(rowOf('Åse Bøgh'))).toEqual([
       'Trivsel: Grøn, 10. marts 2026',
@@ -230,7 +262,7 @@ describe('the overview', () => {
     ]);
     expect(swatchesIn(rowOf('Zenia Holm'))).toEqual([]);
     expect(
-      rowOf('Zenia Holm').querySelectorAll('td')[PLACES],
+      rowOf('Zenia Holm').querySelectorAll('td')[PLACES + 1],
     ).toBeEmptyDOMElement();
   });
 
@@ -247,6 +279,88 @@ describe('the overview', () => {
       within(rowOf('Mads Hansen')).getByText('Faldet').closest('td'),
     ).toHaveTextContent('Trivslen er faldet fra Gul til Rød');
     expect(within(rowOf('Åse Bøgh')).queryByText('Faldet')).toBeNull();
+  });
+});
+
+describe('Fokus in the overview', () => {
+  it('shows everyone with Fokus on a student in a column after the name, sorted by name', async () => {
+    vi.mocked(api.listStaff).mockResolvedValue(STAFF);
+    await showOverview(
+      overviewOf([
+        { ...mads, focus: [4, 1, 2, 3] },
+        { ...aase, focus: [] },
+      ]),
+    );
+
+    const [first] = rowOf('Mads Hansen').querySelectorAll('td');
+    const fokus = fokusIn(rowOf('Mads Hansen'));
+    expect(first).toContainElement(fokus);
+    expect(
+      within(fokus as HTMLElement)
+        .getAllByRole('listitem')
+        .map((item) => item.firstElementChild?.getAttribute('title')),
+    ).toEqual(['Anne Holm', 'Bo Ravn', 'Karen Søgaard', 'Øste Lund']);
+    expect(fokusIn(rowOf('Åse Bøgh'))).toBeNull();
+    expect(rowOf('Åse Bøgh').querySelector('td')).toBeEmptyDOMElement();
+  });
+
+  it('shows a staff member with a photo as the photo alone, and one without as the placeholder and initials', async () => {
+    vi.mocked(api.listStaff).mockResolvedValue(STAFF);
+    await showOverview(overviewOf([{ ...mads, focus: [1, 2] }]));
+
+    const [bo, kar] = within(
+      fokusIn(rowOf('Mads Hansen')) as HTMLElement,
+    ).getAllByRole('listitem');
+    const photoChip = bo?.firstElementChild;
+    expect(photoChip).toHaveAttribute('title', 'Bo Ravn');
+    expect(photoChip?.querySelector('img')).toHaveAttribute(
+      'src',
+      'data:image/jpeg;base64,cGhvdG8tYm8=',
+    );
+    expect(within(bo as HTMLElement).queryByText('BORA')).toBeNull();
+    expect(within(bo as HTMLElement).getByText('Bo Ravn')).toBeInTheDocument();
+
+    const initialsChip = kar?.firstElementChild;
+    expect(initialsChip).toHaveAttribute('title', 'Karen Søgaard');
+    expect(initialsChip?.querySelector('img')).toBeNull();
+    expect(within(kar as HTMLElement).getByText('KASØ')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+    expect(
+      within(kar as HTMLElement).getByText('Karen Søgaard'),
+    ).toBeInTheDocument();
+  });
+
+  it('leaves out a staff member the staff list no longer has', async () => {
+    vi.mocked(api.listStaff).mockResolvedValue([karen]);
+    await showOverview(overviewOf([{ ...mads, focus: [2, 1] }]));
+
+    expect(
+      within(fokusIn(rowOf('Mads Hansen')) as HTMLElement)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['KASØKaren Søgaard']);
+  });
+
+  it('keeps the column and its heading empty without staff in the file', async () => {
+    await showOverview(overviewOf([{ ...mads, focus: [1] }, aase]));
+
+    expect(screen.getByRole('columnheader', { name: 'Fokus' })).toBeVisible();
+    expect(fokusIn(rowOf('Mads Hansen'))).toBeNull();
+    expect(fokusIn(rowOf('Åse Bøgh'))).toBeNull();
+  });
+
+  it('shows the Fokus already chosen before the first vurdering', async () => {
+    vi.mocked(api.listStaff).mockResolvedValue(STAFF);
+    await showOverview(
+      overviewOf([{ ...withoutVurderinger(mads), focus: [1] }]),
+    );
+
+    expect(screen.getByText('Ingen vurderinger endnu.')).toBeVisible();
+    expect(fokusIn(rowOf('Mads Hansen'))).toHaveTextContent(
+      'KASØKaren Søgaard',
+    );
   });
 });
 
@@ -337,7 +451,7 @@ describe('an overview without reviews or students', () => {
     ).toHaveLength(0);
     expect(
       screen.getAllByRole('columnheader').map((header) => header.textContent),
-    ).toEqual(['Elev', 'Seneste vurdering']);
+    ).toEqual(['Elev', 'Fokus', 'Seneste vurdering']);
     // The toggle is there with the table, with nothing to switch yet.
     expect(
       screen.getByRole('radiogroup', { name: 'Vis farver for' }),
@@ -367,6 +481,41 @@ describe('an overview without reviews or students', () => {
     expect(screen.getByText('Ingen nuværende elever')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Gå til Elever' })).toBeVisible();
     expect(screen.queryByRole('table')).toBeNull();
+  });
+});
+
+describe('when the staff list cannot be read with the overview', () => {
+  it('shows the read problem and no table, and tries again', async () => {
+    vi.mocked(api.overview).mockResolvedValue(
+      overviewOf([{ ...mads, focus: [1] }]),
+    );
+    const user = userEvent.setup();
+    render(
+      <MainShell
+        database={{
+          path: 'C:\\elevgennemgang.sqlite',
+          fileName: 'x.sqlite',
+          backupProblem: null,
+        }}
+        theme="light"
+        onThemeChange={vi.fn()}
+        onUseAnotherFile={vi.fn()}
+      />,
+    );
+    await screen.findByRole('heading', { level: 1, name: 'Gennemgang' });
+    vi.mocked(api.listStaff).mockRejectedValue(new api.ApiError('cannotOpen'));
+    await user.click(screen.getByRole('button', { name: 'Overblik' }));
+
+    expect(await screen.findByText(/kan ikke læse overblikket/)).toBeVisible();
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Prøv igen' })).toBeVisible();
+
+    vi.mocked(api.listStaff).mockResolvedValue([karen]);
+    await user.click(screen.getByRole('button', { name: 'Prøv igen' }));
+    expect(await screen.findByRole('table')).toBeVisible();
+    expect(fokusIn(rowOf('Mads Hansen'))).toHaveTextContent(
+      'KASØKaren Søgaard',
+    );
   });
 });
 

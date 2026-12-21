@@ -9,6 +9,9 @@ interface StaffChipListProps {
   label?: string;
   /** The element that names the list instead of `label`. */
   labelledBy?: string;
+  /** Compact Staff Chips, closer together, where the list must stay
+   * narrow. */
+  compact?: boolean;
   className?: string;
 }
 
@@ -18,6 +21,7 @@ export function StaffChipList({
   staff,
   label,
   labelledBy,
+  compact = false,
   className,
 }: StaffChipListProps) {
   if (staff.length === 0) return null;
@@ -25,11 +29,13 @@ export function StaffChipList({
     <ul
       aria-label={label}
       aria-labelledby={labelledBy}
-      className={[styles.chips, className].filter(Boolean).join(' ')}
+      className={[styles.chips, compact && styles.compact, className]
+        .filter(Boolean)
+        .join(' ')}
     >
       {staff.map((member) => (
         <li key={member.id}>
-          <StaffChip member={member} />
+          <StaffChip member={member} compact={compact} />
         </li>
       ))}
     </ul>

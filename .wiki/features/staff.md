@@ -13,7 +13,7 @@ None.
 - [students](students.md): each student gets zero or more staff with Fokus, a special focus on that student. Fokus is the student's current state, like the start term, not part of a review.
 - [review](review.md): the current student's Fokus staff show next to their semester, and each action point gets zero or more responsible staff ("Ansvarlig"), saved with the entry. The previous entry shows them.
 - [action-points](action-points.md): each action point shows its responsible staff, and a switch lists the action points per staff member.
-- [overview-and-history](overview-and-history.md): a history shows the student's Fokus staff and each action point's responsible staff.
+- [overview-and-history](overview-and-history.md): a history shows the student's Fokus staff and each action point's responsible staff. Since [overview-fokus-and-action-points](overview-fokus-and-action-points.md), the overview shows each student's Fokus staff and the responsible staff of their latest action points too.
 - [gdpr](gdpr.md): the PDF names them, and deleting a student deletes their Fokus and their action points' responsible staff with them.
 
 The staff list is reached from "Indstillinger", because it changes about once a semester and the header has no room for a fifth screen at 1280 px ([DESIGN.md](../DESIGN.md#layout--spacing)). The app still has no logins: the staff list says who the staff are, not who uses the app.
@@ -27,7 +27,6 @@ The staff list is reached from "Indstillinger", because it changes about once a 
 - Clearing deleted staff from backups, or handling a staff member's own GDPR request. The user decided on 2026-12-20 that this is not a concern for now.
 - Responsible staff for a whole entry or a scale. They belong to single action points.
 - Filling in the responsible staff from the student's Fokus staff. Someone has to agree to do an action point.
-- Showing staff in the overview.
 - Fetching photos from another system. The user chooses each picture file by hand.
 - Photos in the PDF or in the example file.
 - Printing or exporting the list per staff member.
@@ -218,7 +217,7 @@ Follows [DESIGN.md](../DESIGN.md): buttons, text inputs, checkboxes, dialogs, no
 - **Staff Picker:** a dialog with one native checkbox per staff member: the chip, then the full name. Changes save at once, so the dialog closes with "Luk".
 - **Staff button:** a quiet button that shows chips, used for Fokus and Ansvarlig.
 
-DESIGN.md principle 6 forbids photographs. Staff photos are the one exception: they identify people and are never decoration, and they appear only inside the avatar. The overview, the screen principle 1 is checked on, shows no staff.
+DESIGN.md principle 6 forbids photographs. Staff photos are the one exception: they identify people and are never decoration, and they appear only inside the avatar. The overview, the screen principle 1 is checked on, showed no staff until [overview-fokus-and-action-points](overview-fokus-and-action-points.md) gave it Fokus and Handlinger columns, where staff are compact Staff Chips at the two ends of the row.
 
 ### Layout
 
