@@ -1,26 +1,3 @@
-.screen {
-  display: grid;
-  place-items: center;
-  min-height: 100%;
-  padding: var(--stack-xl) var(--gutter);
-}
-
-.column {
-  display: grid;
-  justify-items: center;
-  gap: var(--stack-lg);
-  width: min(40rem, 100%);
-  text-align: center;
-}
-
-.mark {
-  height: 112px;
-}
-
-.title {
-  font: var(--headline-lg);
-}
-
 .text {
   font: var(--body-md);
   color: var(--on-surface);
