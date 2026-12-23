@@ -2,7 +2,7 @@
 
 > Authority: This document owns product purpose, users, principles, and boundaries. It does not own the implementation backlog or current architecture.
 
-> Status: Draft, reviewed with the user on 2026-12-09. Trivsel and Parathed added with the user on 2026-12-11. Staff, Fokus and responsible staff added with the user on 2026-12-20. Individual reviews added with the user on 2026-12-21. Fokus and action points in the overview added with the user on 2026-12-21. The colour graph replaced the colour history strip with the user on 2026-12-21.
+> Status: Draft, reviewed with the user on 2026-12-09. Trivsel and Parathed added with the user on 2026-12-11. Staff, Fokus and responsible staff added with the user on 2026-12-20. Individual reviews added with the user on 2026-12-21. Fokus and action points in the overview added with the user on 2026-12-21. The colour graph replaced the colour history strip with the user on 2026-12-21. Automatic updates added with the user on 2026-12-21.
 
 ---
 
@@ -93,6 +93,7 @@ Two weeks later, a student has a difficult week. A staff member opens the studen
 - A list of staff with initials and an optional photo, staff with Fokus on a student, and responsible staff on each action point.
 - Export of all data about one student, for a GDPR access request.
 - Permanent deletion of all data about one student, for a GDPR erasure request.
+- The app updates itself from the project's GitHub releases.
 
 ### Out of Scope (MVP)
 
