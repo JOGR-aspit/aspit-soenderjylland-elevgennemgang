@@ -19,10 +19,28 @@ use crate::services::staff::{
     self, PhotoOutcome, StaffDeletionWarning, StaffInput, StaffMember, StaffSaveOutcome,
 };
 use crate::services::students::{self, SaveOutcome, StudentInput, StudentList};
+use crate::services::updates;
 use crate::state::AppState;
 use crate::storage::config::Theme;
 use crate::storage::database::OpenMode;
 use crate::storage::pdf::PdfDocument;
+use crate::updater::GithubReleases;
+
+/// The version of an update to install now, before any file is opened.
+#[tauri::command(async)]
+pub fn find_update(
+    state: State<'_, AppState>,
+    releases: State<'_, GithubReleases>,
+) -> Option<String> {
+    updates::find(&state, releases.inner(), today())
+}
+
+/// Installs the update `find_update` found. Answers only if the app is still
+/// open, because it was not installed.
+#[tauri::command(async)]
+pub fn install_update(state: State<'_, AppState>, releases: State<'_, GithubReleases>) {
+    updates::install(&state, releases.inner(), today());
+}
 
 #[tauri::command(async)]
 pub fn open_remembered_database(state: State<'_, AppState>) -> DatabaseStatus {

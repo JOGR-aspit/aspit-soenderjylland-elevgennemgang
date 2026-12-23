@@ -15,7 +15,7 @@ None.
 - No students, reviews, overview, action points, backups or export. Those belong to milestones 2 to 6.
 - No data tables. Each later feature adds the tables it needs through a migration.
 - No code signing. The installer is unsigned; the user decided that clicking past the SmartScreen warning is acceptable.
-- No automatic updates. The app makes no network connections, so a new version is installed by running a new installer.
+- No automatic updates in this milestone. Since [auto-update](auto-update.md), the app finds and installs a new version itself when it starts, and that is its only use of the network.
 
 **Requirements Covered:** FR-040, FR-041, NFR-01 (launch time only), NFR-03, NFR-06.
 

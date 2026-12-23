@@ -2,6 +2,8 @@
 /// `allow-<command>` permission in the capabilities file for each one, so the
 /// capabilities file is the single list of what the interface may call.
 const COMMANDS: &[&str] = &[
+    "find_update",
+    "install_update",
     "open_remembered_database",
     "create_database",
     "open_database",

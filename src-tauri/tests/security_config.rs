@@ -117,10 +117,11 @@ fn rust_files_in(dir: &Path) -> Vec<PathBuf> {
 fn only_the_updater_module_uses_the_network() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let files = rust_files_in(&src);
-    assert!(files.contains(&src.join("lib.rs")), "the core was searched");
+    let updater = src.join("updater.rs");
+    assert!(files.contains(&updater), "the core was searched");
 
     for file in files {
-        if file == src.join("updater.rs") {
+        if file == updater {
             continue;
         }
         let code = fs::read_to_string(&file).unwrap();

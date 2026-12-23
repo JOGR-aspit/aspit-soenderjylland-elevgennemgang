@@ -6,3 +6,4 @@ pub mod reviews;
 pub mod semester;
 pub mod staff;
 pub mod students;
+pub mod updates;

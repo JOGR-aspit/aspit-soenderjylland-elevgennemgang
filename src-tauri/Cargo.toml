@@ -34,9 +34,17 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-log = "2"
 tauri-plugin-single-instance = "2"
+# Updates (features/auto-update.md). Windows' own TLS instead of the default
+# rustls, which asks the certificate's issuer whether it was revoked: that is a
+# connection to another server than GitHub, and it can hold a start up.
+tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["native-tls", "system-proxy"] }
 thiserror = "2.0.21"
+# The runtime Tauri runs commands on: waiting for an update must let it go on
+# with other work (`updater.rs`).
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread"] }
 
 [dev-dependencies]
+tauri = { version = "2", features = ["test"] }
 tempfile = "3.27.0"
 
 [profile.release]

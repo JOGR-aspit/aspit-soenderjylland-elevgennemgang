@@ -4,6 +4,8 @@
   "description": "What the interface in the main window may call: the app's own commands, the file dialog, hearing events (the core's backup-failed and the window's close request), and closing its own window once everything is saved, nothing else.",
   "windows": ["main"],
   "permissions": [
+    "allow-find-update",
+    "allow-install-update",
     "allow-open-remembered-database",
     "allow-create-database",
     "allow-open-database",
