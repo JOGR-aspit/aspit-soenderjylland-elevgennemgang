@@ -212,7 +212,7 @@ Ratios were calculated with the WCAG 2.2 relative-luminance formula. Recalculate
 
 - **Figtree (geometric sans-serif):** all text. It is close in character to Sofia Pro, the AspIT brand font, and covers æ, ø and å.
 
-Sofia Pro is licensed to AspIT through an Adobe Fonts web kit, which loads from the internet and does not cover embedding in a desktop app. The app makes no network connections ([ARCHITECTURE.md](./ARCHITECTURE.md)), so it bundles Figtree under the SIL Open Font License instead, with Segoe UI as the fallback. Switch to Sofia Pro only if the school obtains a desktop licence for it.
+Sofia Pro is licensed to AspIT through an Adobe Fonts web kit, which loads from the internet and does not cover embedding in a desktop app. The interface makes no network connections ([ARCHITECTURE.md](./ARCHITECTURE.md)), so the app bundles Figtree under the SIL Open Font License instead, with Segoe UI as the fallback. Switch to Sofia Pro only if the school obtains a desktop licence for it.
 
 **Scale principle:** sizes are larger than a normal desktop app because the screen is read from across a room. An entry's texts and the student's name use `body-lg` and `headline-lg`. Lists use `body-md`. Nothing uses less than `body-sm` (18 px). Weight separates levels; colour does not.
 
