@@ -6,12 +6,14 @@ mod state;
 mod storage;
 #[cfg(test)]
 mod test_log;
+mod updater;
 mod window;
 
 use tauri::{Emitter, Manager};
 use tauri_plugin_log::{Target, TargetKind};
 
 use crate::state::AppState;
+use crate::updater::GithubReleases;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -30,6 +32,7 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_dialog::init())
+        .plugin(updater::plugin())
         .setup(|app| {
             let handle = app.handle().clone();
             let state = AppState::load(&app.path().app_config_dir()?).reporting_backup_problems_to(
@@ -42,10 +45,13 @@ pub fn run() {
             services::backup::delete_unfinished(&state);
             let theme = services::settings::theme(&state);
             app.manage(state);
+            app.manage(GithubReleases::new(app.handle()));
             window::create_main_window(app.handle(), theme)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::find_update,
+            commands::install_update,
             commands::open_remembered_database,
             commands::create_database,
             commands::open_database,

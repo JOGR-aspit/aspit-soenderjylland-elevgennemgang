@@ -18,3 +18,4 @@ pub mod staff;
 pub mod students;
 #[cfg(test)]
 pub mod test_support;
+pub mod updates;

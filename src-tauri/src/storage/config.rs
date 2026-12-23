@@ -1,11 +1,15 @@
 //! The app configuration file: the path of the last opened database file,
-//! the theme and the backup folders. It never holds student data.
+//! the theme, the backup folders and the last attempt to update the app. It
+//! never holds student data.
 
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
+
+use crate::domain::updates::UpdateAttempt;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -19,16 +23,24 @@ pub enum Theme {
 #[serde(rename_all = "camelCase", default)]
 pub struct AppConfig {
     pub database_path: Option<PathBuf>,
-    #[serde(deserialize_with = "theme_or_default")]
+    #[serde(deserialize_with = "value_or_default")]
     pub theme: Theme,
     /// Every backup folder the app has written to, also next to files used
     /// before, so deleting a student clears them all (features/gdpr.md).
     pub backup_folders: Vec<PathBuf>,
+    /// Written before the installer starts, so a version that fails to
+    /// install is not tried at every start (features/auto-update.md).
+    #[serde(deserialize_with = "value_or_default")]
+    pub last_update_attempt: Option<UpdateAttempt>,
 }
 
-/// An unknown theme, for example one written by a newer version, gives the
+/// An unknown value, for example a theme written by a newer version, gives the
 /// default instead of failing the whole file, so the remembered path stays.
-fn theme_or_default<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Theme, D::Error> {
+fn value_or_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: DeserializeOwned + Default,
+{
     let value = serde_json::Value::deserialize(deserializer)?;
     Ok(serde_json::from_value(value).unwrap_or_default())
 }
@@ -80,6 +92,8 @@ impl ConfigFile {
 
 #[cfg(test)]
 mod tests {
+    use chrono::NaiveDate;
+
     use super::*;
 
     fn config_in_temp_dir() -> (tempfile::TempDir, ConfigFile) {
@@ -107,12 +121,16 @@ mod tests {
     }
 
     #[test]
-    fn an_unknown_theme_still_keeps_the_remembered_file() {
+    fn an_unknown_value_still_keeps_the_remembered_file() {
         let (_dir, file) = config_in_temp_dir();
         fs::create_dir_all(file.path.parent().unwrap()).unwrap();
         fs::write(
             &file.path,
-            r#"{ "databasePath": "C:\\Data\\elevgennemgang.sqlite", "theme": "system" }"#,
+            r#"{
+                "databasePath": "C:\\Data\\elevgennemgang.sqlite",
+                "theme": "system",
+                "lastUpdateAttempt": { "version": 4 }
+            }"#,
         )
         .unwrap();
 
@@ -123,10 +141,11 @@ mod tests {
             Some(PathBuf::from("C:\\Data\\elevgennemgang.sqlite"))
         );
         assert_eq!(config.theme, Theme::Light);
+        assert_eq!(config.last_update_attempt, None);
     }
 
     #[test]
-    fn saves_and_loads_the_path_and_theme() {
+    fn saves_and_loads_every_value() {
         let (_dir, file) = config_in_temp_dir();
         let config = AppConfig {
             database_path: Some(PathBuf::from(
@@ -136,6 +155,10 @@ mod tests {
             backup_folders: vec![PathBuf::from(
                 "C:\\Data\\Gennemgange på Sønderjylland\\elever æøå-sikkerhedskopier",
             )],
+            last_update_attempt: Some(UpdateAttempt {
+                version: "0.4.0".into(),
+                on: NaiveDate::from_ymd_opt(2026, 12, 23).unwrap(),
+            }),
         };
 
         file.save(&config).unwrap();
@@ -144,7 +167,7 @@ mod tests {
     }
 
     #[test]
-    fn a_file_from_before_backups_has_no_backup_folders() {
+    fn a_file_from_before_backups_and_updates_has_neither() {
         let (_dir, file) = config_in_temp_dir();
         fs::create_dir_all(file.path.parent().unwrap()).unwrap();
         fs::write(
@@ -157,6 +180,7 @@ mod tests {
 
         assert_eq!(config.theme, Theme::Dark);
         assert!(config.backup_folders.is_empty());
+        assert_eq!(config.last_update_attempt, None);
     }
 
     #[test]

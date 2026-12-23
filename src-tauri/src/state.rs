@@ -1,3 +1,4 @@
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -105,10 +106,16 @@ impl AppState {
     /// logged and otherwise ignored: the change still applies for this run,
     /// and there is nothing the user could do about an unwritable app folder.
     pub fn update_config(&self, change: impl FnOnce(&mut AppConfig)) {
-        let mut config = self.config();
-        change(&mut config);
-        if let Err(error) = self.config_file.save(&config) {
+        if let Err(error) = self.save_config(change) {
             log::error!("could not save the app configuration: {:?}", error.kind());
         }
+    }
+
+    /// Changes the configuration as `update_config` does, for a caller that
+    /// must not go on when it could not be written.
+    pub fn save_config(&self, change: impl FnOnce(&mut AppConfig)) -> io::Result<()> {
+        let mut config = self.config();
+        change(&mut config);
+        self.config_file.save(&config)
     }
 }
