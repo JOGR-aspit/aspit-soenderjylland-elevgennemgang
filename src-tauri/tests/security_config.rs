@@ -98,7 +98,7 @@ fn the_content_security_policy_allows_only_the_apps_own_resources_and_data_image
 
 /// How core code reaches the network: the updater plugin, the HTTP client it
 /// uses, and plain sockets.
-const NETWORK_NAMES: &[&str] = &["tauri_plugin_updater", "reqwest", "std::net"];
+const NETWORK_NAMES: &[&str] = &["tauri_plugin_updater", "reqwest", "std::net", "tokio::net"];
 
 fn rust_files_in(dir: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
