@@ -27,6 +27,16 @@ Programmet kører på Windows 11.
 2. Åbn filen. Programmet er ikke kodesigneret, så Windows viser advarslen "Windows beskyttede din pc". Vælg **Flere oplysninger** og derefter **Kør alligevel**.
 3. Følg installationen. Den kræver ikke administratorrettigheder.
 
+Det skal I kun gøre én gang på hver computer. Bagefter holder programmet sig selv opdateret.
+
+## Nye udgaver
+
+Hver gang programmet starter, ser det efter en ny udgave på GitHub. Er der en, henter og installerer programmet den, før det åbner jeres fil. Det lukker og åbner igen af sig selv, og I skal ikke gøre noget. Installationen rører ikke filen med jeres elever og vurderinger. Uden internet åbner programmet i den udgave, I har, og ser efter igen, næste gang det starter.
+
+- **Har I 0.1.0 eller 0.2.0?** De kan ikke opdatere sig selv. Installér den nyeste udgave én sidste gang på hver computer, som beskrevet under [Installér programmet](#installér-programmet). I installerer den oven på den gamle.
+- **Åbner programmet ikke igen?** Så start det selv. Kan det slet ikke åbne, for eksempel fordi computeren gik ud midt i en installation, så installér den nyeste udgave på samme måde. Jeres fil er der stadig.
+- **Hvilken udgave har I?** Den står nederst under **Indstillinger**.
+
 ## Prøv programmet med eksempeldata
 
 Vil du se programmet med data i, før I skriver jeres egne elever ind, så [hent eksempelfilen](https://github.com/JOGR-aspit/aspit-soenderjylland-elevgennemgang/raw/main/docs/elevgennemgang-eksempel.sqlite). Den indeholder 50 elever med vurderingerne fra 30 gennemgange fra februar 2022 til december 2026 og nogle imellem dem, og 8 medarbejdere uden billeder. Alle navne og tekster er opdigtede.
@@ -65,7 +75,8 @@ Alt+1 til Alt+6 og Alt+A virker, når en vurdering er åben til at skrive i. Pro
 
 ## Jeres data
 
-- **Én fil:** Alt ligger i den fil, I har valgt. Programmet bruger ikke internettet og sender ingenting nogen steder hen.
+- **Én fil:** Alt ligger i den fil, I har valgt, og bliver på computeren.
+- **Internettet:** Programmet bruger kun internettet, når det starter, til at finde og hente nye udgaver af sig selv på GitHub. Det sender intet om jeres elever, medarbejdere eller filen. GitHub kan se skolens IP-adresse og tidspunktet, som når man henter en fil i browseren.
 - **Hvor filen skal ligge:** Læg filen i en mappe på computeren, som OneDrive og SharePoint ikke synkroniserer. Ellers kan to computere komme til at åbne filen på samme tid, og SharePoint gemmer gamle udgaver, som en sletning ikke når. På mange skolecomputere synkroniserer OneDrive mappen Dokumenter.
 - **Sikkerhedskopier:** Hver gang programmet er startet, tager det en kopi af filen, før det ændrer den første gang. Kopierne ligger i en mappe ved siden af filen, for eksempel `elevgennemgang-sikkerhedskopier`, og programmet beholder de 10 nyeste.
 - **Indsigt:** Vælg **Gem som PDF** i elevens historik for at få én PDF med alt, programmet har om eleven.
