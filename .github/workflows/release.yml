@@ -13,7 +13,12 @@ permissions:
   contents: read
 
 jobs:
+  # A mistake in the updater cannot be corrected by an update.
+  update-check:
+    uses: ./.github/workflows/update-check.yml
+
   release:
+    needs: update-check
     runs-on: windows-latest
     permissions:
       contents: write

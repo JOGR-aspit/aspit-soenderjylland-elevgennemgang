@@ -34,6 +34,15 @@ describe('the signing key (ARCHITECTURE.md)', () => {
   });
 });
 
+describe('the update check', () => {
+  it('passes before a release is drafted', () => {
+    const release = workflow('release.yml');
+
+    expect(release).toContain('uses: ./.github/workflows/update-check.yml');
+    expect(release).toContain('needs: update-check');
+  });
+});
+
 describe('latest.json', () => {
   it('gives the version, and where its installer for Windows is', () => {
     const url = `https://example.com/${installerName('0.4.0')}`;
