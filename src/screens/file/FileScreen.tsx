@@ -9,10 +9,10 @@ import {
   type DatabaseInfo,
   type ErrorKind,
 } from '../../api';
-import { AspitMark } from '../../components/AspitMark';
 import { Button } from '../../components/Button';
 import { FilePath } from '../../components/FilePath';
 import { Notice } from '../../components/Notice';
+import { TitleScreen } from '../../components/TitleScreen';
 import { useFocusOnChange } from '../../components/useFocusOnChange';
 import styles from './FileScreen.module.css';
 import { fileProblem, type ProblemAction } from './fileProblems';
@@ -103,69 +103,63 @@ export function FileScreen({
   }
 
   return (
-    <main className={styles.screen}>
-      <div className={styles.column}>
-        <AspitMark className={styles.mark} />
-        <h1 ref={headingRef} tabIndex={-1} className={styles.title}>
-          Elevgennemgang
-        </h1>
-        {problem ? (
-          <>
-            <Notice tone="problem" className={styles.problem}>
-              <p>{fileProblem(problem.error).message}</p>
-              {problem.path !== null && <FilePath path={problem.path} />}
-            </Notice>
-            <div className={styles.actions}>
-              {fileProblem(problem.error).actions.map(
-                ({ action, label }, index) => (
-                  <Button
-                    key={action}
-                    variant={index === 0 ? 'primary' : 'secondary'}
-                    disabled={busy}
-                    onClick={() => {
-                      act(action, problem);
-                    }}
-                  >
-                    {label}
-                  </Button>
-                ),
-              )}
-            </div>
-          </>
-        ) : (
-          <>
-            <p className={styles.text}>
-              {current
-                ? `Elevgennemgang bruger nu filen ${current.fileName}. Den fil, du vælger her, åbner programmet fremover.`
-                : START_TEXT}
-            </p>
-            <div className={styles.actions}>
-              <Button
-                variant="primary"
-                disabled={busy}
-                onClick={() => {
-                  run(() => pickAndUse('create'), 'create');
-                }}
-              >
-                {CREATE_LABEL}
-              </Button>
-              <Button
-                disabled={busy}
-                onClick={() => {
-                  run(() => pickAndUse('open'), 'open');
-                }}
-              >
-                {OPEN_LABEL}
-              </Button>
-            </div>
-          </>
-        )}
-        {current && (
-          <Button className={styles.cancel} disabled={busy} onClick={onCancel}>
-            Annuller
-          </Button>
-        )}
-      </div>
-    </main>
+    <TitleScreen headingRef={headingRef}>
+      {problem ? (
+        <>
+          <Notice tone="problem" className={styles.problem}>
+            <p>{fileProblem(problem.error).message}</p>
+            {problem.path !== null && <FilePath path={problem.path} />}
+          </Notice>
+          <div className={styles.actions}>
+            {fileProblem(problem.error).actions.map(
+              ({ action, label }, index) => (
+                <Button
+                  key={action}
+                  variant={index === 0 ? 'primary' : 'secondary'}
+                  disabled={busy}
+                  onClick={() => {
+                    act(action, problem);
+                  }}
+                >
+                  {label}
+                </Button>
+              ),
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          <p className={styles.text}>
+            {current
+              ? `Elevgennemgang bruger nu filen ${current.fileName}. Den fil, du vælger her, åbner programmet fremover.`
+              : START_TEXT}
+          </p>
+          <div className={styles.actions}>
+            <Button
+              variant="primary"
+              disabled={busy}
+              onClick={() => {
+                run(() => pickAndUse('create'), 'create');
+              }}
+            >
+              {CREATE_LABEL}
+            </Button>
+            <Button
+              disabled={busy}
+              onClick={() => {
+                run(() => pickAndUse('open'), 'open');
+              }}
+            >
+              {OPEN_LABEL}
+            </Button>
+          </div>
+        </>
+      )}
+      {current && (
+        <Button className={styles.cancel} disabled={busy} onClick={onCancel}>
+          Annuller
+        </Button>
+      )}
+    </TitleScreen>
   );
 }
