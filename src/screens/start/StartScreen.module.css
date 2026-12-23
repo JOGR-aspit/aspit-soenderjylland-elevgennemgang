@@ -1,0 +1,5 @@
+.message {
+  /* Room for the message, so the name stays in place when it appears. */
+  min-height: 3lh;
+  font: var(--body-md);
+}

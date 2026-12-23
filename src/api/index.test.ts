@@ -10,12 +10,15 @@ import {
   addStaff,
   addStudent,
   ApiError,
+  appVersion,
   archiveStudent,
   closeWindow,
   createDatabase,
   deleteStaff,
   deleteStudent,
+  findUpdate,
   initialTheme,
+  installUpdate,
   onBackupProblem,
   onWindowClose,
   openDatabase,
@@ -63,7 +66,14 @@ describe('commands', () => {
     await expect(openRememberedDatabase()).resolves.toEqual({ status: 'none' });
     expect(invoke).toHaveBeenLastCalledWith('open_remembered_database', {});
 
+    vi.mocked(invoke).mockResolvedValue('0.4.0');
+    await expect(findUpdate()).resolves.toBe('0.4.0');
+    expect(invoke).toHaveBeenLastCalledWith('find_update', {});
+
     vi.mocked(invoke).mockResolvedValue(null);
+    await installUpdate();
+    expect(invoke).toHaveBeenLastCalledWith('install_update', {});
+
     await setTheme('dark');
     expect(invoke).toHaveBeenLastCalledWith('set_theme', { theme: 'dark' });
   });
@@ -369,20 +379,22 @@ describe('file dialogs', () => {
   });
 });
 
-describe('initialTheme', () => {
+describe('what the core hands over before the page loads', () => {
   afterEach(() => {
     delete (window as { __ELEVGENNEMGANG__?: unknown }).__ELEVGENNEMGANG__;
   });
 
-  it('reads the theme the core handed over before the page loaded', () => {
+  it('is the theme and the version of the app', () => {
     (window as { __ELEVGENNEMGANG__?: unknown }).__ELEVGENNEMGANG__ = {
       theme: 'dark',
+      version: '0.3.0',
     };
 
     expect(initialTheme()).toBe('dark');
+    expect(appVersion()).toBe('0.3.0');
   });
 
-  it('is light when the core handed over nothing', () => {
+  it('is the light theme when the core handed over nothing', () => {
     expect(initialTheme()).toBe('light');
   });
 });

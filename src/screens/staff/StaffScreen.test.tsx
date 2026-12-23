@@ -79,6 +79,7 @@ async function showApp(staff: StaffMember[] = [], page = NO_REVIEW) {
   const user = userEvent.setup();
   render(
     <MainShell
+      version="0.3.0"
       database={{
         path: 'C:\\elevgennemgang.sqlite',
         fileName: 'elevgennemgang.sqlite',

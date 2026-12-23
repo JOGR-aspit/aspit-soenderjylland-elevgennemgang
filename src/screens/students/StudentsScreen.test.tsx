@@ -70,6 +70,7 @@ async function showStudents(list: StudentList) {
   const user = userEvent.setup();
   render(
     <MainShell
+      version="0.3.0"
       database={file}
       theme="light"
       onThemeChange={vi.fn()}

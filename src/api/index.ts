@@ -103,12 +103,35 @@ async function call<T>(
   }
 }
 
-/** The theme the core handed over in an initialization script, so the first
- * frame is drawn in the right theme. */
+/** What the core hands over in an initialization script, before the page
+ * loads (src-tauri/src/window.rs). */
+function handedOver(): { theme?: unknown; version?: unknown } {
+  return (
+    (window as { __ELEVGENNEMGANG__?: ReturnType<typeof handedOver> })
+      .__ELEVGENNEMGANG__ ?? {}
+  );
+}
+
+/** The remembered theme, handed over so the first frame is drawn in it. */
 export function initialTheme(): Theme {
-  const handedOver = (window as { __ELEVGENNEMGANG__?: { theme?: unknown } })
-    .__ELEVGENNEMGANG__;
-  return handedOver?.theme === 'dark' ? 'dark' : 'light';
+  return handedOver().theme === 'dark' ? 'dark' : 'light';
+}
+
+/** The version of the running app, such as "0.3.0". */
+export function appVersion(): string {
+  const { version } = handedOver();
+  return typeof version === 'string' ? version : '';
+}
+
+/** Looks for an update to install now. Gives its version, or null. */
+export function findUpdate(): Promise<string | null> {
+  return call('find_update');
+}
+
+/** Installs the update `findUpdate` found, which closes the app and opens it
+ * again. Resolves only if the update was not installed. */
+export function installUpdate(): Promise<void> {
+  return call('install_update');
 }
 
 export async function openRememberedDatabase(): Promise<DatabaseStatus> {

@@ -251,6 +251,7 @@ The people using the app are teachers and staff, not IT people. Every text in th
 | Permanent deletion | Slet eleven helt / Slet eleven for altid | Slet permanent, purge |
 | A saved change | Gemt | Synkroniseret, Committed |
 | Settings | Indstillinger | Konfiguration, Opsætning |
+| A version of the app | udgave (Udgave 0.3.0) | version, opdatering, release |
 | Light or dark appearance | Tema: Lys, Mørk | Farvetema (farve means a student's colour) |
 | Adding a student | Tilføj elev | Opret elev, Ny elev |
 | Changing a student's name or start | Redigér | Ret, Opdatér |
@@ -283,7 +284,7 @@ The people using the app are teachers and staff, not IT people. Every text in th
 3. **Readable from the back of the room:** no text under 18 px, body text at 7:1 contrast or better. Check: view each meeting screen on the real projector from the back row.
 4. **The screen never changes under the typist's hands:** no layout shift while typing, no auto-reordering of a list being worked through, no pop-ups during recording. Check: type a text while the app saves; nothing moves.
 5. **Quiet feedback:** saving is shown by a small, steady status text, never by toasts, sounds or animation. Errors are the exception and stay visible until resolved.
-6. **No decoration:** no illustrations, gradients, watermarks or photographs. Staff photos are the one exception: they identify people and are never decoration, and they appear only inside the avatar (Staff Chip). The overview, the screen principle 1 is checked on, shows staff only in its Fokus and Handlinger columns, at the two ends of the row, away from the swatches, and principle 1's greyscale check of the overview is made with staff photos in it. The AspIT mark appears once per screen: in the header (48 px high), or on the file screen, which has no header.
+6. **No decoration:** no illustrations, gradients, watermarks or photographs. Staff photos are the one exception: they identify people and are never decoration, and they appear only inside the avatar (Staff Chip). The overview, the screen principle 1 is checked on, shows staff only in its Fokus and Handlinger columns, at the two ends of the row, away from the swatches, and principle 1's greyscale check of the overview is made with staff photos in it. The AspIT mark appears once per screen: in the header (48 px high), or on the start view and the file screen, which have no header.
 
 ## Layout & Spacing
 
@@ -546,9 +547,16 @@ A two-option control in the header: "Lys" and "Mørk". Light is the default. The
 
 The secondary button "Indstillinger" with the settings icon, at the far right of the header.
 
-- **Anatomy:** it opens a panel below the button, right edges aligned: "Fil:" in `label-md` `on-surface-variant`, the file name in `body-md` with the full path as its tooltip, the secondary button "Brug en anden fil", and under it the secondary button "Medarbejdere" with the users icon, which closes the menu and opens the staff list.
+- **Anatomy:** it opens a panel below the button, right edges aligned: "Fil:" in `label-md` `on-surface-variant`, the file name in `body-md` with the full path as its tooltip, the secondary button "Brug en anden fil", and under it the secondary button "Medarbejdere" with the users icon, which closes the menu and opens the staff list. The last line is the app's version, "Udgave 0.3.0" (`body-sm` `on-surface-variant`), so anyone can read it aloud when asking for help.
 - **Container:** `surface`, 1 px `outline` border, `DEFAULT` radius, `stack-lg` padding, no shadow.
 - **Behaviour:** a light-dismiss popover: Escape, a click outside or the button closes it.
+
+### Start View
+
+What the window shows until the file opens, while the app looks for a newer version of itself ([auto-update](features/auto-update.md)). It is the File Screen's column with the AspIT mark and the app name, and nothing else: it is over before a text could be read.
+
+- **While updating:** the update message under the name, in `body-md` `on-surface`: that a new version is being fetched, that the app closes and opens again, that the data is not changed, and what to do if it does not open. No progress bar and no icon, because it takes a second or two and asks for nothing.
+- **Behaviour:** the message's three lines are reserved from the start, so the mark and the name do not move when it appears. Screen readers hear it at once, because the window closes soon after.
 
 ### File Screen
 

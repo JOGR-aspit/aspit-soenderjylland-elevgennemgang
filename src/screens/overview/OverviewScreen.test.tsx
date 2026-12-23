@@ -150,6 +150,7 @@ async function showOverview(shown: Overview) {
   const user = userEvent.setup();
   render(
     <MainShell
+      version="0.3.0"
       database={{
         path: 'C:\\elevgennemgang.sqlite',
         fileName: 'x.sqlite',
@@ -707,6 +708,7 @@ describe('when the staff list cannot be read with the overview', () => {
     const user = userEvent.setup();
     render(
       <MainShell
+        version="0.3.0"
         database={{
           path: 'C:\\elevgennemgang.sqlite',
           fileName: 'x.sqlite',
@@ -743,6 +745,7 @@ describe('when the overview cannot be read', () => {
     const user = userEvent.setup();
     render(
       <MainShell
+        version="0.3.0"
         database={{
           path: 'C:\\elevgennemgang.sqlite',
           fileName: 'x.sqlite',

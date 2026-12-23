@@ -7,6 +7,8 @@ import styles from './SettingsMenu.module.css';
 
 interface SettingsMenuProps {
   database: DatabaseInfo;
+  /** The version of the running app, to read aloud when asking for help. */
+  version: string;
   onUseAnotherFile: () => void;
   onShowStaff: () => void;
   buttonRef: RefObject<HTMLButtonElement | null>;
@@ -15,6 +17,7 @@ interface SettingsMenuProps {
 /** A light-dismiss popover: Escape and a click outside close it. */
 export function SettingsMenu({
   database,
+  version,
   onUseAnotherFile,
   onShowStaff,
   buttonRef,
@@ -44,6 +47,7 @@ export function SettingsMenu({
         >
           Medarbejdere
         </Button>
+        <p className={styles.version}>Udgave {version}</p>
       </div>
     </>
   );

@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 
 import {
+  appVersion,
+  findUpdate,
   initialTheme,
+  installUpdate,
   openRememberedDatabase,
   setTheme,
   type DatabaseInfo,
@@ -10,14 +13,15 @@ import {
 } from './api';
 import { FileScreen, type FileProblem } from './screens/file/FileScreen';
 import { MainShell } from './screens/MainShell';
+import { StartScreen } from './screens/start/StartScreen';
 
 type View =
-  | { name: 'loading' }
+  | { name: 'start'; updating: boolean }
   | { name: 'file'; current: DatabaseInfo | null; problem: FileProblem | null }
   | { name: 'open'; database: DatabaseInfo };
 
 export function App() {
-  const [view, setView] = useState<View>({ name: 'loading' });
+  const [view, setView] = useState<View>({ name: 'start', updating: false });
   const [theme, setCurrentTheme] = useState<Theme>(initialTheme);
 
   useEffect(() => {
@@ -26,14 +30,18 @@ export function App() {
 
   useEffect(() => {
     let cancelled = false;
-    openRememberedDatabase().then(
-      (status) => {
-        if (!cancelled) setView(viewAtStart(status));
-      },
-      () => {
-        if (!cancelled) setView(unexpectedProblemAtStart);
-      },
-    );
+    updateApp(() => {
+      if (!cancelled) setView({ name: 'start', updating: true });
+    })
+      .then(openRememberedDatabase)
+      .then(
+        (status) => {
+          if (!cancelled) setView(viewAtStart(status));
+        },
+        () => {
+          if (!cancelled) setView(unexpectedProblemAtStart);
+        },
+      );
     return () => {
       cancelled = true;
     };
@@ -45,8 +53,8 @@ export function App() {
   }
 
   switch (view.name) {
-    case 'loading':
-      return null;
+    case 'start':
+      return <StartScreen updating={view.updating} />;
     case 'file': {
       const { current, problem } = view;
       return (
@@ -66,6 +74,7 @@ export function App() {
       return (
         <MainShell
           database={view.database}
+          version={appVersion()}
           theme={theme}
           onThemeChange={changeTheme}
           onUseAnotherFile={() => {
@@ -73,6 +82,19 @@ export function App() {
           }}
         />
       );
+  }
+}
+
+/** Installs an update if there is one, before any file is opened, so an
+ * update never touches an open file. Installing it closes the app; whatever
+ * else happens, this resolves and the app opens in the installed version. */
+async function updateApp(onFound: () => void): Promise<void> {
+  try {
+    if ((await findUpdate()) === null) return;
+    onFound();
+    await installUpdate();
+  } catch {
+    // The user came to open the app, not to update it. The core logs why.
   }
 }
 

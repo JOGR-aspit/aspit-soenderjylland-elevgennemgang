@@ -30,3 +30,9 @@
   font: var(--body-md);
   overflow-wrap: anywhere;
 }
+
+.version {
+  margin-top: var(--stack-sm);
+  font: var(--body-sm);
+  color: var(--on-surface-variant);
+}

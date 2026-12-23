@@ -76,6 +76,7 @@ async function showHistory() {
   const user = userEvent.setup();
   render(
     <MainShell
+      version="0.3.0"
       database={{
         path: 'C:\\elevgennemgang.sqlite',
         fileName: 'x.sqlite',
@@ -239,6 +240,7 @@ describe('deleting a student', () => {
     const user = userEvent.setup();
     render(
       <MainShell
+        version="0.3.0"
         database={{
           path: 'C:\\elevgennemgang.sqlite',
           fileName: 'x.sqlite',

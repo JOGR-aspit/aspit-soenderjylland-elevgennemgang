@@ -10,6 +10,7 @@ import { ThemeSwitch } from './ThemeSwitch';
 
 interface AppHeaderProps {
   database: DatabaseInfo;
+  version: string;
   screen: ScreenName;
   onScreenChange: (screen: ScreenName) => void;
   saving: boolean;
@@ -25,6 +26,7 @@ interface AppHeaderProps {
 
 export function AppHeader({
   database,
+  version,
   screen,
   onScreenChange,
   saving,
@@ -45,6 +47,7 @@ export function AppHeader({
         <ThemeSwitch theme={theme} onChange={onThemeChange} />
         <SettingsMenu
           database={database}
+          version={version}
           onUseAnotherFile={onUseAnotherFile}
           onShowStaff={onShowStaff}
           buttonRef={settingsRef}
