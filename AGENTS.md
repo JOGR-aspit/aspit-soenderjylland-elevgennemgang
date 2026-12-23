@@ -54,7 +54,7 @@ Run them from the repository root, in WSL. Cargo fetches the Rust crates on the 
 * Write the README's example file `docs/elevgennemgang-eksempel.sqlite` again (50 made-up students, 30 reviews) after changing the schema or its made-up data; a test fails until you do: `npm run test:core -- write_the_example_file -- --ignored`
 * Time the core on a copy of the example file, the data NFR-01 is timed with: `npm run test:core -- --release example_file_timings -- --ignored --nocapture`
 * Raise the Rust version: change `channel` in `rust-toolchain.toml` in a commit of its own, and fix what the newer clippy finds in the same PR. Local work and CI both use that file.
-* Release: bump `version` in `package.json` and `src-tauri/Cargo.toml` in its own PR, then push the tag `vX.Y.Z` from `main`. The Release workflow builds the unsigned Windows installer and attaches it to a draft GitHub release.
+* Release: bump `version` in `package.json` and `src-tauri/Cargo.toml` in its own PR, then push the tag `vX.Y.Z` from `main`. The Release workflow builds the Windows installer, signs it as an update (it is still not code-signed) and makes a draft GitHub release with it. Publishing the draft sends the version to every computer with the app, at its next start, and it cannot be taken back: a mistake in it is corrected with a newer version. So write the release notes and try the installer first.
 
 ## Conventions
 * Always follow TDD.

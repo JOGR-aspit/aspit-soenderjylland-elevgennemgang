@@ -122,8 +122,10 @@ fn problem(error: Error) -> UpdateProblem {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
     use std::io::ErrorKind;
     use std::net::TcpListener;
+    use std::path::Path;
     use std::time::Instant;
 
     use serde_json::{Value, json};
@@ -245,16 +247,24 @@ mod tests {
         );
     }
 
-    /// What the app says about `INSTALLER` when it is announced as `version`
-    /// and the app trusts `key`.
-    fn check_signature(settings: Value, version: &str) -> Result<(), UpdateProblem> {
+    /// The update an app with `settings` sees when it reads `release` as
+    /// latest.json.
+    fn update_from(settings: Value, release: Value) -> Update {
         let app = app_with(settings);
+        let updater = GithubReleases::new(app.handle()).updater().unwrap();
+        let update = updater.restore_update(release).unwrap();
+        update.expect("newer than the test app, which is version 0.1.0")
+    }
+
+    /// What an app with `settings` says about `INSTALLER` when it is
+    /// announced as `version`.
+    fn check_signature(settings: Value, version: &str) -> Result<(), UpdateProblem> {
         let file = json!({ "url": "https://127.0.0.1/setup.exe", "signature": SIGNATURE });
         let platform = tauri_plugin_updater::target().unwrap();
         let release = json!({ "version": version, "platforms": { platform: file } });
-        let releases = GithubReleases::new(app.handle());
-        let update = releases.updater()?.restore_update(release).unwrap();
-        update.unwrap().verify(INSTALLER).map_err(problem)
+        update_from(settings, release)
+            .verify(INSTALLER)
+            .map_err(problem)
     }
 
     #[test]
@@ -273,5 +283,26 @@ mod tests {
             Err(UpdateProblem::NotSigned),
             "signed with another key than the project's"
         );
+    }
+
+    /// The release workflow runs this on the installer it has just signed,
+    /// because an app that would refuse it can only be updated by hand.
+    #[test]
+    #[ignore = "needs the signed installer; the release workflow runs it"]
+    fn installed_apps_accept_the_release() {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/release/bundle/nsis");
+        let release = fs::read_to_string(folder.join("latest.json")).unwrap();
+
+        let update = update_from(settings(), serde_json::from_str(&release).unwrap());
+
+        let address = update.download_url.as_str();
+        let release_files = format!(
+            "https://github.com/JOGR-aspit/aspit-soenderjylland-elevgennemgang/releases/download/v{}/",
+            update.version
+        );
+        let installer = address.strip_prefix(&release_files).unwrap();
+        update
+            .verify(&fs::read(folder.join(installer)).unwrap())
+            .unwrap();
     }
 }
