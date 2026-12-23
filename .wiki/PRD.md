@@ -12,7 +12,7 @@ For why the product exists and who it serves, see [CONCEPT.md](./CONCEPT.md). Fo
 
 **Release target:** MVP
 
-**Status:** Draft, reviewed with the user on 2026-12-09. Trivsel and Parathed added with the user on 2026-12-11. Staff, Fokus and responsible staff added with the user on 2026-12-20. Individual reviews added with the user on 2026-12-21.
+**Status:** Draft, reviewed with the user on 2026-12-09. Trivsel and Parathed added with the user on 2026-12-11. Staff, Fokus and responsible staff added with the user on 2026-12-20. Individual reviews added with the user on 2026-12-21. Automatic updates added with the user on 2026-12-21.
 
 The MVP replaces the Excel sheet in the department's review meetings. It covers the four pillars in [CONCEPT.md](./CONCEPT.md#solution): fast recording during the meeting and of one student between meetings, a history per student, an overview with trends across all students, and an overview of action points. It runs as a Danish-language desktop app on the meeting laptop and stores all data in one local database file.
 
@@ -64,6 +64,7 @@ Segments are defined in [CONCEPT.md](./CONCEPT.md#target-audience).
 | UC-11 | Department staff | As a staff member, I want to see which staff have Fokus on a student so that we know who follows the student closely. | Must |
 | UC-12 | Department staff | As a staff member, I want to see who is responsible for each action point, also as a list per staff member, so that each of us knows what we agreed to do. | Must |
 | UC-13 | Department staff | As a staff member, I want to record a vurdering for one student between meetings, and to look a student up without changing anything, so that what happens between meetings is in the history too. | Must |
+| UC-14 | Department staff | As a staff member, I want the app to keep itself up to date so that I never have to look for a new version. | Must |
 
 ---
 
@@ -213,15 +214,21 @@ Segments are defined in [CONCEPT.md](./CONCEPT.md#target-audience).
 | FR-053 | The system shall let the user make zero or more staff responsible for each action point while recording it. | Must | UC-12 | [staff](features/staff.md) |
 | FR-054 | The action point overview shall show each action point's responsible staff, and let the user list the action points by staff member instead of by student. | Must | UC-12 | [staff](features/staff.md), [individual-reviews](features/individual-reviews.md) |
 
+### 6.7 Updates
+
+| ID | Requirement | Priority | Use case | Feature spec |
+| --- | --- | --- | --- | --- |
+| FR-060 | Each time the app starts, the system shall look for a newer version in the project's GitHub releases and, if there is one, install it before the file opens, without administrator rights and without any action by the user. If that is not possible, the app opens in the version that is installed. | Must | UC-14 | [auto-update](features/auto-update.md) |
+
 ---
 
 ## 7. Non-Functional Requirements
 
 | ID | Category | Requirement | Verification |
 | --- | --- | --- | --- |
-| NFR-01 | Performance | Moving to the next student and opening a student's history each take under 200 ms with 50 students and 30 meetings' worth of vurderinger. The app is ready to use within 5 seconds of launch. | Manual timing on the meeting laptop with generated test data. |
+| NFR-01 | Performance | Moving to the next student and opening a student's history each take under 200 ms with 50 students and 30 meetings' worth of vurderinger. The app is ready to use within 5 seconds of launch. A start that installs a new version may take longer. | Manual timing on the meeting laptop with generated test data. |
 | NFR-02 | Reliability | No entered text is lost if the app or the laptop stops unexpectedly; at most the last second of typing may be lost. | Test that kills the app process during recording and checks the database. |
-| NFR-03 | Security | The app makes no network connections. | Review of dependencies and a network monitor during a test session. |
+| NFR-03 | Security | The app's only network connections are to GitHub, when it starts, to find and download a new version of itself. They carry nothing about the students, the staff or the file. | Review of dependencies and a network monitor during a test session, which shows connections to GitHub at start and no others. |
 | NFR-04 | Privacy | Student data exists only in the database file, its backups and files the user exports on purpose (FR-006). The app writes no student data to logs, temporary files or telemetry. After a deletion (FR-007), the deleted student's text cannot be recovered from the database file, for example from unused space in the file. | Code review and a check of the files the app writes during a test session. |
 | NFR-05 | Accessibility | Every screen used in a meeting is readable on a projector from the back of the meeting room: body text at least 18 px at 100 % scaling, and text contrast meeting WCAG 2.2 AA. Details belong in [DESIGN.md](./DESIGN.md). | Contrast check, and a look at the projector in the meeting room. |
 | NFR-06 | Compatibility | Runs on the meeting laptop: Windows 11, shown on the projector at 1920 × 1080. | Run the release build on the meeting laptop. |
@@ -244,6 +251,7 @@ Segments are defined in [CONCEPT.md](./CONCEPT.md#target-audience).
 | --- | --- | --- | --- |
 | The meeting laptop | All requirements | No meeting can be run in the app. | Any laptop that can open the database file can run the app (FR-041). |
 | Storage location of the database file (local disk, later possibly SharePoint) | FR-040, FR-041 | Data is unavailable, or a synced copy is damaged. | Backups (FR-042). Moving the file to SharePoint needs an architecture decision first; see [CONCEPT.md](./CONCEPT.md#risk-assumptions). |
+| GitHub releases | FR-060 | New versions do not arrive. | The app opens in the version that is installed. |
 
 ---
 
