@@ -2,10 +2,11 @@
 //! the interface may call only the app's own commands, the file dialog,
 //! hearing the core's events and what closing its window needs, and may load
 //! only the app's own resources and the staff photos the core sends as
-//! `data:` images, which make no connection.
+//! `data:` images, which make no connection. In the core, only the `updater`
+//! module uses the network.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
@@ -92,4 +93,42 @@ fn the_content_security_policy_allows_only_the_apps_own_resources_and_data_image
         csp["img-src"], "'self' data:",
         "staff photos are shown as data: images"
     );
+}
+
+/// How core code reaches the network: the updater plugin, the HTTP client it
+/// uses, and plain sockets.
+const NETWORK_NAMES: &[&str] = &["tauri_plugin_updater", "reqwest", "std::net"];
+
+fn rust_files_in(dir: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            files.extend(rust_files_in(&path));
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            files.push(path);
+        }
+    }
+    files
+}
+
+#[test]
+fn only_the_updater_module_uses_the_network() {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let files = rust_files_in(&src);
+    assert!(files.contains(&src.join("lib.rs")), "the core was searched");
+
+    for file in files {
+        if file == src.join("updater.rs") {
+            continue;
+        }
+        let code = fs::read_to_string(&file).unwrap();
+        for name in NETWORK_NAMES {
+            assert!(
+                !code.contains(name),
+                "{} must not use `{name}`: only the updater module uses the network",
+                file.display()
+            );
+        }
+    }
 }
