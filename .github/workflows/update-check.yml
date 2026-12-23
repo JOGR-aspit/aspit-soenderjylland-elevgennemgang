@@ -1,0 +1,57 @@
+name: Update check
+
+# Installs an older build of the app on Windows and lets it update itself, and
+# offers it updates it must refuse. A mistake in the updater is the one mistake
+# an update cannot correct, so this runs on every pull request that changes the
+# updater, its settings, what builds and signs the installer, or the workflows,
+# and before each release is drafted (release.yml).
+on:
+  workflow_call:
+  pull_request:
+    paths:
+      - .github/workflows/**
+      - package-lock.json
+      - rust-toolchain.toml
+      - scripts/**
+      - src/App.tsx
+      - src-tauri/Cargo.lock
+      - src-tauri/Cargo.toml
+      - src-tauri/src/domain/updates.rs
+      - src-tauri/src/lib.rs
+      - src-tauri/src/services/updates.rs
+      - src-tauri/src/updater.rs
+      - src-tauri/src/window.rs
+      - src-tauri/tauri.conf.json
+
+concurrency:
+  group: update-check-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  update-check:
+    name: An older build updates itself on Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    # Its keys are made for the run and thrown away, so it gets no secrets.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install the Rust toolchain that rust-toolchain.toml pins
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: node scripts/updateCheck/run.ts
+        env:
+          # Two builds of the whole app: how fast it runs does not matter here.
+          CARGO_PROFILE_RELEASE_LTO: 'off'
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
