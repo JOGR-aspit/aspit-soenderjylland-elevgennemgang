@@ -3,7 +3,8 @@
 //! hearing the core's events and what closing its window needs, and may load
 //! only the app's own resources and the staff photos the core sends as
 //! `data:` images, which make no connection. In the core, only the `updater`
-//! module uses the network.
+//! module uses the network, and it installs only updates signed for the
+//! version announced by this project's GitHub releases.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -131,4 +132,42 @@ fn only_the_updater_module_uses_the_network() {
             );
         }
     }
+}
+
+const LATEST_RELEASE: &str = "https://github.com/JOGR-aspit/aspit-soenderjylland-elevgennemgang/releases/latest/download/latest.json";
+
+#[test]
+fn updates_come_signed_from_this_projects_github_releases_only() {
+    let config = read_json("tauri.conf.json");
+    let updater = config["plugins"]["updater"]
+        .as_object()
+        .expect("the updater is set up");
+
+    assert_eq!(updater["endpoints"], serde_json::json!([LATEST_RELEASE]));
+    assert_eq!(
+        updater["requireSignedVersion"], true,
+        "an old version could otherwise be passed off as a new one"
+    );
+    // The other settings weaken the checks: plain HTTP, certificates that
+    // are not valid, and going back to an older version.
+    for setting in updater.keys() {
+        assert!(
+            ["endpoints", "pubkey", "requireSignedVersion", "windows"].contains(&setting.as_str()),
+            "the updater must not set `{setting}`"
+        );
+    }
+}
+
+#[test]
+fn updates_install_for_the_current_user_without_a_window() {
+    let config = read_json("tauri.conf.json");
+
+    assert_eq!(
+        config["bundle"]["windows"]["nsis"]["installMode"],
+        "currentUser"
+    );
+    assert_eq!(
+        config["plugins"]["updater"]["windows"],
+        serde_json::json!({ "installMode": "quiet" })
+    );
 }

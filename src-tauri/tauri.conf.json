@@ -52,5 +52,17 @@
         "installMode": "currentUser"
       }
     }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/JOGR-aspit/aspit-soenderjylland-elevgennemgang/releases/latest/download/latest.json"
+      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDExRDBBQTJDNUU0QkEzNzMKUldSem8wdGVMS3JRRWJTWGd3WVIzRDl1MGlEZ3hGVDZVRmhUUkkzVXBGcFU3UVgwU3poZk42czcK",
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "quiet"
+      }
+    }
   }
 }
