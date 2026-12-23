@@ -137,6 +137,10 @@ fn only_the_updater_module_uses_the_network() {
 
 const LATEST_RELEASE: &str = "https://github.com/JOGR-aspit/aspit-soenderjylland-elevgennemgang/releases/latest/download/latest.json";
 
+/// The public half of the project's signing key, which every installed app
+/// has. Changing it is not a correction but the end of updates for them.
+const PUBLIC_KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDExRDBBQTJDNUU0QkEzNzMKUldSem8wdGVMS3JRRWJTWGd3WVIzRDl1MGlEZ3hGVDZVRmhUUkkzVXBGcFU3UVgwU3poZk42czcK";
+
 #[test]
 fn updates_come_signed_from_this_projects_github_releases_only() {
     let config = read_json("tauri.conf.json");
@@ -145,6 +149,11 @@ fn updates_come_signed_from_this_projects_github_releases_only() {
         .expect("the updater is set up");
 
     assert_eq!(updater["endpoints"], serde_json::json!([LATEST_RELEASE]));
+    assert_eq!(
+        updater["pubkey"], PUBLIC_KEY,
+        "installed apps trust only the key they were built with, so after a \
+         new key each computer needs an installation by hand"
+    );
     assert_eq!(
         updater["requireSignedVersion"], true,
         "an old version could otherwise be passed off as a new one"
