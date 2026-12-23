@@ -1,31 +1,42 @@
 name: Release
 
-# Pushing a version tag such as v0.1.0 runs every check on Windows, builds the
-# unsigned installer and attaches it to a draft GitHub release for that tag.
+# Pushing a version tag such as v0.3.0 runs every check on Windows, builds and
+# signs the installer, and makes a draft GitHub release for that tag with the
+# installer, its signature and latest.json, which installed apps read the
+# newest version from. Publishing the draft is what sends the version to every
+# computer with the app.
 on:
   push:
     tags: ['v*']
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   release:
     runs-on: windows-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    # Every action is pinned to a commit: a changed action in this job could
+    # read the signing key.
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
       - name: Install the Rust toolchain that rust-toolchain.toml pins
         run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
       - run: npm ci
       - name: Check that the tag matches the app version
-        shell: bash
         run: |
           version="v$(node -p "require('./package.json').version")"
           if [ "$version" != "$GITHUB_REF_NAME" ]; then
@@ -33,14 +44,25 @@ jobs:
             exit 1
           fi
       - run: npm run check
-      - uses: tauri-apps/tauri-action@v1
+      # The only step that gets the signing key, and it gets no GitHub token.
+      - name: Build and sign the installer
+        run: npm run tauri build
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tagName: ${{ github.ref_name }}
-          releaseName: Elevgennemgang ${{ github.ref_name }}
-          releaseBody: >-
-            Installer for Windows 11. It is not code-signed, so Windows
-            SmartScreen shows a warning: choose "More info" and then "Run anyway".
-          releaseDraft: true
-          prerelease: false
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - run: node scripts/latestJson.ts
+      # An app that takes a version its successors cannot update could only be
+      # helped by hand, so a release signed with a wrong key stops here.
+      - name: Check that installed apps accept the release
+        run: npm run test:core -- --lib installed_apps_accept_the_release -- --ignored
+      - name: Make the draft release
+        run: |
+          cd src-tauri/target/release/bundle/nsis
+          installer="Elevgennemgang_${GITHUB_REF_NAME#v}_x64-setup.exe"
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "Elevgennemgang ${GITHUB_REF_NAME#v}" \
+            --notes 'Installer for Windows 11. It is not code-signed, so Windows SmartScreen shows a warning: choose "More info" and then "Run anyway".' \
+            "$installer" "$installer.sig" latest.json
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
