@@ -66,6 +66,43 @@ await step('With no newer version, it opens the file.', async () => {
   assertNotUpdated();
 });
 
+const UNREADABLE = [
+  { what: 'no latest.json', status: 404, text: 'Not Found' },
+  { what: 'a page instead of latest.json', status: 200, text: '<html></html>' },
+  {
+    what: 'no installer for Windows',
+    status: 200,
+    text: JSON.stringify({ version: NEWER, platforms: {} }),
+  },
+];
+for (const { what, status, text } of UNREADABLE) {
+  await step(`With ${what}, it opens the file.`, async () => {
+    releases.answer(status, text);
+    app.start();
+    await app.opensTheFile('the answer from GitHub cannot be read');
+    assertNotUpdated();
+  });
+}
+
+await step('A download that is cut off is no attempt.', async () => {
+  releases.publishCutOff(NEWER, newer);
+  app.start();
+  await app.opensTheFile('could not install the update');
+  assertNotUpdated();
+  assert.equal(app.triedVersion(), undefined);
+});
+
+await step('Closing the window stops the download.', async () => {
+  releases.publishStuck(NEWER, newer);
+  app.start();
+  await app.waitForLog(`found version ${NEWER}`);
+  app.closeWindow();
+  // Sooner than the 20 seconds after which the app drops the download.
+  await waitFor('the app to close', () => app.processes().length === 0, 10);
+  assert.equal(app.installedVersion(), OLDER);
+  assert.equal(app.triedVersion(), undefined);
+});
+
 await step('An update signed with another key is refused.', async () => {
   releases.publish(NEWER, builds.sign(newer.path, NEWER, 'other'));
   app.start();

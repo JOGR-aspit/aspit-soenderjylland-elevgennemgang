@@ -19,6 +19,7 @@ function folder(variable: 'APPDATA' | 'LOCALAPPDATA', ...parts: string[]) {
 const PROGRAM = folder('LOCALAPPDATA', 'Elevgennemgang', `${PROCESS}.exe`);
 const LOG = folder('LOCALAPPDATA', IDENTIFIER, 'logs', 'Elevgennemgang.log');
 const CONFIG_FOLDER = folder('APPDATA', IDENTIFIER);
+const CONFIG = join(CONFIG_FOLDER, 'config.json');
 
 /** What the app logs when it comes to open the file: the check remembers a
  * file that does not exist. */
@@ -32,7 +33,15 @@ export class App {
     mkdirSync(CONFIG_FOLDER, { recursive: true });
     const databasePath = 'C:\\findes-ikke\\elevgennemgang.sqlite';
     const config = JSON.stringify({ databasePath });
-    writeFileSync(join(CONFIG_FOLDER, 'config.json'), config);
+    writeFileSync(CONFIG, config);
+  }
+
+  /** The version the app remembers that it tried to install. */
+  triedVersion(): string | undefined {
+    const config = JSON.parse(readFileSync(CONFIG, 'utf8')) as {
+      lastUpdateAttempt?: { version: string } | null;
+    };
+    return config.lastUpdateAttempt?.version;
   }
 
   install({ path }: Installer) {
@@ -51,6 +60,11 @@ export class App {
 
   stop() {
     powershell(`Stop-Process -Name ${PROCESS} -Force`);
+  }
+
+  /** Closes the window as the user does. */
+  closeWindow() {
+    powershell(`(Get-Process -Name ${PROCESS}).CloseMainWindow()`);
   }
 
   processes(): string[] {
