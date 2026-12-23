@@ -25,10 +25,10 @@ const FAILING = '0.0.3';
 const NOT_SIGNED = 'the download is not signed for this version';
 
 const folder = mkdtempSync(join(tmpdir(), 'update-check-'));
+const releases = new Releases(trustedCertificate(join(folder, 'server.pfx')));
 const builds = new Builds(folder, LATEST);
 const older = builds.build(OLDER);
 const newer = builds.build(NEWER);
-const releases = new Releases(trustedCertificate(join(folder, 'server.pfx')));
 const app = new App();
 
 async function step(what: string, check: () => Promise<void>) {

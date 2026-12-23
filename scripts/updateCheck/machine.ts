@@ -2,9 +2,11 @@
 
 import { execFileSync } from 'node:child_process';
 
+/** Runs `script` in PowerShell 7: the Windows PowerShell that GitHub's
+ * machines also have finds no certificates when it is started from there. */
 export function powershell(script: string): string {
   return execFileSync(
-    'powershell.exe',
+    'pwsh.exe',
     ['-NoProfile', '-NonInteractive', '-Command', script],
     { encoding: 'utf8' },
   ).trim();
