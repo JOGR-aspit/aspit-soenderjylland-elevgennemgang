@@ -48,6 +48,7 @@ function showShell(backupProblem: BackupProblem | null = null) {
   };
   return render(
     <MainShell
+      version="0.3.0"
       database={database}
       theme="light"
       onThemeChange={vi.fn()}

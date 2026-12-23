@@ -13,6 +13,7 @@ const MAIN_WINDOW: &str = "main";
 #[derive(Serialize)]
 struct InitialState {
     theme: Theme,
+    version: String,
 }
 
 /// Creates the main window from its entry in `tauri.conf.json`. The window
@@ -28,8 +29,10 @@ pub fn create_main_window(app: &AppHandle, theme: Theme) -> tauri::Result<()> {
         .ok_or_else(|| tauri::Error::WindowNotFound)?
         .clone();
 
+    let version = app.package_info().version.to_string();
+
     WebviewWindowBuilder::from_config(app, &config)?
-        .initialization_script(initialization_script(theme))
+        .initialization_script(initialization_script(theme, version))
         // Printing could save the data as a PDF anywhere, and a reload would
         // interrupt a review, so F5, Ctrl+R, Ctrl+P, Ctrl+F and zoom are off.
         .browser_accelerator_keys(false)
@@ -58,8 +61,8 @@ pub fn bring_to_front(app: &AppHandle) {
     }
 }
 
-fn initialization_script(theme: Theme) -> String {
-    let state = serde_json::to_string(&InitialState { theme })
+fn initialization_script(theme: Theme, version: String) -> String {
+    let state = serde_json::to_string(&InitialState { theme, version })
         .expect("the initial state always serialises");
     format!("window.__ELEVGENNEMGANG__ = Object.freeze({state});")
 }
@@ -69,10 +72,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_initialization_script_hands_over_the_theme() {
+    fn the_initialization_script_hands_over_the_theme_and_the_version() {
         assert_eq!(
-            initialization_script(Theme::Dark),
-            r#"window.__ELEVGENNEMGANG__ = Object.freeze({"theme":"dark"});"#
+            initialization_script(Theme::Dark, "0.3.0".into()),
+            r#"window.__ELEVGENNEMGANG__ = Object.freeze({"theme":"dark","version":"0.3.0"});"#
         );
     }
 }

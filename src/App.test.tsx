@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +10,9 @@ vi.mock('./api', async (importOriginal) => {
   return {
     ...actual,
     listStaff: vi.fn(() => Promise.resolve([])),
+    appVersion: vi.fn(() => '0.3.0'),
+    findUpdate: vi.fn(),
+    installUpdate: vi.fn(),
     initialTheme: vi.fn(() => 'light'),
     openRememberedDatabase: vi.fn(),
     createDatabase: vi.fn(),
@@ -79,6 +82,9 @@ function anotherFileButton() {
 
 beforeEach(() => {
   document.documentElement.dataset.theme = 'light';
+  // No update, unless a test says so.
+  vi.mocked(api.findUpdate).mockResolvedValue(null);
+  vi.mocked(api.installUpdate).mockResolvedValue();
 });
 
 describe('first start', () => {
@@ -242,6 +248,96 @@ describe('later starts', () => {
   });
 });
 
+describe('updates', () => {
+  const UPDATE_TEXT =
+    'Elevgennemgang henter en ny udgave. Programmet lukker og åbner igen af sig selv. Jeres elever og vurderinger bliver ikke ændret. Åbner det ikke igen, så start det selv.';
+
+  /** Starts the app while the core still looks for an update; the test
+   * says when it is done. */
+  function startLooking() {
+    let answer: (version: string | null) => void = () => undefined;
+    vi.mocked(api.findUpdate).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    startApp({ status: 'open', ...current });
+    return {
+      answer: (version: string | null) => {
+        act(() => {
+          answer(version);
+        });
+      },
+    };
+  }
+
+  it('opens the file only after looking for an update, and says nothing when there is none', async () => {
+    const { answer } = startLooking();
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Elevgennemgang' }),
+    ).toBeVisible();
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement();
+    expect(api.openRememberedDatabase).not.toHaveBeenCalled();
+
+    answer(null);
+
+    expect(await screen.findByText('Gemt')).toBeInTheDocument();
+    expect(api.installUpdate).not.toHaveBeenCalled();
+  });
+
+  it('looks for an update also when no file is remembered', async () => {
+    startApp({ status: 'none' });
+
+    expect(await screen.findByText(START_TEXT)).toBeInTheDocument();
+    expect(api.findUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('announces the update it installs, and opens no file meanwhile', async () => {
+    // The core never answers: the installer closes the app.
+    vi.mocked(api.installUpdate).mockReturnValue(new Promise(() => undefined));
+    const { answer } = startLooking();
+    const announced = screen.getByRole('alert');
+
+    answer('0.4.0');
+
+    await waitFor(() => {
+      expect(announced).toHaveTextContent(UPDATE_TEXT);
+    });
+    expect(api.installUpdate).toHaveBeenCalledTimes(1);
+    expect(api.openRememberedDatabase).not.toHaveBeenCalled();
+  });
+
+  it('opens the file when the update was not installed', async () => {
+    vi.mocked(api.findUpdate).mockResolvedValue('0.4.0');
+    startApp({ status: 'open', ...current });
+
+    expect(await screen.findByText('Gemt')).toBeInTheDocument();
+    expect(api.installUpdate).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(UPDATE_TEXT)).not.toBeInTheDocument();
+  });
+
+  it.each(['findUpdate', 'installUpdate'] as const)(
+    'opens the file without an error when %s fails',
+    async (command) => {
+      vi.mocked(api.findUpdate).mockResolvedValue('0.4.0');
+      vi.mocked(api[command]).mockRejectedValue(new api.ApiError('unexpected'));
+      startApp({ status: 'open', ...current });
+
+      expect(await screen.findByText('Gemt')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    },
+  );
+
+  it('shows the version of the app in the settings menu', async () => {
+    const user = startApp({ status: 'open', ...current });
+
+    await openSettings(user);
+
+    expect(screen.getByText('Udgave 0.3.0')).toBeInTheDocument();
+  });
+});
+
 describe('a file that cannot be written', () => {
   it('explains it and lets the user use another file', async () => {
     const user = startApp({ status: 'none' });
@@ -300,7 +396,7 @@ describe('using another file', () => {
     );
     expect(
       await screen.findByText(
-        'Filen er lavet med en nyere udgave af Elevgennemgang. Installer den nyeste udgave for at åbne den. Filen er ikke ændret.',
+        'Filen er lavet med en nyere udgave af Elevgennemgang. Filen er ikke ændret. Luk programmet, og åbn det igen, når computeren er på nettet. Så henter det selv den nyeste udgave.',
       ),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Annuller' }));

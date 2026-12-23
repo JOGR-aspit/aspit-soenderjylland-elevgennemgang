@@ -29,7 +29,7 @@ const FILE_PROBLEMS: Record<FileErrorKind, ProblemText> = {
   },
   newerVersion: {
     message:
-      'Filen er lavet med en nyere udgave af Elevgennemgang. Installer den nyeste udgave for at åbne den. Filen er ikke ændret.',
+      'Filen er lavet med en nyere udgave af Elevgennemgang. Filen er ikke ændret. Luk programmet, og åbn det igen, når computeren er på nettet. Så henter det selv den nyeste udgave.',
     actions: [CHOOSE_AGAIN],
   },
   migrationFailed: {

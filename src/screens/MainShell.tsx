@@ -20,6 +20,8 @@ import { useShellPlace, type SubScreen } from './useShellPlace';
 
 interface MainShellProps {
   database: DatabaseInfo;
+  /** The version of the running app. */
+  version: string;
   theme: Theme;
   onThemeChange: (theme: Theme) => void;
   onUseAnotherFile: () => void;
@@ -31,6 +33,7 @@ interface MainShellProps {
  * window. */
 export function MainShell({
   database,
+  version,
   theme,
   onThemeChange,
   onUseAnotherFile,
@@ -150,6 +153,7 @@ export function MainShell({
       <div className={styles.top}>
         <AppHeader
           database={database}
+          version={version}
           screen={place.screen}
           onScreenChange={place.showScreen}
           saving={saving}
